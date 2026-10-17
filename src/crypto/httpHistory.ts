@@ -36,7 +36,8 @@ export async function restoreEnvelopePage(account: Account, conversationId: stri
           if (received.kind !== 'sender_key' && received.kind !== 'attachment_key') result.ignored++
           return
         }
-        const existing = await getMessageByMessageId(account.id, conversationId, received.payload.message_id)
+        const logicalId = received.payload.kind === 'poll' ? received.payload.poll_id : received.payload.message_id
+        const existing = await getMessageByMessageId(account.id, conversationId, logicalId)
         if (existing) {
           result.existing++; result.available.push(existing); return
         }

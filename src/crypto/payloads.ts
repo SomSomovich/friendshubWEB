@@ -1,5 +1,6 @@
 import type { ForwardRef, ReplyRef } from '../types'
 import { utf8ToHex } from '../utils/hex'
+import { parsePollMetadata } from '../utils/polls'
 
 /**
  * The JSON payload contract every message carries inside its ciphertext.
@@ -42,6 +43,15 @@ export type MessagePayload = {
   created_at: number
 }
 
+/** Encrypted history copy for a poll; its authoritative counts live in HTTP. */
+export type PollPayload = {
+  kind: 'poll'
+  poll_id: string
+  title: string
+  description: string
+  options: { id: string; text: string }[]
+}
+
 export type EditPayload = {
   kind: 'edit'
   target_message_id: string
@@ -74,6 +84,7 @@ export type AttachmentKeyPayload = {
 /** Everything a message envelope can carry, once its ciphertext is opened. */
 export type KnownPayload =
   | MessagePayload
+  | PollPayload
   | EditPayload
   | DeletePayload
   | ReactionPayload
@@ -108,6 +119,8 @@ export function parseKnownPayload(value: unknown): KnownPayload | null {
   switch (value['kind']) {
     case 'message':
       return parseMessage(value)
+    case 'poll':
+      return parsePoll(value)
     case 'edit':
       return parseEdit(value)
     case 'delete':
@@ -119,6 +132,13 @@ export function parseKnownPayload(value: unknown): KnownPayload | null {
     default:
       return null
   }
+}
+
+function parsePoll(value: Record<string, unknown>): PollPayload | null {
+  const pollId = value['poll_id']
+  const metadata = parsePollMetadata(value)
+  if (typeof pollId !== 'string' || metadata === null) return null
+  return { kind: 'poll', poll_id: pollId, ...metadata }
 }
 
 /** Reads a call signalling frame, which shares the `kind` field but not the union. */

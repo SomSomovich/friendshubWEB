@@ -1,9 +1,11 @@
-import { Pencil, ShieldCheck, Tag, Volume2, VolumeX, UserMinus } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { Pencil, ShieldCheck, ShieldOff, Tag, Volume2, VolumeX, UserMinus } from 'lucide-react'
+import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GROUP_PERM, hasPermission, muteMember, setMemberRole, addGroupMember, removeGroupMember, removeGroupMemberTag, setGroupMemberTag } from '../../api/groups'
+import { GROUP_PERM, hasPermission, muteMember, setMemberRole, addGroupMember, banGroupMember, listGroupBans, removeGroupMember, removeGroupMemberTag, setGroupMemberTag, unbanGroupMember, type GroupBan } from '../../api/groups'
+import { avatarImageUrl } from '../../api/avatars'
 import { canOpenMemberProfile, type ConversationMember } from '../../hooks/useConversationMembers'
 import { memberKey } from '../../hooks/useMemberLabels'
+import { useSenderNames } from '../../hooks/useSenderNames'
 import { useActionReporter } from '../../hooks/useActionReporter'
 import { useToast } from '../../hooks/useToast'
 import { useUiStore } from '../../state/uiStore'
@@ -14,8 +16,10 @@ import { listContacts } from '../../api/contacts'
 import { useAccountResource } from '../../hooks/useAccountResource'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { CheckboxControl } from '../ui/ChoiceControls'
 import { Input } from '../ui/Input'
 import { Modal } from '../ui/Modal'
+import { Avatar } from '../ui/Avatar'
 import { PanelError } from '../settings/PanelError'
 import { SettingsCard } from '../settings/Section'
 import { MemberAction, MemberRow } from './MemberRow'
@@ -50,29 +54,63 @@ export function GroupMembersPanel({
   const canManageRoles = isOwner || hasPermission(self.permissions, GROUP_PERM.addAdmins)
   const canMute = isOwner || hasPermission(self.permissions, GROUP_PERM.banUsers)
   const canChangeTags = isOwner || hasPermission(self.permissions, GROUP_PERM.changeTags)
+  const loadBans = useCallback(
+    (current: Account) => canMute ? listGroupBans(current, conversationId) : Promise.resolve([]),
+    [canMute, conversationId],
+  )
+  const bans = useAccountResource(account, loadBans, conversationId)
+  const bannedNames = useSenderNames(account, bans.data?.map((ban) => ban.accountId) ?? [])
 
   const [rights, setRights] = useState<ConversationMember | null>(null)
   const [muting, setMuting] = useState<ConversationMember | null>(null)
   const [busy, setBusy] = useState(false)
   const [removing, setRemoving] = useState<ConversationMember | null>(null)
+  const [banOnRemove, setBanOnRemove] = useState(false)
+  const [unbanning, setUnbanning] = useState<GroupBan | null>(null)
   const [adding, setAdding] = useState('')
   const [tagTarget, setTagTarget] = useState<ConversationMember | null>(null)
   const [tagValue, setTagValue] = useState('')
   const contacts = useAccountResource(account, listContacts)
   const changingMembers = useRef(false)
   const candidates = (contacts.data ?? []).filter((contact) => !members.some((member) => member.id === contact.targetAccountId))
-  async function changeMember(remove: boolean): Promise<void> {
+  async function changeMember(remove: boolean, ban = false): Promise<void> {
     const id = remove ? removing?.id : adding
     if (!id || changingMembers.current) return
     changingMembers.current = true
     setBusy(true)
     try {
-      await (remove ? removeGroupMember : addGroupMember)(account, conversationId, id)
+      if (!remove) {
+        await addGroupMember(account, conversationId, id)
+      } else if (ban) {
+        await banGroupMember(account, conversationId, id)
+        bans.reload()
+      } else {
+        await removeGroupMember(account, conversationId, id)
+      }
       setRemoving(null)
+      setBanOnRemove(false)
       setAdding('')
       onChanged()
     } catch (cause) { fail(cause) }
     finally { changingMembers.current = false; setBusy(false) }
+  }
+
+  async function confirmUnban(): Promise<void> {
+    const target = unbanning
+    if (target === null || changingMembers.current) return
+    changingMembers.current = true
+    setBusy(true)
+    try {
+      await unbanGroupMember(account, conversationId, target.accountId)
+      setUnbanning(null)
+      bans.reload()
+      toast.notify({ kind: 'success', message: t('conversation.bans.unbanned') })
+    } catch (cause) {
+      fail(cause)
+    } finally {
+      changingMembers.current = false
+      setBusy(false)
+    }
   }
 
   function labelOf(member: ConversationMember): string {
@@ -217,7 +255,7 @@ export function GroupMembersPanel({
                       />
                     ) : null}
                     {actionable && canMute ? <MemberAction icon={UserMinus} danger disabled={busy}
-                      label={t('conversation.management.removeMember')} onClick={() => setRemoving(member)} /> : null}
+                      label={t('conversation.management.removeMember')} onClick={() => { setBanOnRemove(false); setRemoving(member) }} /> : null}
                     {actionable && canMute ? (
                       <MemberAction
                         icon={muted ? Volume2 : VolumeX}
@@ -252,10 +290,78 @@ export function GroupMembersPanel({
             onClick={() => { void changeMember(false) }}>{t('conversation.management.addMember')}</Button>
         </div>
       )}
-      <ConfirmDialog open={removing !== null} danger busy={busy} title={t('conversation.management.removeMember')}
-        description={t('conversation.management.removeMemberHint', { name: removing ? labelOf(removing) : '' })}
-        confirmLabel={t('conversation.management.removeMember')} onConfirm={() => { void changeMember(true) }}
-        onClose={() => { if (!changingMembers.current) setRemoving(null) }} />
+      {canMute ? (
+        <div className="border-t border-border pt-3">
+          <h3 className="mb-2 text-sm font-medium text-fg">{t('conversation.bans.title')}</h3>
+          {bans.error !== null ? <PanelError message={bans.error} onRetry={bans.reload} /> : null}
+          {bans.data === null && bans.error === null ? (
+            <p className="text-sm text-fg-muted">{t('conversation.bans.loading')}</p>
+          ) : null}
+          {bans.data?.length === 0 ? (
+            <p className="text-sm text-fg-muted">{t('conversation.bans.empty')}</p>
+          ) : null}
+          {bans.data && bans.data.length > 0 ? (
+            <ul className="flex flex-col gap-0.5">
+              {bans.data.map((ban) => {
+                const label = bannedNames.get(ban.accountId) ?? t('chatList.unknownPeer')
+                return (
+                  <li key={ban.accountId} className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-bg-hover">
+                    <Avatar name={label} src={avatarImageUrl(ban.accountId)} size="sm" />
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm text-fg">{label}</span>
+                      {ban.reason ? <span className="truncate text-xs text-fg-muted">{ban.reason}</span> : null}
+                    </span>
+                    <MemberAction
+                      icon={ShieldOff}
+                      disabled={busy}
+                      label={t('conversation.bans.unban')}
+                      onClick={() => setUnbanning(ban)}
+                    />
+                  </li>
+                )
+              })}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+      <Modal
+        open={removing !== null}
+        onClose={() => { if (!changingMembers.current) { setRemoving(null); setBanOnRemove(false) } }}
+        title={t('conversation.management.removeMember')}
+        footer={(
+          <>
+            <Button variant="secondary" disabled={busy} onClick={() => { setRemoving(null); setBanOnRemove(false) }}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant="danger" loading={busy} onClick={() => { void changeMember(true, banOnRemove) }}>
+              {t('conversation.management.removeMember')}
+            </Button>
+          </>
+        )}
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-pretty text-fg-muted">
+            {t('conversation.management.removeMemberHint', { name: removing ? labelOf(removing) : '' })}
+          </p>
+          {canMute && removing?.actorType === 'account' ? (
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-bg-elevated px-3 py-2 text-sm text-fg">
+              <CheckboxControl checked={banOnRemove} disabled={busy} onChange={(event) => setBanOnRemove(event.target.checked)} />
+              <span>{t('conversation.bans.banOnRemove')}</span>
+            </label>
+          ) : null}
+        </div>
+      </Modal>
+      <ConfirmDialog
+        open={unbanning !== null}
+        busy={busy}
+        title={t('conversation.bans.unban')}
+        description={t('conversation.bans.unbanHint', {
+          name: unbanning ? bannedNames.get(unbanning.accountId) ?? unbanning.accountId : '',
+        })}
+        confirmLabel={t('conversation.bans.unban')}
+        onConfirm={() => { void confirmUnban() }}
+        onClose={() => { if (!changingMembers.current) setUnbanning(null) }}
+      />
       {rights === null ? null : (
         <AdminRightsDialog
           key={memberKey(rights)}

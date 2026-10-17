@@ -38,6 +38,7 @@ import {
   type DeletePayload,
   type EditPayload,
   type MessagePayload,
+  type PollPayload,
   type ReactionPayload,
 } from './payloads'
 import { persistSnapshot } from './snapshot'
@@ -52,7 +53,7 @@ import { persistSnapshot } from './snapshot'
 
 export type ReceivedEnvelope =
   | { kind: 'history_sync'; envelope: Envelope; payload: HistoryChunk; identityChanges: IdentityChange[] }
-  | { kind: 'message'; envelope: Envelope; payload: MessagePayload; identityChanges: IdentityChange[] }
+  | { kind: 'message'; envelope: Envelope; payload: MessagePayload | PollPayload; identityChanges: IdentityChange[] }
   | { kind: 'edit'; envelope: Envelope; payload: EditPayload; identityChanges: IdentityChange[] }
   | { kind: 'delete'; envelope: Envelope; payload: DeletePayload; identityChanges: IdentityChange[] }
   | { kind: 'reaction'; envelope: Envelope; payload: ReactionPayload; identityChanges: IdentityChange[] }
@@ -95,12 +96,12 @@ export function buildMessageRecord(
   account: Account,
   conversationId: string,
   envelope: Envelope,
-  payload: MessagePayload,
+  payload: MessagePayload | PollPayload,
   status: MessageStatus,
   serverTimestamp: number,
 ): MessageRecord {
   return {
-    messageId: payload.message_id,
+    messageId: payload.kind === 'poll' ? payload.poll_id : payload.message_id,
     envelopeId: envelope.envelopeId,
     accountId: account.id,
     conversationId,
@@ -109,17 +110,23 @@ export function buildMessageRecord(
     recipientAccountId: account.id,
     recipientDeviceNumber: envelope.recipientDeviceNumber,
     envelopeType: envelope.envelopeType,
-    plaintext: payload.text,
+    plaintext: payload.kind === 'poll' ? payload.title : payload.text,
     decryptedAt: nowSeconds(),
     clientTimestamp: envelope.clientTimestamp,
     serverTimestamp,
-    attachments: payload.attachment_ids,
-    replyTo: toDomainReply(payload.reply_to),
-    forwardFrom: toDomainForward(payload.forward_from),
+    attachments: payload.kind === 'poll' ? [] : payload.attachment_ids,
+    replyTo: payload.kind === 'poll' ? null : toDomainReply(payload.reply_to),
+    forwardFrom: payload.kind === 'poll' ? null : toDomainForward(payload.forward_from),
     editedAt: null,
     isPinned: false,
     reactions: [],
     status,
+    ...(payload.kind === 'poll' ? { pollData: {
+      pollId: payload.poll_id,
+      title: payload.title,
+      description: payload.description,
+      options: payload.options,
+    } } : {}),
   }
 }
 
@@ -147,7 +154,7 @@ async function route(account: Account, envelope: Envelope): Promise<RoutedResult
       await persistSnapshot(account.id)
 
       const payload = parseKnownPayload(parseJson(plaintextHex))
-      if (payload !== null && payload.kind === 'message') {
+      if (payload !== null && (payload.kind === 'message' || payload.kind === 'poll')) {
         return { kind: 'message', envelope, payload }
       }
       // Anything else that decrypts: treated as plain text rather than dropped.

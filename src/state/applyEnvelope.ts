@@ -1,6 +1,6 @@
 import { receiveHistoryChunk } from '../crypto/historySync'
 import { useHistorySyncStore } from './historySyncStore'
-import type { CallPayload, EditPayload, MessagePayload, ReactionPayload } from '../crypto/payloads'
+import type { CallPayload, EditPayload, MessagePayload, PollPayload, ReactionPayload } from '../crypto/payloads'
 import { buildMessageRecord, handleEnvelope } from '../crypto/receive'
 import type { MessageRecord } from '../storage/db'
 import {
@@ -122,7 +122,7 @@ export async function applyReceivedEnvelope(
  */
 async function storeIncoming(
   envelope: Envelope,
-  payload: MessagePayload,
+  payload: MessagePayload | PollPayload,
   context: EnvelopeApplyContext,
 ): Promise<void> {
   const conversationId = envelope.conversationId

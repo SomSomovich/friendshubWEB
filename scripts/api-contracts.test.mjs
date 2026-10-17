@@ -104,6 +104,54 @@ test('group member and ownership endpoints encode IDs and send account fields', 
   assert.equal(calls[3].method, 'del')
 })
 
+test('group bans remove with the ban endpoint, list banned accounts and unban by encoded ID', async () => {
+  const { api, calls } = await loadSource('api/groups')
+  await api.banGroupMember(account, 'group/id', 'account/id', 'spam')
+  await api.banGroupMember(account, 'group', 'other')
+  await api.listGroupBans(account, 'group/id')
+  await api.unbanGroupMember(account, 'group/id', 'account/id')
+  assert.deepEqual(calls[0], {
+    method: 'post',
+    args: ['/groups/group%2Fid/bans', { account_id: 'account/id', reason: 'spam' }, { account }],
+  })
+  assert.deepEqual(calls[1].args[1], { account_id: 'other' })
+  assert.equal(calls[2].args[0], '/groups/group%2Fid/bans')
+  assert.deepEqual(calls[2].args[1], { account })
+  assert.equal(calls[3].args[0], '/groups/group%2Fid/bans/account%2Fid')
+  assert.equal(calls[3].method, 'del')
+})
+
+test('poll endpoints preserve settings, encrypted metadata and optional pagination', async () => {
+  const { api, calls } = await loadSource('api/polls')
+  const input = {
+    pollType: 'quiz', allowsMultiple: false, allowsRevoting: true, allowsUserOptions: true,
+    openPeriodSeconds: 3600, encryptedMeta: 'AQID', optionIds: ['a1', 'b2'], correctOptionId: 'a1',
+  }
+  await api.createPoll(account, 'conversation/id', input)
+  await api.listPolls(account, 'conversation/id', { before: 0, limit: 25 })
+  await api.listPolls(account, 'conversation/id')
+  await api.getPoll(account, 'poll/id')
+  await api.votePoll(account, 'poll/id', ['a1'])
+  await api.stopPoll(account, 'poll/id')
+  await api.deletePoll(account, 'poll/id')
+  await api.addPollOption(account, 'poll/id', 'new-id', 'BAUG')
+  await api.deletePollOption(account, 'poll/id', 'new/id')
+  assert.deepEqual(calls[0], {
+    method: 'post',
+    args: ['/conversations/conversation%2Fid/polls', {
+      poll_type: 'quiz', allows_multiple: false, allows_revoting: true, allows_user_options: true,
+      open_period_seconds: 3600, encrypted_meta: 'AQID', option_ids: ['a1', 'b2'], correct_option_id: 'a1',
+    }, { account }],
+  })
+  assert.deepEqual(calls[1].args[1].query, { before: 0, limit: 25 })
+  assert.deepEqual(calls[2].args[1].query, {})
+  assert.deepEqual(calls.slice(3).map(({ args }) => args[0]), [
+    '/polls/poll%2Fid', '/polls/poll%2Fid/vote', '/polls/poll%2Fid/stop', '/polls/poll%2Fid',
+    '/polls/poll%2Fid/options', '/polls/poll%2Fid/options/new%2Fid',
+  ])
+  assert.deepEqual(calls[4].args[1], { option_ids: ['a1'] })
+  assert.deepEqual(calls[7].args[1], { option_id: 'new-id', encrypted_meta: 'BAUG' })
+})
 test('channels expose detail, discovery, owner analytics and ownership actions', async () => {
   const { api, calls } = await loadSource('api/channels')
   await api.getChannel(account, 'channel')

@@ -1,5 +1,5 @@
 import { ArrowDown, MessageSquare } from 'lucide-react'
-import { useImperativeHandle, useMemo, useRef, type Ref } from 'react'
+import { useImperativeHandle, useMemo, useRef, type ReactNode, type Ref } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AttachmentMime } from '../../attachments/mime'
 import type { MessageRecord } from '../../storage/db'
@@ -41,6 +41,8 @@ export type MessageListProps = {
   onMessageMenu: (message: MessageRecord, x: number, y: number) => void
   onToggleReaction: (message: MessageRecord, emoji: string) => void
   onOpenAttachment: (url: string, mime: AttachmentMime) => void
+  /** Non-message timeline cards such as polls, rendered after the loaded messages. */
+  extraContent?: ReactNode
   ref?: Ref<MessageListHandle>
 }
 
@@ -73,12 +75,14 @@ export function MessageList({
   onMessageMenu,
   onToggleReaction,
   onOpenAttachment,
+  extraContent,
   ref,
 }: MessageListProps) {
   const { t } = useTranslation()
 
   // Oldest first, so the DOM order is the reading order.
-  const chronological = useMemo(() => [...messages].reverse(), [messages])
+  const visibleMessages = useMemo(() => messages.filter((message) => message.pollData === undefined), [messages])
+  const chronological = useMemo(() => [...visibleMessages].reverse(), [visibleMessages])
   const labels = useMemo(() => ({ today: t('chat.today'), yesterday: t('chat.yesterday') }), [t])
   const groups = useMemo(
     () => groupByDay(chronological, language, labels),
@@ -90,7 +94,7 @@ export function MessageList({
     firstId: chronological.at(0)?.envelopeId ?? null,
     lastId: chronological.at(-1)?.envelopeId ?? null,
     revision: groups,
-    active: messages.length > 0,
+    active: visibleMessages.length > 0,
     loading,
     hasOlder,
     onLoadOlder,
@@ -98,7 +102,7 @@ export function MessageList({
 
   useImperativeHandle(ref, () => ({ scrollToMessage: scroll.scrollToMessage }), [scroll])
 
-  if (messages.length === 0) {
+  if (visibleMessages.length === 0 && extraContent === undefined) {
     if (loading) {
       return <MessageListSkeleton />
     }
@@ -144,6 +148,7 @@ export function MessageList({
               registerNode={scroll.registerNode}
             />
           ))}
+          {extraContent}
         </div>
       </div>
 

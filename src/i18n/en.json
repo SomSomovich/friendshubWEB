@@ -410,9 +410,18 @@
     },
     "members": {
       "title": "Members",
-      "groupNote": "The API can neither add nor remove a group member: people join by invite, and the closest thing to a kick is a mute.",
+      "groupNote": "Members can be removed and banned by people with the ban-users permission.",
       "channelNote": "Roles and removal are the channel owner’s to give.",
       "channelTitle": "Subscribers"
+    },
+    "bans": {
+      "title": "Banned members",
+      "loading": "Loading the list…",
+      "empty": "No banned members.",
+      "banOnRemove": "Ban this member",
+      "unban": "Unban",
+      "unbanHint": "Unban {{name}}? They will be able to join the group again.",
+      "unbanned": "Member unbanned"
     },
     "rights": {
       "title": "Administrator rights",
@@ -423,7 +432,7 @@
       "perm": {
         "changeProfile": "Change the group profile",
         "deleteMessages": "Delete messages",
-        "banUsers": "Mute members",
+        "banUsers": "Remove, ban and mute members",
         "manageInvites": "Manage invites",
         "pinMessages": "Pin messages",
         "addAdmins": "Appoint administrators",
@@ -1098,6 +1107,54 @@
     "load": "Load available history",
     "older": "Load older history",
     "result": "This page: {{added}} added, {{existing}} already stored, {{unavailable}} unavailable, {{ignored}} control events skipped."
+  },
+  "polls": {
+    "loading": "Loading polls…",
+    "create": {
+      "action": "Create poll",
+      "title": "New poll",
+      "question": "Question",
+      "description": "Description",
+      "characterCount": "{{count}} / {{max}}",
+      "type": "Poll type",
+      "regular": "Regular poll",
+      "quiz": "Quiz with a correct answer",
+      "options": "Answer options",
+      "optionNumber": "Option {{number}}",
+      "optionPlaceholder": "Option {{number}}",
+      "removeOption": "Remove option",
+      "addOption": "Add option",
+      "multiple": "Allow multiple answers",
+      "revoting": "Allow changing votes",
+      "userOptions": "Allow members to suggest options",
+      "endsAutomatically": "End on a timer",
+      "durationValue": "Duration: {{duration}}",
+      "durationTitle": "Poll duration",
+      "durationHint": "The poll will close automatically after this time. Maximum: 24 hours.",
+      "saveDuration": "Save",
+      "submit": "Create poll",
+      "historySyncFailed": "The poll was created, but its encrypted history copy could not be sent. It is available in the poll list."
+    },
+    "card": {
+      "poll": "Poll",
+      "quiz": "Quiz",
+      "closed": "Closed",
+      "stop": "Close",
+      "delete": "Delete poll",
+      "deleteHint": "The poll, its options, and votes will be deleted for everyone.",
+      "unavailable": "Poll text is unavailable",
+      "cannotDecrypt": "This device could not decrypt the question.",
+      "optionUnavailable": "Option text is unavailable",
+      "voters": "Voters: {{count}}",
+      "vote": "Vote",
+      "changeVote": "Change vote",
+      "yourVote": "You voted",
+      "propose": "Suggest an option",
+      "addOption": "Add",
+      "removeOption": "Remove option",
+      "correct": "Correct answer",
+      "closesAt": "Closes: {{date}}"
+    }
   },
   "channelFeed": {
     "voiceMessage": "Voice message",

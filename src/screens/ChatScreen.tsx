@@ -29,6 +29,8 @@ import { ChatSearchOverlay } from '../components/chat/ChatSearchOverlay'
 import { MessageComposer, type EditingState } from '../components/chat/MessageComposer'
 import { ScheduledMessagesDialog } from '../components/chat/ScheduledMessagesDialog'
 import { MessageList, type MessageListHandle } from '../components/chat/MessageList'
+import { CreatePollDialog } from '../components/chat/CreatePollDialog'
+import { PollCard } from '../components/chat/PollCard'
 import { PinnedBanner } from '../components/chat/PinnedBanner'
 import { buildMessageMenuItems, buildReactionOptions } from '../components/chat/messageMenu'
 import { presenceText } from '../components/chat/presenceText'
@@ -42,6 +44,7 @@ import { useActiveAccount } from '../hooks/useActiveAccount'
 import { useChatSearch } from '../hooks/useChatSearch'
 import { useConversation, type ConversationView } from '../hooks/useConversation'
 import { useConversationMembers } from '../hooks/useConversationMembers'
+import { useConversationPolls } from '../hooks/useConversationPolls'
 import { usePeerInfo } from '../hooks/usePeerInfo'
 import { usePins } from '../hooks/usePins'
 import { useReadReceipts } from '../hooks/useReadReceipts'
@@ -128,6 +131,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
   const pins = usePins(account, conversationId)
 
   const messages = useStore(store, (state) => state.messages)
+  const polls = useConversationPolls(account, conversationId, isGroup, messages)
   const typing = useStore(store, (state) => state.typing)
   const readMarkers = useStore(store, (state) => state.readMarkers[conversationId] ?? EMPTY_MARKERS)
   const loadingMessages = useStore(store, (state) => state.loadingMessages)
@@ -144,6 +148,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
   const [confirming, setConfirming] = useState<'clear' | 'delete' | null>(null)
   const [muteOpen, setMuteOpen] = useState(false)
   const [scheduledOpen, setScheduledOpen] = useState(false)
+  const [pollComposerOpen, setPollComposerOpen] = useState(false)
   const [temporaryRoomExpiry, setTemporaryRoomExpiry] = useState<{
     accountId: string
     conversationId: string
@@ -1022,6 +1027,21 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
           onOpenAttachment={(url, mime) => {
             setViewer({ url, mime })
           }}
+          extraContent={isGroup && (polls.loading || polls.error !== null || polls.polls.length > 0) ? (
+            <div className="flex flex-col gap-3 py-3">
+              {polls.error ? <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+                <span>{polls.error}</span><button type="button" className="cursor-pointer underline" onClick={() => { void polls.reload() }}>{t('common.retry')}</button>
+              </div> : null}
+              {polls.loading && polls.polls.length === 0 ? <p className="text-center text-xs text-fg-muted">{t('polls.loading')}</p> : null}
+              {polls.polls.map((poll) => <PollCard key={poll.item.id} view={poll} selfAccountId={account.id} actions={{
+                onVote: polls.vote,
+                onProposeOption: polls.proposeOption,
+                onRemoveOption: polls.removeOption,
+                onStop: polls.stop,
+                onRemove: polls.remove,
+              }} />)}
+            </div>
+          ) : undefined}
         />
       </div>
 
@@ -1037,6 +1057,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
           }}
           onSend={send}
           onSchedule={conversation.kind === 'direct' || conversation.kind === 'group' ? scheduleMessage : undefined}
+          onCreatePoll={conversation.kind === 'group' ? () => setPollComposerOpen(true) : undefined}
           scheduleWarningForSeconds={conversation.kind === 'group' ? scheduleWarningForSeconds : undefined}
           onSubmitEdit={submitEdit}
           onPickFile={(file) => {
@@ -1048,6 +1069,16 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
           focusToken={focusToken}
         />
       )}
+
+      <CreatePollDialog
+        open={pollComposerOpen}
+        onClose={() => setPollComposerOpen(false)}
+        onCreate={async (metadata, settings) => {
+          const created = await polls.create(metadata, settings)
+          if (!created.historySynced) toast.notify({ kind: 'error', message: t('polls.create.historySyncFailed') })
+          return created
+        }}
+      />
 
       {conversation === null || (conversation.kind !== 'direct' && conversation.kind !== 'group') ? null : (
         <ScheduledMessagesDialog

@@ -316,6 +316,12 @@ export class WsClient extends TypedEmitter<WsClientEvents> {
     onChannelPost: (channelPost) => {
       this.emit('channelPost', channelPost)
     },
+    onPollUpdated: (poll) => {
+      this.emit('pollUpdated', poll)
+    },
+    onPollDeleted: (poll) => {
+      this.emit('pollDeleted', poll)
+    },
     onError: (error) => {
       this.handleServerError(error)
     },

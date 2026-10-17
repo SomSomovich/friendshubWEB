@@ -14,10 +14,13 @@ import type {
   BotMessageEvent,
   ChannelPostEvent,
   PresenceEvent,
+  PollAggregateEvent,
+  PollDeletedEvent,
   ReadReceiptEvent,
   TypingEvent,
 } from './events'
 import { fh } from './proto/friendshub.js'
+import { bytesToBase64 } from '../utils/base64'
 
 /** What the client does with each kind of frame that arrives. */
 export type FrameHandlers = {
@@ -38,6 +41,8 @@ export type FrameHandlers = {
   onReadReceipt(event: ReadReceiptEvent): void
   onBotMessage(event: BotMessageEvent): void
   onChannelPost(event: ChannelPostEvent): void
+  onPollUpdated(event: PollAggregateEvent): void
+  onPollDeleted(event: PollDeletedEvent): void
   onError(error: fh.ErrorFrame): void
 }
 
@@ -146,6 +151,40 @@ export function dispatchFrame(frame: fh.ServerFrame, handlers: FrameHandlers): v
     case 'channelPost':
       if (frame.channelPost) {
         handlers.onChannelPost(toChannelPostEvent(frame.channelPost as fh.ChannelPostDelivery))
+      }
+      return
+
+    case 'pollUpdated':
+      if (frame.pollUpdated) {
+        const event = frame.pollUpdated
+        handlers.onPollUpdated({
+          pollId: event.pollId ?? '',
+          conversationId: bytesToUuid(event.conversationId ?? new Uint8Array()),
+          counts: (event.counts ?? []).map((count) => ({
+            optionId: count.optionId ?? '',
+            count: toPlainNumber(count.count),
+          })),
+          totalVoters: toPlainNumber(event.totalVoters),
+          closedAt: event.closedAt === null || event.closedAt === undefined ? null : toPlainNumber(event.closedAt),
+          correctOptionId: event.correctOptionId ?? null,
+          extraOptions: (event.extraOptions ?? []).map((option) => ({
+            optionId: option.optionId ?? '',
+            encryptedMeta: bytesToBase64(option.encryptedMeta ?? new Uint8Array()),
+            proposedByAccountId: option.proposedByAccountId ?? null,
+            proposedByDeviceNumber: option.proposedByDeviceNumber ?? null,
+            createdAt: toPlainNumber(option.createdAt),
+          })),
+        })
+      }
+      return
+
+    case 'pollDeleted':
+      if (frame.pollDeleted) {
+        const event = frame.pollDeleted
+        handlers.onPollDeleted({
+          pollId: event.pollId ?? '',
+          conversationId: bytesToUuid(event.conversationId ?? new Uint8Array()),
+        })
       }
       return
 

@@ -1,4 +1,4 @@
-import { CalendarClock, Camera, FileText, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Send, SwitchCamera, Trash2, Video, X } from 'lucide-react'
+import { BarChart3, CalendarClock, Camera, FileText, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Send, SwitchCamera, Trash2, Video, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder'
@@ -22,6 +22,7 @@ export type EditingState = {
 export type MessageComposerProps = {
   onSend: (text: string) => Promise<void>
   onSchedule?: (text: string, delaySeconds: number) => Promise<void>
+  onCreatePoll?: () => void
   scheduleWarningForSeconds?: (seconds: number) => string | null
   /** Every file the picker returned, on its way to the preview overlay. */
   onPickFile: (file: File) => void
@@ -54,6 +55,7 @@ const LOCK_DRAG_PX = 80
 export function MessageComposer({
   onSend,
   onSchedule,
+  onCreatePoll,
   scheduleWarningForSeconds,
   onPickFile,
   onVoiceRecorded,
@@ -360,6 +362,7 @@ export function MessageComposer({
     { id: 'video', label: t('chat.attach.video'), icon: Video, onSelect: () => { pick('video') } },
     { id: 'file', label: t('chat.attach.file'), icon: FileText, onSelect: () => { pick('file') } },
     { id: 'camera', label: t('chat.attach.camera'), icon: Camera, onSelect: () => { setCameraDialogOpen(true) } },
+    ...(onCreatePoll === undefined ? [] : [{ id: 'poll', label: t('polls.create.action'), icon: BarChart3, onSelect: onCreatePoll }]),
   ]
 
   /**

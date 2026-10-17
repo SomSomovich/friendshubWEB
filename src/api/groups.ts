@@ -34,6 +34,13 @@ export type GroupMember = {
   groupTag: string | null
 }
 
+export type GroupBan = {
+  accountId: string
+  bannedByAccountId: string
+  reason: string | null
+  bannedAt: number
+}
+
 /**
  * The administrator permission bits (API_FRONTEND.txt §15).
  *
@@ -294,4 +301,34 @@ export function addGroupMember(account: AccountAuth, conversationId: string, acc
 
 export function removeGroupMember(account: AccountAuth, conversationId: string, accountId: string): Promise<void> {
   return del(`/groups/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(accountId)}`, undefined, { account })
+}
+
+/** Bans an account and removes it from the group in one operation. */
+export function banGroupMember(
+  account: AccountAuth,
+  conversationId: string,
+  accountId: string,
+  reason?: string,
+): Promise<void> {
+  return post<void>(
+    `/groups/${encodeURIComponent(conversationId)}/bans`,
+    { account_id: accountId, ...(reason === undefined ? {} : { reason }) },
+    { account },
+  )
+}
+
+export function listGroupBans(account: AccountAuth, conversationId: string): Promise<GroupBan[]> {
+  return get<GroupBan[]>(`/groups/${encodeURIComponent(conversationId)}/bans`, { account })
+}
+
+export function unbanGroupMember(
+  account: AccountAuth,
+  conversationId: string,
+  accountId: string,
+): Promise<void> {
+  return del<void>(
+    `/groups/${encodeURIComponent(conversationId)}/bans/${encodeURIComponent(accountId)}`,
+    undefined,
+    { account },
+  )
 }

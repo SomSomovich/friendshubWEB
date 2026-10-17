@@ -1144,7 +1144,8 @@ export const fh = $root.fh = (() => {
          * @property {fh.TypingFrame.$Properties|null} [typing] ClientFrame typing
          * @property {fh.HistoryRequest.$Properties|null} [historyRequest] ClientFrame historyRequest
          * @property {fh.Nudge.$Properties|null} [nudge] ClientFrame nudge
-         * @property {"hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge"} [kind] ClientFrame kind
+         * @property {fh.CallSignal.$Properties|null} [callSignal] ClientFrame callSignal
+         * @property {"hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge"|"callSignal"} [kind] ClientFrame kind
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -1166,9 +1167,10 @@ export const fh = $root.fh = (() => {
          *   typing?: fh.TypingFrame.$Shape|null;
          *   historyRequest?: fh.HistoryRequest.$Shape|null;
          *   nudge?: fh.Nudge.$Shape|null;
+         *   callSignal?: fh.CallSignal.$Shape|null;
          *   $unknowns?: Array.<Uint8Array>;
          * } & (
-         *   ({ kind?: undefined; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "hello"; hello: fh.ClientHello.$Shape; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "upload"; hello?: null; upload: fh.EnvelopeUpload.$Shape; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "ack"; hello?: null; upload?: null; ack: fh.EnvelopeAck.$Shape; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "ping"; hello?: null; upload?: null; ack?: null; ping: fh.Ping.$Shape; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "typing"; hello?: null; upload?: null; ack?: null; ping?: null; typing: fh.TypingFrame.$Shape; historyRequest?: null; nudge?: null }|{ kind?: "historyRequest"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest: fh.HistoryRequest.$Shape; nudge?: null }|{ kind?: "nudge"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge: fh.Nudge.$Shape })
+         *   ({ kind?: undefined; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "hello"; hello: fh.ClientHello.$Shape; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "upload"; hello?: null; upload: fh.EnvelopeUpload.$Shape; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "ack"; hello?: null; upload?: null; ack: fh.EnvelopeAck.$Shape; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "ping"; hello?: null; upload?: null; ack?: null; ping: fh.Ping.$Shape; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "typing"; hello?: null; upload?: null; ack?: null; ping?: null; typing: fh.TypingFrame.$Shape; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "historyRequest"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest: fh.HistoryRequest.$Shape; nudge?: null; callSignal?: null }|{ kind?: "nudge"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge: fh.Nudge.$Shape; callSignal?: null }|{ kind?: "callSignal"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal: fh.CallSignal.$Shape })
          * )} fh.ClientFrame.$Shape
          */
 
@@ -1243,17 +1245,25 @@ export const fh = $root.fh = (() => {
          */
         ClientFrame.prototype.nudge = null;
 
+        /**
+         * ClientFrame callSignal.
+         * @member {fh.CallSignal.$Properties|null|undefined} callSignal
+         * @memberof fh.ClientFrame
+         * @instance
+         */
+        ClientFrame.prototype.callSignal = null;
+
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
         /**
          * ClientFrame kind.
-         * @member {"hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge"|undefined} kind
+         * @member {"hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge"|"callSignal"|undefined} kind
          * @memberof fh.ClientFrame
          * @instance
          */
         $Object.defineProperty(ClientFrame.prototype, "kind", {
-            get: $util.oneOfGetter($oneOfFields = ["hello", "upload", "ack", "ping", "typing", "historyRequest", "nudge"]),
+            get: $util.oneOfGetter($oneOfFields = ["hello", "upload", "ack", "ping", "typing", "historyRequest", "nudge", "callSignal"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -1303,6 +1313,8 @@ export const fh = $root.fh = (() => {
                 $root.fh.HistoryRequest.encode(message.historyRequest, writer.uint32(/* id 6, wireType 2 =*/50).fork(), _depth + 1).ldelim();
             if (message.nudge != null && $Object.hasOwnProperty.call(message, "nudge"))
                 $root.fh.Nudge.encode(message.nudge, writer.uint32(/* id 7, wireType 2 =*/58).fork(), _depth + 1).ldelim();
+            if (message.callSignal != null && $Object.hasOwnProperty.call(message, "callSignal"))
+                $root.fh.CallSignal.encode(message.callSignal, writer.uint32(/* id 8, wireType 2 =*/66).fork(), _depth + 1).ldelim();
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -1407,6 +1419,13 @@ export const fh = $root.fh = (() => {
                             break;
                         message.nudge = $root.fh.Nudge.decode(reader, reader.uint32(), $undefined, _depth + 1, message.nudge);
                         message.kind = "nudge";
+                        continue;
+                    }
+                case 8: {
+                        if (wireType !== 2)
+                            break;
+                        message.callSignal = $root.fh.CallSignal.decode(reader, reader.uint32(), $undefined, _depth + 1, message.callSignal);
+                        message.kind = "callSignal";
                         continue;
                     }
                 }
@@ -1526,6 +1545,16 @@ export const fh = $root.fh = (() => {
                         return "nudge." + error;
                 }
             }
+            if (message.callSignal != null && $Object.hasOwnProperty.call(message, "callSignal")) {
+                if (properties.kind === 1)
+                    return "kind: multiple values";
+                properties.kind = 1;
+                {
+                    let error = $root.fh.CallSignal.verify(message.callSignal, _depth + 1);
+                    if (error)
+                        return "callSignal." + error;
+                }
+            }
             return null;
         };
 
@@ -1582,6 +1611,11 @@ export const fh = $root.fh = (() => {
                     throw $TypeError(".fh.ClientFrame.nudge: object expected");
                 message.nudge = $root.fh.Nudge.fromObject(object.nudge, _depth + 1);
             }
+            if (object.callSignal != null) {
+                if (!$util.isObject(object.callSignal))
+                    throw $TypeError(".fh.ClientFrame.callSignal: object expected");
+                message.callSignal = $root.fh.CallSignal.fromObject(object.callSignal, _depth + 1);
+            }
             return message;
         };
 
@@ -1636,6 +1670,11 @@ export const fh = $root.fh = (() => {
                 object.nudge = $root.fh.Nudge.toObject(message.nudge, options, _depth + 1);
                 if (options.oneofs)
                     object.kind = "nudge";
+            }
+            if (message.callSignal != null && $Object.hasOwnProperty.call(message, "callSignal")) {
+                object.callSignal = $root.fh.CallSignal.toObject(message.callSignal, options, _depth + 1);
+                if (options.oneofs)
+                    object.kind = "callSignal";
             }
             return object;
         };
@@ -3073,7 +3112,13 @@ export const fh = $root.fh = (() => {
          * @property {fh.ScheduledEnvelopeCreated.$Properties|null} [scheduledCreated] ServerFrame scheduledCreated
          * @property {fh.ScheduledEnvelopeCancelled.$Properties|null} [scheduledCancelled] ServerFrame scheduledCancelled
          * @property {fh.FoldersUpdated.$Properties|null} [foldersUpdated] ServerFrame foldersUpdated
-         * @property {"hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated"} [kind] ServerFrame kind
+         * @property {fh.CallSignal.$Properties|null} [callSignal] ServerFrame callSignal
+         * @property {fh.BotMessageEdited.$Properties|null} [botMessageEdited] ServerFrame botMessageEdited
+         * @property {fh.BotMessageDeleted.$Properties|null} [botMessageDeleted] ServerFrame botMessageDeleted
+         * @property {fh.BotCallbackAnswered.$Properties|null} [botCallbackAnswered] ServerFrame botCallbackAnswered
+         * @property {fh.PollUpdated.$Properties|null} [pollUpdated] ServerFrame pollUpdated
+         * @property {fh.PollDeleted.$Properties|null} [pollDeleted] ServerFrame pollDeleted
+         * @property {"hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated"|"callSignal"|"botMessageEdited"|"botMessageDeleted"|"botCallbackAnswered"|"pollUpdated"|"pollDeleted"} [kind] ServerFrame kind
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -3106,9 +3151,15 @@ export const fh = $root.fh = (() => {
          *   scheduledCreated?: fh.ScheduledEnvelopeCreated.$Shape|null;
          *   scheduledCancelled?: fh.ScheduledEnvelopeCancelled.$Shape|null;
          *   foldersUpdated?: fh.FoldersUpdated.$Shape|null;
+         *   callSignal?: fh.CallSignal.$Shape|null;
+         *   botMessageEdited?: fh.BotMessageEdited.$Shape|null;
+         *   botMessageDeleted?: fh.BotMessageDeleted.$Shape|null;
+         *   botCallbackAnswered?: fh.BotCallbackAnswered.$Shape|null;
+         *   pollUpdated?: fh.PollUpdated.$Shape|null;
+         *   pollDeleted?: fh.PollDeleted.$Shape|null;
          *   $unknowns?: Array.<Uint8Array>;
          * } & (
-         *   ({ kind?: undefined; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "hello"; hello: fh.ServerHello.$Shape; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "delivery"; hello?: null; delivery: fh.EnvelopeDelivery.$Shape; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "receipt"; hello?: null; delivery?: null; receipt: fh.EnvelopeAck.$Shape; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "pong"; hello?: null; delivery?: null; receipt?: null; pong: fh.Pong.$Shape; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "error"; hello?: null; delivery?: null; receipt?: null; pong?: null; error: fh.ErrorFrame.$Shape; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "presence"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence: fh.PresenceUpdate.$Shape; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "botMessage"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage: fh.BotMessageDelivery.$Shape; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "channelPost"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost: fh.ChannelPostDelivery.$Shape; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "typing"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing: fh.TypingDelivery.$Shape; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "readReceipt"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt: fh.ReadReceiptDelivery.$Shape; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "conversationUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated: fh.ConversationUpdatedDelivery.$Shape; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "historyRequestRelay"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay: fh.HistoryRequestRelay.$Shape; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "nudge"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge: fh.NudgeDelivery.$Shape; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "nudgeResult"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult: fh.NudgeResult.$Shape; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "conversationExpired"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired: fh.ConversationExpiredDelivery.$Shape; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "scheduledCreated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated: fh.ScheduledEnvelopeCreated.$Shape; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "scheduledCancelled"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled: fh.ScheduledEnvelopeCancelled.$Shape; foldersUpdated?: null }|{ kind?: "foldersUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated: fh.FoldersUpdated.$Shape })
+         *   ({ kind?: undefined; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "hello"; hello: fh.ServerHello.$Shape; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "delivery"; hello?: null; delivery: fh.EnvelopeDelivery.$Shape; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "receipt"; hello?: null; delivery?: null; receipt: fh.EnvelopeAck.$Shape; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "pong"; hello?: null; delivery?: null; receipt?: null; pong: fh.Pong.$Shape; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "error"; hello?: null; delivery?: null; receipt?: null; pong?: null; error: fh.ErrorFrame.$Shape; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "presence"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence: fh.PresenceUpdate.$Shape; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botMessage"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage: fh.BotMessageDelivery.$Shape; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "channelPost"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost: fh.ChannelPostDelivery.$Shape; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "typing"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing: fh.TypingDelivery.$Shape; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "readReceipt"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt: fh.ReadReceiptDelivery.$Shape; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "conversationUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated: fh.ConversationUpdatedDelivery.$Shape; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "historyRequestRelay"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay: fh.HistoryRequestRelay.$Shape; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "nudge"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge: fh.NudgeDelivery.$Shape; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "nudgeResult"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult: fh.NudgeResult.$Shape; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "conversationExpired"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired: fh.ConversationExpiredDelivery.$Shape; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "scheduledCreated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated: fh.ScheduledEnvelopeCreated.$Shape; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "scheduledCancelled"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled: fh.ScheduledEnvelopeCancelled.$Shape; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "foldersUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated: fh.FoldersUpdated.$Shape; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "callSignal"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal: fh.CallSignal.$Shape; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botMessageEdited"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited: fh.BotMessageEdited.$Shape; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botMessageDeleted"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted: fh.BotMessageDeleted.$Shape; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botCallbackAnswered"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered: fh.BotCallbackAnswered.$Shape; pollUpdated?: null; pollDeleted?: null }|{ kind?: "pollUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated: fh.PollUpdated.$Shape; pollDeleted?: null }|{ kind?: "pollDeleted"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted: fh.PollDeleted.$Shape })
          * )} fh.ServerFrame.$Shape
          */
 
@@ -3271,17 +3322,65 @@ export const fh = $root.fh = (() => {
          */
         ServerFrame.prototype.foldersUpdated = null;
 
+        /**
+         * ServerFrame callSignal.
+         * @member {fh.CallSignal.$Properties|null|undefined} callSignal
+         * @memberof fh.ServerFrame
+         * @instance
+         */
+        ServerFrame.prototype.callSignal = null;
+
+        /**
+         * ServerFrame botMessageEdited.
+         * @member {fh.BotMessageEdited.$Properties|null|undefined} botMessageEdited
+         * @memberof fh.ServerFrame
+         * @instance
+         */
+        ServerFrame.prototype.botMessageEdited = null;
+
+        /**
+         * ServerFrame botMessageDeleted.
+         * @member {fh.BotMessageDeleted.$Properties|null|undefined} botMessageDeleted
+         * @memberof fh.ServerFrame
+         * @instance
+         */
+        ServerFrame.prototype.botMessageDeleted = null;
+
+        /**
+         * ServerFrame botCallbackAnswered.
+         * @member {fh.BotCallbackAnswered.$Properties|null|undefined} botCallbackAnswered
+         * @memberof fh.ServerFrame
+         * @instance
+         */
+        ServerFrame.prototype.botCallbackAnswered = null;
+
+        /**
+         * ServerFrame pollUpdated.
+         * @member {fh.PollUpdated.$Properties|null|undefined} pollUpdated
+         * @memberof fh.ServerFrame
+         * @instance
+         */
+        ServerFrame.prototype.pollUpdated = null;
+
+        /**
+         * ServerFrame pollDeleted.
+         * @member {fh.PollDeleted.$Properties|null|undefined} pollDeleted
+         * @memberof fh.ServerFrame
+         * @instance
+         */
+        ServerFrame.prototype.pollDeleted = null;
+
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
         /**
          * ServerFrame kind.
-         * @member {"hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated"|undefined} kind
+         * @member {"hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated"|"callSignal"|"botMessageEdited"|"botMessageDeleted"|"botCallbackAnswered"|"pollUpdated"|"pollDeleted"|undefined} kind
          * @memberof fh.ServerFrame
          * @instance
          */
         $Object.defineProperty(ServerFrame.prototype, "kind", {
-            get: $util.oneOfGetter($oneOfFields = ["hello", "delivery", "receipt", "pong", "error", "presence", "botMessage", "channelPost", "typing", "readReceipt", "conversationUpdated", "historyRequestRelay", "nudge", "nudgeResult", "conversationExpired", "scheduledCreated", "scheduledCancelled", "foldersUpdated"]),
+            get: $util.oneOfGetter($oneOfFields = ["hello", "delivery", "receipt", "pong", "error", "presence", "botMessage", "channelPost", "typing", "readReceipt", "conversationUpdated", "historyRequestRelay", "nudge", "nudgeResult", "conversationExpired", "scheduledCreated", "scheduledCancelled", "foldersUpdated", "callSignal", "botMessageEdited", "botMessageDeleted", "botCallbackAnswered", "pollUpdated", "pollDeleted"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -3353,6 +3452,18 @@ export const fh = $root.fh = (() => {
                 $root.fh.ScheduledEnvelopeCancelled.encode(message.scheduledCancelled, writer.uint32(/* id 17, wireType 2 =*/138).fork(), _depth + 1).ldelim();
             if (message.foldersUpdated != null && $Object.hasOwnProperty.call(message, "foldersUpdated"))
                 $root.fh.FoldersUpdated.encode(message.foldersUpdated, writer.uint32(/* id 18, wireType 2 =*/146).fork(), _depth + 1).ldelim();
+            if (message.callSignal != null && $Object.hasOwnProperty.call(message, "callSignal"))
+                $root.fh.CallSignal.encode(message.callSignal, writer.uint32(/* id 19, wireType 2 =*/154).fork(), _depth + 1).ldelim();
+            if (message.botMessageEdited != null && $Object.hasOwnProperty.call(message, "botMessageEdited"))
+                $root.fh.BotMessageEdited.encode(message.botMessageEdited, writer.uint32(/* id 20, wireType 2 =*/162).fork(), _depth + 1).ldelim();
+            if (message.botMessageDeleted != null && $Object.hasOwnProperty.call(message, "botMessageDeleted"))
+                $root.fh.BotMessageDeleted.encode(message.botMessageDeleted, writer.uint32(/* id 21, wireType 2 =*/170).fork(), _depth + 1).ldelim();
+            if (message.botCallbackAnswered != null && $Object.hasOwnProperty.call(message, "botCallbackAnswered"))
+                $root.fh.BotCallbackAnswered.encode(message.botCallbackAnswered, writer.uint32(/* id 22, wireType 2 =*/178).fork(), _depth + 1).ldelim();
+            if (message.pollUpdated != null && $Object.hasOwnProperty.call(message, "pollUpdated"))
+                $root.fh.PollUpdated.encode(message.pollUpdated, writer.uint32(/* id 23, wireType 2 =*/186).fork(), _depth + 1).ldelim();
+            if (message.pollDeleted != null && $Object.hasOwnProperty.call(message, "pollDeleted"))
+                $root.fh.PollDeleted.encode(message.pollDeleted, writer.uint32(/* id 24, wireType 2 =*/194).fork(), _depth + 1).ldelim();
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -3534,6 +3645,48 @@ export const fh = $root.fh = (() => {
                             break;
                         message.foldersUpdated = $root.fh.FoldersUpdated.decode(reader, reader.uint32(), $undefined, _depth + 1, message.foldersUpdated);
                         message.kind = "foldersUpdated";
+                        continue;
+                    }
+                case 19: {
+                        if (wireType !== 2)
+                            break;
+                        message.callSignal = $root.fh.CallSignal.decode(reader, reader.uint32(), $undefined, _depth + 1, message.callSignal);
+                        message.kind = "callSignal";
+                        continue;
+                    }
+                case 20: {
+                        if (wireType !== 2)
+                            break;
+                        message.botMessageEdited = $root.fh.BotMessageEdited.decode(reader, reader.uint32(), $undefined, _depth + 1, message.botMessageEdited);
+                        message.kind = "botMessageEdited";
+                        continue;
+                    }
+                case 21: {
+                        if (wireType !== 2)
+                            break;
+                        message.botMessageDeleted = $root.fh.BotMessageDeleted.decode(reader, reader.uint32(), $undefined, _depth + 1, message.botMessageDeleted);
+                        message.kind = "botMessageDeleted";
+                        continue;
+                    }
+                case 22: {
+                        if (wireType !== 2)
+                            break;
+                        message.botCallbackAnswered = $root.fh.BotCallbackAnswered.decode(reader, reader.uint32(), $undefined, _depth + 1, message.botCallbackAnswered);
+                        message.kind = "botCallbackAnswered";
+                        continue;
+                    }
+                case 23: {
+                        if (wireType !== 2)
+                            break;
+                        message.pollUpdated = $root.fh.PollUpdated.decode(reader, reader.uint32(), $undefined, _depth + 1, message.pollUpdated);
+                        message.kind = "pollUpdated";
+                        continue;
+                    }
+                case 24: {
+                        if (wireType !== 2)
+                            break;
+                        message.pollDeleted = $root.fh.PollDeleted.decode(reader, reader.uint32(), $undefined, _depth + 1, message.pollDeleted);
+                        message.kind = "pollDeleted";
                         continue;
                     }
                 }
@@ -3763,6 +3916,66 @@ export const fh = $root.fh = (() => {
                         return "foldersUpdated." + error;
                 }
             }
+            if (message.callSignal != null && $Object.hasOwnProperty.call(message, "callSignal")) {
+                if (properties.kind === 1)
+                    return "kind: multiple values";
+                properties.kind = 1;
+                {
+                    let error = $root.fh.CallSignal.verify(message.callSignal, _depth + 1);
+                    if (error)
+                        return "callSignal." + error;
+                }
+            }
+            if (message.botMessageEdited != null && $Object.hasOwnProperty.call(message, "botMessageEdited")) {
+                if (properties.kind === 1)
+                    return "kind: multiple values";
+                properties.kind = 1;
+                {
+                    let error = $root.fh.BotMessageEdited.verify(message.botMessageEdited, _depth + 1);
+                    if (error)
+                        return "botMessageEdited." + error;
+                }
+            }
+            if (message.botMessageDeleted != null && $Object.hasOwnProperty.call(message, "botMessageDeleted")) {
+                if (properties.kind === 1)
+                    return "kind: multiple values";
+                properties.kind = 1;
+                {
+                    let error = $root.fh.BotMessageDeleted.verify(message.botMessageDeleted, _depth + 1);
+                    if (error)
+                        return "botMessageDeleted." + error;
+                }
+            }
+            if (message.botCallbackAnswered != null && $Object.hasOwnProperty.call(message, "botCallbackAnswered")) {
+                if (properties.kind === 1)
+                    return "kind: multiple values";
+                properties.kind = 1;
+                {
+                    let error = $root.fh.BotCallbackAnswered.verify(message.botCallbackAnswered, _depth + 1);
+                    if (error)
+                        return "botCallbackAnswered." + error;
+                }
+            }
+            if (message.pollUpdated != null && $Object.hasOwnProperty.call(message, "pollUpdated")) {
+                if (properties.kind === 1)
+                    return "kind: multiple values";
+                properties.kind = 1;
+                {
+                    let error = $root.fh.PollUpdated.verify(message.pollUpdated, _depth + 1);
+                    if (error)
+                        return "pollUpdated." + error;
+                }
+            }
+            if (message.pollDeleted != null && $Object.hasOwnProperty.call(message, "pollDeleted")) {
+                if (properties.kind === 1)
+                    return "kind: multiple values";
+                properties.kind = 1;
+                {
+                    let error = $root.fh.PollDeleted.verify(message.pollDeleted, _depth + 1);
+                    if (error)
+                        return "pollDeleted." + error;
+                }
+            }
             return null;
         };
 
@@ -3874,6 +4087,36 @@ export const fh = $root.fh = (() => {
                     throw $TypeError(".fh.ServerFrame.foldersUpdated: object expected");
                 message.foldersUpdated = $root.fh.FoldersUpdated.fromObject(object.foldersUpdated, _depth + 1);
             }
+            if (object.callSignal != null) {
+                if (!$util.isObject(object.callSignal))
+                    throw $TypeError(".fh.ServerFrame.callSignal: object expected");
+                message.callSignal = $root.fh.CallSignal.fromObject(object.callSignal, _depth + 1);
+            }
+            if (object.botMessageEdited != null) {
+                if (!$util.isObject(object.botMessageEdited))
+                    throw $TypeError(".fh.ServerFrame.botMessageEdited: object expected");
+                message.botMessageEdited = $root.fh.BotMessageEdited.fromObject(object.botMessageEdited, _depth + 1);
+            }
+            if (object.botMessageDeleted != null) {
+                if (!$util.isObject(object.botMessageDeleted))
+                    throw $TypeError(".fh.ServerFrame.botMessageDeleted: object expected");
+                message.botMessageDeleted = $root.fh.BotMessageDeleted.fromObject(object.botMessageDeleted, _depth + 1);
+            }
+            if (object.botCallbackAnswered != null) {
+                if (!$util.isObject(object.botCallbackAnswered))
+                    throw $TypeError(".fh.ServerFrame.botCallbackAnswered: object expected");
+                message.botCallbackAnswered = $root.fh.BotCallbackAnswered.fromObject(object.botCallbackAnswered, _depth + 1);
+            }
+            if (object.pollUpdated != null) {
+                if (!$util.isObject(object.pollUpdated))
+                    throw $TypeError(".fh.ServerFrame.pollUpdated: object expected");
+                message.pollUpdated = $root.fh.PollUpdated.fromObject(object.pollUpdated, _depth + 1);
+            }
+            if (object.pollDeleted != null) {
+                if (!$util.isObject(object.pollDeleted))
+                    throw $TypeError(".fh.ServerFrame.pollDeleted: object expected");
+                message.pollDeleted = $root.fh.PollDeleted.fromObject(object.pollDeleted, _depth + 1);
+            }
             return message;
         };
 
@@ -3983,6 +4226,36 @@ export const fh = $root.fh = (() => {
                 object.foldersUpdated = $root.fh.FoldersUpdated.toObject(message.foldersUpdated, options, _depth + 1);
                 if (options.oneofs)
                     object.kind = "foldersUpdated";
+            }
+            if (message.callSignal != null && $Object.hasOwnProperty.call(message, "callSignal")) {
+                object.callSignal = $root.fh.CallSignal.toObject(message.callSignal, options, _depth + 1);
+                if (options.oneofs)
+                    object.kind = "callSignal";
+            }
+            if (message.botMessageEdited != null && $Object.hasOwnProperty.call(message, "botMessageEdited")) {
+                object.botMessageEdited = $root.fh.BotMessageEdited.toObject(message.botMessageEdited, options, _depth + 1);
+                if (options.oneofs)
+                    object.kind = "botMessageEdited";
+            }
+            if (message.botMessageDeleted != null && $Object.hasOwnProperty.call(message, "botMessageDeleted")) {
+                object.botMessageDeleted = $root.fh.BotMessageDeleted.toObject(message.botMessageDeleted, options, _depth + 1);
+                if (options.oneofs)
+                    object.kind = "botMessageDeleted";
+            }
+            if (message.botCallbackAnswered != null && $Object.hasOwnProperty.call(message, "botCallbackAnswered")) {
+                object.botCallbackAnswered = $root.fh.BotCallbackAnswered.toObject(message.botCallbackAnswered, options, _depth + 1);
+                if (options.oneofs)
+                    object.kind = "botCallbackAnswered";
+            }
+            if (message.pollUpdated != null && $Object.hasOwnProperty.call(message, "pollUpdated")) {
+                object.pollUpdated = $root.fh.PollUpdated.toObject(message.pollUpdated, options, _depth + 1);
+                if (options.oneofs)
+                    object.kind = "pollUpdated";
+            }
+            if (message.pollDeleted != null && $Object.hasOwnProperty.call(message, "pollDeleted")) {
+                object.pollDeleted = $root.fh.PollDeleted.toObject(message.pollDeleted, options, _depth + 1);
+                if (options.oneofs)
+                    object.kind = "pollDeleted";
             }
             return object;
         };
@@ -5938,6 +6211,7 @@ export const fh = $root.fh = (() => {
          * @property {string|null} [text] BotMessageDelivery text
          * @property {string|null} [replyToMessageId] BotMessageDelivery replyToMessageId
          * @property {number|Long|null} [createdAt] BotMessageDelivery createdAt
+         * @property {string|null} [replyMarkup] BotMessageDelivery replyMarkup
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -6017,12 +6291,26 @@ export const fh = $root.fh = (() => {
          */
         BotMessageDelivery.prototype.createdAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
 
+        /**
+         * BotMessageDelivery replyMarkup.
+         * @member {string|null|undefined} replyMarkup
+         * @memberof fh.BotMessageDelivery
+         * @instance
+         */
+        BotMessageDelivery.prototype.replyMarkup = null;
+
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
 
         // Virtual OneOf for proto3 optional field
         $Object.defineProperty(BotMessageDelivery.prototype, "_replyToMessageId", {
             get: $util.oneOfGetter($oneOfFields = ["replyToMessageId"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(BotMessageDelivery.prototype, "_replyMarkup", {
+            get: $util.oneOfGetter($oneOfFields = ["replyMarkup"]),
             set: $util.oneOfSetter($oneOfFields)
         });
 
@@ -6070,6 +6358,8 @@ export const fh = $root.fh = (() => {
                 writer.uint32(/* id 5, wireType 2 =*/42).string(message.replyToMessageId);
             if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt") && (typeof message.createdAt === "object" ? message.createdAt.low || message.createdAt.high : message.createdAt !== 0))
                 writer.uint32(/* id 6, wireType 0 =*/48).int64(message.createdAt);
+            if (message.replyMarkup != null && $Object.hasOwnProperty.call(message, "replyMarkup"))
+                writer.uint32(/* id 7, wireType 2 =*/58).string(message.replyMarkup);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -6179,6 +6469,13 @@ export const fh = $root.fh = (() => {
                             delete message.createdAt;
                         continue;
                     }
+                case 7: {
+                        if (wireType !== 2)
+                            break;
+                        message.replyMarkup = reader.stringVerify();
+                        message._replyMarkup = "replyMarkup";
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -6248,6 +6545,11 @@ export const fh = $root.fh = (() => {
             if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt"))
                 if (!$util.isInteger(message.createdAt) && !(message.createdAt && $util.isInteger(message.createdAt.low) && $util.isInteger(message.createdAt.high)))
                     return "createdAt: integer|Long expected";
+            if (message.replyMarkup != null && $Object.hasOwnProperty.call(message, "replyMarkup")) {
+                properties._replyMarkup = 1;
+                if (!$util.isString(message.replyMarkup))
+                    return "replyMarkup: string expected";
+            }
             return null;
         };
 
@@ -6299,6 +6601,8 @@ export const fh = $root.fh = (() => {
                         message.createdAt = object.createdAt;
                     else if (typeof object.createdAt === "object")
                         message.createdAt = new $util.LongBits(object.createdAt.low >>> 0, object.createdAt.high >>> 0).toNumber();
+            if (object.replyMarkup != null)
+                message.replyMarkup = $String(object.replyMarkup);
             return message;
         };
 
@@ -6359,6 +6663,8 @@ export const fh = $root.fh = (() => {
                     object.createdAt = options.longs === $String ? $String(message.createdAt) : message.createdAt;
                 else
                     object.createdAt = options.longs === $String ? $util.Long.prototype.toString.call(message.createdAt) : options.longs === $Number ? new $util.LongBits(message.createdAt.low >>> 0, message.createdAt.high >>> 0).toNumber() : message.createdAt;
+            if (message.replyMarkup != null && $Object.hasOwnProperty.call(message, "replyMarkup"))
+                object.replyMarkup = message.replyMarkup;
             return object;
         };
 
@@ -11095,6 +11401,3162 @@ export const fh = $root.fh = (() => {
         };
 
         return FoldersUpdated;
+    })();
+
+    /**
+     * CallSignalKind enum.
+     * @name fh.CallSignalKind
+     * @enum {number}
+     * @property {number} CALL_SIGNAL_UNSPECIFIED=0 CALL_SIGNAL_UNSPECIFIED value
+     * @property {number} CALL_SIGNAL_OFFER=1 CALL_SIGNAL_OFFER value
+     * @property {number} CALL_SIGNAL_ANSWER=2 CALL_SIGNAL_ANSWER value
+     * @property {number} CALL_SIGNAL_ICE=3 CALL_SIGNAL_ICE value
+     * @property {number} CALL_SIGNAL_HANGUP=4 CALL_SIGNAL_HANGUP value
+     * @property {number} CALL_SIGNAL_REJECT=5 CALL_SIGNAL_REJECT value
+     * @property {number} CALL_SIGNAL_UNAVAILABLE=6 CALL_SIGNAL_UNAVAILABLE value
+     */
+    fh.CallSignalKind = (function() {
+        const valuesById = $Object.create(null), values = $Object.create(valuesById);
+        values[valuesById[0] = "CALL_SIGNAL_UNSPECIFIED"] = 0;
+        values[valuesById[1] = "CALL_SIGNAL_OFFER"] = 1;
+        values[valuesById[2] = "CALL_SIGNAL_ANSWER"] = 2;
+        values[valuesById[3] = "CALL_SIGNAL_ICE"] = 3;
+        values[valuesById[4] = "CALL_SIGNAL_HANGUP"] = 4;
+        values[valuesById[5] = "CALL_SIGNAL_REJECT"] = 5;
+        values[valuesById[6] = "CALL_SIGNAL_UNAVAILABLE"] = 6;
+        return values;
+    })();
+
+    fh.CallSignal = (function() {
+
+        /**
+         * Properties of a CallSignal.
+         * @typedef {Object} fh.CallSignal.$Properties
+         * @property {Uint8Array|null} [conversationId] CallSignal conversationId
+         * @property {Uint8Array|null} [peerAccountId] CallSignal peerAccountId
+         * @property {number|null} [peerDeviceNumber] CallSignal peerDeviceNumber
+         * @property {fh.CallSignalKind|null} [kind] CallSignal kind
+         * @property {Uint8Array|null} [payload] CallSignal payload
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a CallSignal.
+         * @memberof fh
+         * @interface ICallSignal
+         * @augments fh.CallSignal.$Properties
+         * @deprecated Use fh.CallSignal.$Properties instead.
+         */
+
+        /**
+         * Shape of a CallSignal.
+         * @typedef {fh.CallSignal.$Properties} fh.CallSignal.$Shape
+         */
+
+        /**
+         * Constructs a new CallSignal.
+         * @memberof fh
+         * @classdesc Represents a CallSignal.
+         * @constructor
+         * @param {fh.CallSignal.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const CallSignal = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * CallSignal conversationId.
+         * @member {Uint8Array} conversationId
+         * @memberof fh.CallSignal
+         * @instance
+         */
+        CallSignal.prototype.conversationId = $util.newBuffer([]);
+
+        /**
+         * CallSignal peerAccountId.
+         * @member {Uint8Array} peerAccountId
+         * @memberof fh.CallSignal
+         * @instance
+         */
+        CallSignal.prototype.peerAccountId = $util.newBuffer([]);
+
+        /**
+         * CallSignal peerDeviceNumber.
+         * @member {number} peerDeviceNumber
+         * @memberof fh.CallSignal
+         * @instance
+         */
+        CallSignal.prototype.peerDeviceNumber = 0;
+
+        /**
+         * CallSignal kind.
+         * @member {fh.CallSignalKind} kind
+         * @memberof fh.CallSignal
+         * @instance
+         */
+        CallSignal.prototype.kind = 0;
+
+        /**
+         * CallSignal payload.
+         * @member {Uint8Array} payload
+         * @memberof fh.CallSignal
+         * @instance
+         */
+        CallSignal.prototype.payload = $util.newBuffer([]);
+
+        /**
+         * Creates a new CallSignal instance using the specified properties.
+         * @function create
+         * @memberof fh.CallSignal
+         * @static
+         * @param {fh.CallSignal.$Properties=} [properties] Properties to set
+         * @returns {fh.CallSignal} CallSignal instance
+         * @type {{
+         *   (properties: fh.CallSignal.$Shape): fh.CallSignal & fh.CallSignal.$Shape;
+         *   (properties?: fh.CallSignal.$Properties): fh.CallSignal;
+         * }}
+         */
+        CallSignal.create = function(properties) {
+            return new CallSignal(properties);
+        };
+
+        /**
+         * Encodes the specified CallSignal message. Does not implicitly {@link fh.CallSignal.verify|verify} messages.
+         * @function encode
+         * @memberof fh.CallSignal
+         * @static
+         * @param {fh.CallSignal.$Properties} message CallSignal message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        CallSignal.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId") && message.conversationId.length)
+                writer.uint32(/* id 1, wireType 2 =*/10).bytes(message.conversationId);
+            if (message.peerAccountId != null && $Object.hasOwnProperty.call(message, "peerAccountId") && message.peerAccountId.length)
+                writer.uint32(/* id 2, wireType 2 =*/18).bytes(message.peerAccountId);
+            if (message.peerDeviceNumber != null && $Object.hasOwnProperty.call(message, "peerDeviceNumber") && message.peerDeviceNumber !== 0)
+                writer.uint32(/* id 3, wireType 0 =*/24).uint32(message.peerDeviceNumber);
+            if (message.kind != null && $Object.hasOwnProperty.call(message, "kind") && message.kind !== 0)
+                writer.uint32(/* id 4, wireType 0 =*/32).int32(message.kind);
+            if (message.payload != null && $Object.hasOwnProperty.call(message, "payload") && message.payload.length)
+                writer.uint32(/* id 5, wireType 2 =*/42).bytes(message.payload);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified CallSignal message, length delimited. Does not implicitly {@link fh.CallSignal.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.CallSignal
+         * @static
+         * @param {fh.CallSignal.$Properties} message CallSignal message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        CallSignal.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a CallSignal message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.CallSignal
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.CallSignal & fh.CallSignal.$Shape} CallSignal
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        CallSignal.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.CallSignal();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.bytes()).length)
+                            message.conversationId = value;
+                        else
+                            delete message.conversationId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.bytes()).length)
+                            message.peerAccountId = value;
+                        else
+                            delete message.peerAccountId;
+                        continue;
+                    }
+                case 3: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.uint32())
+                            message.peerDeviceNumber = value;
+                        else
+                            delete message.peerDeviceNumber;
+                        continue;
+                    }
+                case 4: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.int32())
+                            message.kind = value;
+                        else
+                            delete message.kind;
+                        continue;
+                    }
+                case 5: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.bytes()).length)
+                            message.payload = value;
+                        else
+                            delete message.payload;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a CallSignal message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.CallSignal
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.CallSignal & fh.CallSignal.$Shape} CallSignal
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        CallSignal.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a CallSignal message.
+         * @function verify
+         * @memberof fh.CallSignal
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        CallSignal.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId"))
+                if (!(message.conversationId && typeof message.conversationId.length === "number" || $util.isString(message.conversationId)))
+                    return "conversationId: buffer expected";
+            if (message.peerAccountId != null && $Object.hasOwnProperty.call(message, "peerAccountId"))
+                if (!(message.peerAccountId && typeof message.peerAccountId.length === "number" || $util.isString(message.peerAccountId)))
+                    return "peerAccountId: buffer expected";
+            if (message.peerDeviceNumber != null && $Object.hasOwnProperty.call(message, "peerDeviceNumber"))
+                if (!$util.isInteger(message.peerDeviceNumber))
+                    return "peerDeviceNumber: integer expected";
+            if (message.kind != null && $Object.hasOwnProperty.call(message, "kind"))
+                if (typeof message.kind !== "number" || (message.kind | 0) !== message.kind)
+                    return "kind: enum value expected";
+            if (message.payload != null && $Object.hasOwnProperty.call(message, "payload"))
+                if (!(message.payload && typeof message.payload.length === "number" || $util.isString(message.payload)))
+                    return "payload: buffer expected";
+            return null;
+        };
+
+        /**
+         * Creates a CallSignal message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.CallSignal
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.CallSignal} CallSignal
+         */
+        CallSignal.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.CallSignal)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.CallSignal: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.CallSignal();
+            if (object.conversationId != null)
+                if (object.conversationId.length)
+                    if (typeof object.conversationId === "string")
+                        $util.base64.decode(object.conversationId, message.conversationId = $util.newBuffer($util.base64.length(object.conversationId)), 0);
+                    else if (object.conversationId.length >= 0)
+                        message.conversationId = object.conversationId;
+            if (object.peerAccountId != null)
+                if (object.peerAccountId.length)
+                    if (typeof object.peerAccountId === "string")
+                        $util.base64.decode(object.peerAccountId, message.peerAccountId = $util.newBuffer($util.base64.length(object.peerAccountId)), 0);
+                    else if (object.peerAccountId.length >= 0)
+                        message.peerAccountId = object.peerAccountId;
+            if (object.peerDeviceNumber != null)
+                if ($Number(object.peerDeviceNumber) !== 0)
+                    message.peerDeviceNumber = object.peerDeviceNumber >>> 0;
+            if (object.kind !== 0 && (typeof object.kind !== "string" || $root.fh.CallSignalKind[object.kind] !== 0))
+                switch (object.kind) {
+                case "CALL_SIGNAL_UNSPECIFIED":
+                case 0:
+                    message.kind = 0;
+                    break;
+                case "CALL_SIGNAL_OFFER":
+                case 1:
+                    message.kind = 1;
+                    break;
+                case "CALL_SIGNAL_ANSWER":
+                case 2:
+                    message.kind = 2;
+                    break;
+                case "CALL_SIGNAL_ICE":
+                case 3:
+                    message.kind = 3;
+                    break;
+                case "CALL_SIGNAL_HANGUP":
+                case 4:
+                    message.kind = 4;
+                    break;
+                case "CALL_SIGNAL_REJECT":
+                case 5:
+                    message.kind = 5;
+                    break;
+                case "CALL_SIGNAL_UNAVAILABLE":
+                case 6:
+                    message.kind = 6;
+                    break;
+                default:
+                    if (typeof object.kind === "number" && (object.kind | 0) === object.kind)
+                        message.kind = object.kind;
+                }
+            if (object.payload != null)
+                if (object.payload.length)
+                    if (typeof object.payload === "string")
+                        $util.base64.decode(object.payload, message.payload = $util.newBuffer($util.base64.length(object.payload)), 0);
+                    else if (object.payload.length >= 0)
+                        message.payload = object.payload;
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a CallSignal message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.CallSignal
+         * @static
+         * @param {fh.CallSignal} message CallSignal
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        CallSignal.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.defaults) {
+                if (options.bytes === $String)
+                    object.conversationId = "";
+                else {
+                    object.conversationId = [];
+                    if (options.bytes !== $Array)
+                        object.conversationId = $util.newBuffer(object.conversationId);
+                }
+                if (options.bytes === $String)
+                    object.peerAccountId = "";
+                else {
+                    object.peerAccountId = [];
+                    if (options.bytes !== $Array)
+                        object.peerAccountId = $util.newBuffer(object.peerAccountId);
+                }
+                object.peerDeviceNumber = 0;
+                object.kind = options.enums === $String ? "CALL_SIGNAL_UNSPECIFIED" : 0;
+                if (options.bytes === $String)
+                    object.payload = "";
+                else {
+                    object.payload = [];
+                    if (options.bytes !== $Array)
+                        object.payload = $util.newBuffer(object.payload);
+                }
+            }
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId"))
+                object.conversationId = options.bytes === $String ? $util.base64.encode(message.conversationId, 0, message.conversationId.length) : options.bytes === $Array ? $Array.prototype.slice.call(message.conversationId) : message.conversationId;
+            if (message.peerAccountId != null && $Object.hasOwnProperty.call(message, "peerAccountId"))
+                object.peerAccountId = options.bytes === $String ? $util.base64.encode(message.peerAccountId, 0, message.peerAccountId.length) : options.bytes === $Array ? $Array.prototype.slice.call(message.peerAccountId) : message.peerAccountId;
+            if (message.peerDeviceNumber != null && $Object.hasOwnProperty.call(message, "peerDeviceNumber"))
+                object.peerDeviceNumber = message.peerDeviceNumber;
+            if (message.kind != null && $Object.hasOwnProperty.call(message, "kind"))
+                object.kind = options.enums === $String ? $root.fh.CallSignalKind[message.kind] === $undefined ? message.kind : $root.fh.CallSignalKind[message.kind] : message.kind;
+            if (message.payload != null && $Object.hasOwnProperty.call(message, "payload"))
+                object.payload = options.bytes === $String ? $util.base64.encode(message.payload, 0, message.payload.length) : options.bytes === $Array ? $Array.prototype.slice.call(message.payload) : message.payload;
+            return object;
+        };
+
+        /**
+         * Converts this CallSignal to JSON.
+         * @function toJSON
+         * @memberof fh.CallSignal
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        CallSignal.prototype.toJSON = function() {
+            return CallSignal.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for CallSignal
+         * @function getTypeUrl
+         * @memberof fh.CallSignal
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        CallSignal.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.CallSignal";
+        };
+
+        return CallSignal;
+    })();
+
+    fh.BotMessageEdited = (function() {
+
+        /**
+         * Properties of a BotMessageEdited.
+         * @typedef {Object} fh.BotMessageEdited.$Properties
+         * @property {string|null} [messageId] BotMessageEdited messageId
+         * @property {string|null} [text] BotMessageEdited text
+         * @property {string|null} [replyMarkup] BotMessageEdited replyMarkup
+         * @property {number|Long|null} [editedAt] BotMessageEdited editedAt
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a BotMessageEdited.
+         * @memberof fh
+         * @interface IBotMessageEdited
+         * @augments fh.BotMessageEdited.$Properties
+         * @deprecated Use fh.BotMessageEdited.$Properties instead.
+         */
+
+        /**
+         * Shape of a BotMessageEdited.
+         * @typedef {fh.BotMessageEdited.$Properties} fh.BotMessageEdited.$Shape
+         */
+
+        /**
+         * Constructs a new BotMessageEdited.
+         * @memberof fh
+         * @classdesc Represents a BotMessageEdited.
+         * @constructor
+         * @param {fh.BotMessageEdited.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const BotMessageEdited = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * BotMessageEdited messageId.
+         * @member {string} messageId
+         * @memberof fh.BotMessageEdited
+         * @instance
+         */
+        BotMessageEdited.prototype.messageId = "";
+
+        /**
+         * BotMessageEdited text.
+         * @member {string} text
+         * @memberof fh.BotMessageEdited
+         * @instance
+         */
+        BotMessageEdited.prototype.text = "";
+
+        /**
+         * BotMessageEdited replyMarkup.
+         * @member {string|null|undefined} replyMarkup
+         * @memberof fh.BotMessageEdited
+         * @instance
+         */
+        BotMessageEdited.prototype.replyMarkup = null;
+
+        /**
+         * BotMessageEdited editedAt.
+         * @member {number|Long} editedAt
+         * @memberof fh.BotMessageEdited
+         * @instance
+         */
+        BotMessageEdited.prototype.editedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(BotMessageEdited.prototype, "_replyMarkup", {
+            get: $util.oneOfGetter($oneOfFields = ["replyMarkup"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
+         * Creates a new BotMessageEdited instance using the specified properties.
+         * @function create
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {fh.BotMessageEdited.$Properties=} [properties] Properties to set
+         * @returns {fh.BotMessageEdited} BotMessageEdited instance
+         * @type {{
+         *   (properties: fh.BotMessageEdited.$Shape): fh.BotMessageEdited & fh.BotMessageEdited.$Shape;
+         *   (properties?: fh.BotMessageEdited.$Properties): fh.BotMessageEdited;
+         * }}
+         */
+        BotMessageEdited.create = function(properties) {
+            return new BotMessageEdited(properties);
+        };
+
+        /**
+         * Encodes the specified BotMessageEdited message. Does not implicitly {@link fh.BotMessageEdited.verify|verify} messages.
+         * @function encode
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {fh.BotMessageEdited.$Properties} message BotMessageEdited message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        BotMessageEdited.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId") && message.messageId !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.messageId);
+            if (message.text != null && $Object.hasOwnProperty.call(message, "text") && message.text !== "")
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.text);
+            if (message.replyMarkup != null && $Object.hasOwnProperty.call(message, "replyMarkup"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.replyMarkup);
+            if (message.editedAt != null && $Object.hasOwnProperty.call(message, "editedAt") && (typeof message.editedAt === "object" ? message.editedAt.low || message.editedAt.high : message.editedAt !== 0))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.editedAt);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified BotMessageEdited message, length delimited. Does not implicitly {@link fh.BotMessageEdited.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {fh.BotMessageEdited.$Properties} message BotMessageEdited message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        BotMessageEdited.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a BotMessageEdited message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.BotMessageEdited & fh.BotMessageEdited.$Shape} BotMessageEdited
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        BotMessageEdited.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.BotMessageEdited();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.messageId = value;
+                        else
+                            delete message.messageId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.text = value;
+                        else
+                            delete message.text;
+                        continue;
+                    }
+                case 3: {
+                        if (wireType !== 2)
+                            break;
+                        message.replyMarkup = reader.stringVerify();
+                        message._replyMarkup = "replyMarkup";
+                        continue;
+                    }
+                case 4: {
+                        if (wireType !== 0)
+                            break;
+                        if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                            message.editedAt = value;
+                        else
+                            delete message.editedAt;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a BotMessageEdited message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.BotMessageEdited & fh.BotMessageEdited.$Shape} BotMessageEdited
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        BotMessageEdited.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a BotMessageEdited message.
+         * @function verify
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        BotMessageEdited.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            let properties = {};
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId"))
+                if (!$util.isString(message.messageId))
+                    return "messageId: string expected";
+            if (message.text != null && $Object.hasOwnProperty.call(message, "text"))
+                if (!$util.isString(message.text))
+                    return "text: string expected";
+            if (message.replyMarkup != null && $Object.hasOwnProperty.call(message, "replyMarkup")) {
+                properties._replyMarkup = 1;
+                if (!$util.isString(message.replyMarkup))
+                    return "replyMarkup: string expected";
+            }
+            if (message.editedAt != null && $Object.hasOwnProperty.call(message, "editedAt"))
+                if (!$util.isInteger(message.editedAt) && !(message.editedAt && $util.isInteger(message.editedAt.low) && $util.isInteger(message.editedAt.high)))
+                    return "editedAt: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a BotMessageEdited message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.BotMessageEdited} BotMessageEdited
+         */
+        BotMessageEdited.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.BotMessageEdited)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.BotMessageEdited: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.BotMessageEdited();
+            if (object.messageId != null)
+                if (typeof object.messageId !== "string" || object.messageId.length)
+                    message.messageId = $String(object.messageId);
+            if (object.text != null)
+                if (typeof object.text !== "string" || object.text.length)
+                    message.text = $String(object.text);
+            if (object.replyMarkup != null)
+                message.replyMarkup = $String(object.replyMarkup);
+            if (object.editedAt != null)
+                if (typeof object.editedAt === "object" ? object.editedAt.low || object.editedAt.high : $Number(object.editedAt) !== 0)
+                    if ($util.Long)
+                        message.editedAt = $util.Long.fromValue(object.editedAt, false);
+                    else if (typeof object.editedAt === "string")
+                        message.editedAt = $parseInt(object.editedAt, 10);
+                    else if (typeof object.editedAt === "number")
+                        message.editedAt = object.editedAt;
+                    else if (typeof object.editedAt === "object")
+                        message.editedAt = new $util.LongBits(object.editedAt.low >>> 0, object.editedAt.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a BotMessageEdited message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {fh.BotMessageEdited} message BotMessageEdited
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        BotMessageEdited.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.defaults) {
+                object.messageId = "";
+                object.text = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.editedAt = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                } else
+                    object.editedAt = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+            }
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId"))
+                object.messageId = message.messageId;
+            if (message.text != null && $Object.hasOwnProperty.call(message, "text"))
+                object.text = message.text;
+            if (message.replyMarkup != null && $Object.hasOwnProperty.call(message, "replyMarkup"))
+                object.replyMarkup = message.replyMarkup;
+            if (message.editedAt != null && $Object.hasOwnProperty.call(message, "editedAt"))
+                if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                    object.editedAt = typeof message.editedAt === "number" ? $BigInt(message.editedAt) : $util.Long.fromBits(message.editedAt.low >>> 0, message.editedAt.high >>> 0, false).toBigInt();
+                else if (typeof message.editedAt === "number")
+                    object.editedAt = options.longs === $String ? $String(message.editedAt) : message.editedAt;
+                else
+                    object.editedAt = options.longs === $String ? $util.Long.prototype.toString.call(message.editedAt) : options.longs === $Number ? new $util.LongBits(message.editedAt.low >>> 0, message.editedAt.high >>> 0).toNumber() : message.editedAt;
+            return object;
+        };
+
+        /**
+         * Converts this BotMessageEdited to JSON.
+         * @function toJSON
+         * @memberof fh.BotMessageEdited
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        BotMessageEdited.prototype.toJSON = function() {
+            return BotMessageEdited.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for BotMessageEdited
+         * @function getTypeUrl
+         * @memberof fh.BotMessageEdited
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        BotMessageEdited.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.BotMessageEdited";
+        };
+
+        return BotMessageEdited;
+    })();
+
+    fh.BotMessageDeleted = (function() {
+
+        /**
+         * Properties of a BotMessageDeleted.
+         * @typedef {Object} fh.BotMessageDeleted.$Properties
+         * @property {string|null} [messageId] BotMessageDeleted messageId
+         * @property {number|Long|null} [deletedAt] BotMessageDeleted deletedAt
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a BotMessageDeleted.
+         * @memberof fh
+         * @interface IBotMessageDeleted
+         * @augments fh.BotMessageDeleted.$Properties
+         * @deprecated Use fh.BotMessageDeleted.$Properties instead.
+         */
+
+        /**
+         * Shape of a BotMessageDeleted.
+         * @typedef {fh.BotMessageDeleted.$Properties} fh.BotMessageDeleted.$Shape
+         */
+
+        /**
+         * Constructs a new BotMessageDeleted.
+         * @memberof fh
+         * @classdesc Represents a BotMessageDeleted.
+         * @constructor
+         * @param {fh.BotMessageDeleted.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const BotMessageDeleted = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * BotMessageDeleted messageId.
+         * @member {string} messageId
+         * @memberof fh.BotMessageDeleted
+         * @instance
+         */
+        BotMessageDeleted.prototype.messageId = "";
+
+        /**
+         * BotMessageDeleted deletedAt.
+         * @member {number|Long} deletedAt
+         * @memberof fh.BotMessageDeleted
+         * @instance
+         */
+        BotMessageDeleted.prototype.deletedAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new BotMessageDeleted instance using the specified properties.
+         * @function create
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {fh.BotMessageDeleted.$Properties=} [properties] Properties to set
+         * @returns {fh.BotMessageDeleted} BotMessageDeleted instance
+         * @type {{
+         *   (properties: fh.BotMessageDeleted.$Shape): fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape;
+         *   (properties?: fh.BotMessageDeleted.$Properties): fh.BotMessageDeleted;
+         * }}
+         */
+        BotMessageDeleted.create = function(properties) {
+            return new BotMessageDeleted(properties);
+        };
+
+        /**
+         * Encodes the specified BotMessageDeleted message. Does not implicitly {@link fh.BotMessageDeleted.verify|verify} messages.
+         * @function encode
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {fh.BotMessageDeleted.$Properties} message BotMessageDeleted message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        BotMessageDeleted.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId") && message.messageId !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.messageId);
+            if (message.deletedAt != null && $Object.hasOwnProperty.call(message, "deletedAt") && (typeof message.deletedAt === "object" ? message.deletedAt.low || message.deletedAt.high : message.deletedAt !== 0))
+                writer.uint32(/* id 2, wireType 0 =*/16).int64(message.deletedAt);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified BotMessageDeleted message, length delimited. Does not implicitly {@link fh.BotMessageDeleted.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {fh.BotMessageDeleted.$Properties} message BotMessageDeleted message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        BotMessageDeleted.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a BotMessageDeleted message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape} BotMessageDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        BotMessageDeleted.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.BotMessageDeleted();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.messageId = value;
+                        else
+                            delete message.messageId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 0)
+                            break;
+                        if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                            message.deletedAt = value;
+                        else
+                            delete message.deletedAt;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a BotMessageDeleted message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape} BotMessageDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        BotMessageDeleted.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a BotMessageDeleted message.
+         * @function verify
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        BotMessageDeleted.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId"))
+                if (!$util.isString(message.messageId))
+                    return "messageId: string expected";
+            if (message.deletedAt != null && $Object.hasOwnProperty.call(message, "deletedAt"))
+                if (!$util.isInteger(message.deletedAt) && !(message.deletedAt && $util.isInteger(message.deletedAt.low) && $util.isInteger(message.deletedAt.high)))
+                    return "deletedAt: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a BotMessageDeleted message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.BotMessageDeleted} BotMessageDeleted
+         */
+        BotMessageDeleted.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.BotMessageDeleted)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.BotMessageDeleted: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.BotMessageDeleted();
+            if (object.messageId != null)
+                if (typeof object.messageId !== "string" || object.messageId.length)
+                    message.messageId = $String(object.messageId);
+            if (object.deletedAt != null)
+                if (typeof object.deletedAt === "object" ? object.deletedAt.low || object.deletedAt.high : $Number(object.deletedAt) !== 0)
+                    if ($util.Long)
+                        message.deletedAt = $util.Long.fromValue(object.deletedAt, false);
+                    else if (typeof object.deletedAt === "string")
+                        message.deletedAt = $parseInt(object.deletedAt, 10);
+                    else if (typeof object.deletedAt === "number")
+                        message.deletedAt = object.deletedAt;
+                    else if (typeof object.deletedAt === "object")
+                        message.deletedAt = new $util.LongBits(object.deletedAt.low >>> 0, object.deletedAt.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a BotMessageDeleted message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {fh.BotMessageDeleted} message BotMessageDeleted
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        BotMessageDeleted.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.defaults) {
+                object.messageId = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.deletedAt = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                } else
+                    object.deletedAt = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+            }
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId"))
+                object.messageId = message.messageId;
+            if (message.deletedAt != null && $Object.hasOwnProperty.call(message, "deletedAt"))
+                if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                    object.deletedAt = typeof message.deletedAt === "number" ? $BigInt(message.deletedAt) : $util.Long.fromBits(message.deletedAt.low >>> 0, message.deletedAt.high >>> 0, false).toBigInt();
+                else if (typeof message.deletedAt === "number")
+                    object.deletedAt = options.longs === $String ? $String(message.deletedAt) : message.deletedAt;
+                else
+                    object.deletedAt = options.longs === $String ? $util.Long.prototype.toString.call(message.deletedAt) : options.longs === $Number ? new $util.LongBits(message.deletedAt.low >>> 0, message.deletedAt.high >>> 0).toNumber() : message.deletedAt;
+            return object;
+        };
+
+        /**
+         * Converts this BotMessageDeleted to JSON.
+         * @function toJSON
+         * @memberof fh.BotMessageDeleted
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        BotMessageDeleted.prototype.toJSON = function() {
+            return BotMessageDeleted.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for BotMessageDeleted
+         * @function getTypeUrl
+         * @memberof fh.BotMessageDeleted
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        BotMessageDeleted.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.BotMessageDeleted";
+        };
+
+        return BotMessageDeleted;
+    })();
+
+    fh.BotCallbackAnswered = (function() {
+
+        /**
+         * Properties of a BotCallbackAnswered.
+         * @typedef {Object} fh.BotCallbackAnswered.$Properties
+         * @property {string|null} [callbackQueryId] BotCallbackAnswered callbackQueryId
+         * @property {string|null} [text] BotCallbackAnswered text
+         * @property {string|null} [messageId] BotCallbackAnswered messageId
+         * @property {boolean|null} [showAlert] BotCallbackAnswered showAlert
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a BotCallbackAnswered.
+         * @memberof fh
+         * @interface IBotCallbackAnswered
+         * @augments fh.BotCallbackAnswered.$Properties
+         * @deprecated Use fh.BotCallbackAnswered.$Properties instead.
+         */
+
+        /**
+         * Shape of a BotCallbackAnswered.
+         * @typedef {fh.BotCallbackAnswered.$Properties} fh.BotCallbackAnswered.$Shape
+         */
+
+        /**
+         * Constructs a new BotCallbackAnswered.
+         * @memberof fh
+         * @classdesc Represents a BotCallbackAnswered.
+         * @constructor
+         * @param {fh.BotCallbackAnswered.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const BotCallbackAnswered = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * BotCallbackAnswered callbackQueryId.
+         * @member {string} callbackQueryId
+         * @memberof fh.BotCallbackAnswered
+         * @instance
+         */
+        BotCallbackAnswered.prototype.callbackQueryId = "";
+
+        /**
+         * BotCallbackAnswered text.
+         * @member {string|null|undefined} text
+         * @memberof fh.BotCallbackAnswered
+         * @instance
+         */
+        BotCallbackAnswered.prototype.text = null;
+
+        /**
+         * BotCallbackAnswered messageId.
+         * @member {string|null|undefined} messageId
+         * @memberof fh.BotCallbackAnswered
+         * @instance
+         */
+        BotCallbackAnswered.prototype.messageId = null;
+
+        /**
+         * BotCallbackAnswered showAlert.
+         * @member {boolean} showAlert
+         * @memberof fh.BotCallbackAnswered
+         * @instance
+         */
+        BotCallbackAnswered.prototype.showAlert = false;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(BotCallbackAnswered.prototype, "_text", {
+            get: $util.oneOfGetter($oneOfFields = ["text"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(BotCallbackAnswered.prototype, "_messageId", {
+            get: $util.oneOfGetter($oneOfFields = ["messageId"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
+         * Creates a new BotCallbackAnswered instance using the specified properties.
+         * @function create
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {fh.BotCallbackAnswered.$Properties=} [properties] Properties to set
+         * @returns {fh.BotCallbackAnswered} BotCallbackAnswered instance
+         * @type {{
+         *   (properties: fh.BotCallbackAnswered.$Shape): fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape;
+         *   (properties?: fh.BotCallbackAnswered.$Properties): fh.BotCallbackAnswered;
+         * }}
+         */
+        BotCallbackAnswered.create = function(properties) {
+            return new BotCallbackAnswered(properties);
+        };
+
+        /**
+         * Encodes the specified BotCallbackAnswered message. Does not implicitly {@link fh.BotCallbackAnswered.verify|verify} messages.
+         * @function encode
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {fh.BotCallbackAnswered.$Properties} message BotCallbackAnswered message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        BotCallbackAnswered.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.callbackQueryId != null && $Object.hasOwnProperty.call(message, "callbackQueryId") && message.callbackQueryId !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.callbackQueryId);
+            if (message.text != null && $Object.hasOwnProperty.call(message, "text"))
+                writer.uint32(/* id 2, wireType 2 =*/18).string(message.text);
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.messageId);
+            if (message.showAlert != null && $Object.hasOwnProperty.call(message, "showAlert") && message.showAlert !== false)
+                writer.uint32(/* id 4, wireType 0 =*/32).bool(message.showAlert);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified BotCallbackAnswered message, length delimited. Does not implicitly {@link fh.BotCallbackAnswered.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {fh.BotCallbackAnswered.$Properties} message BotCallbackAnswered message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        BotCallbackAnswered.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a BotCallbackAnswered message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape} BotCallbackAnswered
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        BotCallbackAnswered.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.BotCallbackAnswered();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.callbackQueryId = value;
+                        else
+                            delete message.callbackQueryId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 2)
+                            break;
+                        message.text = reader.stringVerify();
+                        message._text = "text";
+                        continue;
+                    }
+                case 3: {
+                        if (wireType !== 2)
+                            break;
+                        message.messageId = reader.stringVerify();
+                        message._messageId = "messageId";
+                        continue;
+                    }
+                case 4: {
+                        if (wireType !== 0)
+                            break;
+                        if (value = reader.bool())
+                            message.showAlert = value;
+                        else
+                            delete message.showAlert;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a BotCallbackAnswered message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape} BotCallbackAnswered
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        BotCallbackAnswered.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a BotCallbackAnswered message.
+         * @function verify
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        BotCallbackAnswered.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            let properties = {};
+            if (message.callbackQueryId != null && $Object.hasOwnProperty.call(message, "callbackQueryId"))
+                if (!$util.isString(message.callbackQueryId))
+                    return "callbackQueryId: string expected";
+            if (message.text != null && $Object.hasOwnProperty.call(message, "text")) {
+                properties._text = 1;
+                if (!$util.isString(message.text))
+                    return "text: string expected";
+            }
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId")) {
+                properties._messageId = 1;
+                if (!$util.isString(message.messageId))
+                    return "messageId: string expected";
+            }
+            if (message.showAlert != null && $Object.hasOwnProperty.call(message, "showAlert"))
+                if (typeof message.showAlert !== "boolean")
+                    return "showAlert: boolean expected";
+            return null;
+        };
+
+        /**
+         * Creates a BotCallbackAnswered message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.BotCallbackAnswered} BotCallbackAnswered
+         */
+        BotCallbackAnswered.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.BotCallbackAnswered)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.BotCallbackAnswered: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.BotCallbackAnswered();
+            if (object.callbackQueryId != null)
+                if (typeof object.callbackQueryId !== "string" || object.callbackQueryId.length)
+                    message.callbackQueryId = $String(object.callbackQueryId);
+            if (object.text != null)
+                message.text = $String(object.text);
+            if (object.messageId != null)
+                message.messageId = $String(object.messageId);
+            if (object.showAlert != null)
+                if (object.showAlert)
+                    message.showAlert = $Boolean(object.showAlert);
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a BotCallbackAnswered message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {fh.BotCallbackAnswered} message BotCallbackAnswered
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        BotCallbackAnswered.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.defaults) {
+                object.callbackQueryId = "";
+                object.showAlert = false;
+            }
+            if (message.callbackQueryId != null && $Object.hasOwnProperty.call(message, "callbackQueryId"))
+                object.callbackQueryId = message.callbackQueryId;
+            if (message.text != null && $Object.hasOwnProperty.call(message, "text"))
+                object.text = message.text;
+            if (message.messageId != null && $Object.hasOwnProperty.call(message, "messageId"))
+                object.messageId = message.messageId;
+            if (message.showAlert != null && $Object.hasOwnProperty.call(message, "showAlert"))
+                object.showAlert = message.showAlert;
+            return object;
+        };
+
+        /**
+         * Converts this BotCallbackAnswered to JSON.
+         * @function toJSON
+         * @memberof fh.BotCallbackAnswered
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        BotCallbackAnswered.prototype.toJSON = function() {
+            return BotCallbackAnswered.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for BotCallbackAnswered
+         * @function getTypeUrl
+         * @memberof fh.BotCallbackAnswered
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        BotCallbackAnswered.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.BotCallbackAnswered";
+        };
+
+        return BotCallbackAnswered;
+    })();
+
+    fh.PollUpdated = (function() {
+
+        /**
+         * Properties of a PollUpdated.
+         * @typedef {Object} fh.PollUpdated.$Properties
+         * @property {string|null} [pollId] PollUpdated pollId
+         * @property {Uint8Array|null} [conversationId] PollUpdated conversationId
+         * @property {Array.<fh.PollOptionCount.$Properties>|null} [counts] PollUpdated counts
+         * @property {number|Long|null} [totalVoters] PollUpdated totalVoters
+         * @property {number|Long|null} [closedAt] PollUpdated closedAt
+         * @property {string|null} [correctOptionId] PollUpdated correctOptionId
+         * @property {Array.<fh.PollExtraOption.$Properties>|null} [extraOptions] PollUpdated extraOptions
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a PollUpdated.
+         * @memberof fh
+         * @interface IPollUpdated
+         * @augments fh.PollUpdated.$Properties
+         * @deprecated Use fh.PollUpdated.$Properties instead.
+         */
+
+        /**
+         * Shape of a PollUpdated.
+         * @typedef {fh.PollUpdated.$Properties} fh.PollUpdated.$Shape
+         */
+
+        /**
+         * Constructs a new PollUpdated.
+         * @memberof fh
+         * @classdesc Represents a PollUpdated.
+         * @constructor
+         * @param {fh.PollUpdated.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const PollUpdated = function (properties) {
+            this.counts = [];
+            this.extraOptions = [];
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * PollUpdated pollId.
+         * @member {string} pollId
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.pollId = "";
+
+        /**
+         * PollUpdated conversationId.
+         * @member {Uint8Array} conversationId
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.conversationId = $util.newBuffer([]);
+
+        /**
+         * PollUpdated counts.
+         * @member {Array.<fh.PollOptionCount.$Properties>} counts
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.counts = $util.emptyArray;
+
+        /**
+         * PollUpdated totalVoters.
+         * @member {number|Long} totalVoters
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.totalVoters = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * PollUpdated closedAt.
+         * @member {number|Long|null|undefined} closedAt
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.closedAt = null;
+
+        /**
+         * PollUpdated correctOptionId.
+         * @member {string|null|undefined} correctOptionId
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.correctOptionId = null;
+
+        /**
+         * PollUpdated extraOptions.
+         * @member {Array.<fh.PollExtraOption.$Properties>} extraOptions
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.extraOptions = $util.emptyArray;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PollUpdated.prototype, "_closedAt", {
+            get: $util.oneOfGetter($oneOfFields = ["closedAt"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PollUpdated.prototype, "_correctOptionId", {
+            get: $util.oneOfGetter($oneOfFields = ["correctOptionId"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
+         * Creates a new PollUpdated instance using the specified properties.
+         * @function create
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {fh.PollUpdated.$Properties=} [properties] Properties to set
+         * @returns {fh.PollUpdated} PollUpdated instance
+         * @type {{
+         *   (properties: fh.PollUpdated.$Shape): fh.PollUpdated & fh.PollUpdated.$Shape;
+         *   (properties?: fh.PollUpdated.$Properties): fh.PollUpdated;
+         * }}
+         */
+        PollUpdated.create = function(properties) {
+            return new PollUpdated(properties);
+        };
+
+        /**
+         * Encodes the specified PollUpdated message. Does not implicitly {@link fh.PollUpdated.verify|verify} messages.
+         * @function encode
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {fh.PollUpdated.$Properties} message PollUpdated message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollUpdated.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.pollId != null && $Object.hasOwnProperty.call(message, "pollId") && message.pollId !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.pollId);
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId") && message.conversationId.length)
+                writer.uint32(/* id 2, wireType 2 =*/18).bytes(message.conversationId);
+            if (message.counts != null && message.counts.length)
+                for (let i = 0; i < message.counts.length; ++i)
+                    $root.fh.PollOptionCount.encode(message.counts[i], writer.uint32(/* id 3, wireType 2 =*/26).fork(), _depth + 1).ldelim();
+            if (message.totalVoters != null && $Object.hasOwnProperty.call(message, "totalVoters") && (typeof message.totalVoters === "object" ? message.totalVoters.low || message.totalVoters.high : message.totalVoters !== 0))
+                writer.uint32(/* id 4, wireType 0 =*/32).int64(message.totalVoters);
+            if (message.closedAt != null && $Object.hasOwnProperty.call(message, "closedAt"))
+                writer.uint32(/* id 5, wireType 0 =*/40).int64(message.closedAt);
+            if (message.correctOptionId != null && $Object.hasOwnProperty.call(message, "correctOptionId"))
+                writer.uint32(/* id 6, wireType 2 =*/50).string(message.correctOptionId);
+            if (message.extraOptions != null && message.extraOptions.length)
+                for (let i = 0; i < message.extraOptions.length; ++i)
+                    $root.fh.PollExtraOption.encode(message.extraOptions[i], writer.uint32(/* id 7, wireType 2 =*/58).fork(), _depth + 1).ldelim();
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PollUpdated message, length delimited. Does not implicitly {@link fh.PollUpdated.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {fh.PollUpdated.$Properties} message PollUpdated message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollUpdated.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a PollUpdated message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.PollUpdated & fh.PollUpdated.$Shape} PollUpdated
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollUpdated.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.PollUpdated();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.pollId = value;
+                        else
+                            delete message.pollId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.bytes()).length)
+                            message.conversationId = value;
+                        else
+                            delete message.conversationId;
+                        continue;
+                    }
+                case 3: {
+                        if (wireType !== 2)
+                            break;
+                        if (!(message.counts && message.counts.length))
+                            message.counts = [];
+                        message.counts.push($root.fh.PollOptionCount.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                        continue;
+                    }
+                case 4: {
+                        if (wireType !== 0)
+                            break;
+                        if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                            message.totalVoters = value;
+                        else
+                            delete message.totalVoters;
+                        continue;
+                    }
+                case 5: {
+                        if (wireType !== 0)
+                            break;
+                        message.closedAt = reader.int64();
+                        message._closedAt = "closedAt";
+                        continue;
+                    }
+                case 6: {
+                        if (wireType !== 2)
+                            break;
+                        message.correctOptionId = reader.stringVerify();
+                        message._correctOptionId = "correctOptionId";
+                        continue;
+                    }
+                case 7: {
+                        if (wireType !== 2)
+                            break;
+                        if (!(message.extraOptions && message.extraOptions.length))
+                            message.extraOptions = [];
+                        message.extraOptions.push($root.fh.PollExtraOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a PollUpdated message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.PollUpdated & fh.PollUpdated.$Shape} PollUpdated
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollUpdated.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PollUpdated message.
+         * @function verify
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PollUpdated.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            let properties = {};
+            if (message.pollId != null && $Object.hasOwnProperty.call(message, "pollId"))
+                if (!$util.isString(message.pollId))
+                    return "pollId: string expected";
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId"))
+                if (!(message.conversationId && typeof message.conversationId.length === "number" || $util.isString(message.conversationId)))
+                    return "conversationId: buffer expected";
+            if (message.counts != null && $Object.hasOwnProperty.call(message, "counts")) {
+                if (!$Array.isArray(message.counts))
+                    return "counts: array expected";
+                for (let i = 0; i < message.counts.length; ++i) {
+                    let error = $root.fh.PollOptionCount.verify(message.counts[i], _depth + 1);
+                    if (error)
+                        return "counts." + error;
+                }
+            }
+            if (message.totalVoters != null && $Object.hasOwnProperty.call(message, "totalVoters"))
+                if (!$util.isInteger(message.totalVoters) && !(message.totalVoters && $util.isInteger(message.totalVoters.low) && $util.isInteger(message.totalVoters.high)))
+                    return "totalVoters: integer|Long expected";
+            if (message.closedAt != null && $Object.hasOwnProperty.call(message, "closedAt")) {
+                properties._closedAt = 1;
+                if (!$util.isInteger(message.closedAt) && !(message.closedAt && $util.isInteger(message.closedAt.low) && $util.isInteger(message.closedAt.high)))
+                    return "closedAt: integer|Long expected";
+            }
+            if (message.correctOptionId != null && $Object.hasOwnProperty.call(message, "correctOptionId")) {
+                properties._correctOptionId = 1;
+                if (!$util.isString(message.correctOptionId))
+                    return "correctOptionId: string expected";
+            }
+            if (message.extraOptions != null && $Object.hasOwnProperty.call(message, "extraOptions")) {
+                if (!$Array.isArray(message.extraOptions))
+                    return "extraOptions: array expected";
+                for (let i = 0; i < message.extraOptions.length; ++i) {
+                    let error = $root.fh.PollExtraOption.verify(message.extraOptions[i], _depth + 1);
+                    if (error)
+                        return "extraOptions." + error;
+                }
+            }
+            return null;
+        };
+
+        /**
+         * Creates a PollUpdated message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.PollUpdated} PollUpdated
+         */
+        PollUpdated.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.PollUpdated)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.PollUpdated: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.PollUpdated();
+            if (object.pollId != null)
+                if (typeof object.pollId !== "string" || object.pollId.length)
+                    message.pollId = $String(object.pollId);
+            if (object.conversationId != null)
+                if (object.conversationId.length)
+                    if (typeof object.conversationId === "string")
+                        $util.base64.decode(object.conversationId, message.conversationId = $util.newBuffer($util.base64.length(object.conversationId)), 0);
+                    else if (object.conversationId.length >= 0)
+                        message.conversationId = object.conversationId;
+            if (object.counts) {
+                if (!$Array.isArray(object.counts))
+                    throw $TypeError(".fh.PollUpdated.counts: array expected");
+                message.counts = $Array(object.counts.length);
+                for (let i = 0; i < object.counts.length; ++i) {
+                    if (!$util.isObject(object.counts[i]))
+                        throw $TypeError(".fh.PollUpdated.counts: object expected");
+                    message.counts[i] = $root.fh.PollOptionCount.fromObject(object.counts[i], _depth + 1);
+                }
+            }
+            if (object.totalVoters != null)
+                if (typeof object.totalVoters === "object" ? object.totalVoters.low || object.totalVoters.high : $Number(object.totalVoters) !== 0)
+                    if ($util.Long)
+                        message.totalVoters = $util.Long.fromValue(object.totalVoters, false);
+                    else if (typeof object.totalVoters === "string")
+                        message.totalVoters = $parseInt(object.totalVoters, 10);
+                    else if (typeof object.totalVoters === "number")
+                        message.totalVoters = object.totalVoters;
+                    else if (typeof object.totalVoters === "object")
+                        message.totalVoters = new $util.LongBits(object.totalVoters.low >>> 0, object.totalVoters.high >>> 0).toNumber();
+            if (object.closedAt != null)
+                if ($util.Long)
+                    message.closedAt = $util.Long.fromValue(object.closedAt, false);
+                else if (typeof object.closedAt === "string")
+                    message.closedAt = $parseInt(object.closedAt, 10);
+                else if (typeof object.closedAt === "number")
+                    message.closedAt = object.closedAt;
+                else if (typeof object.closedAt === "object")
+                    message.closedAt = new $util.LongBits(object.closedAt.low >>> 0, object.closedAt.high >>> 0).toNumber();
+            if (object.correctOptionId != null)
+                message.correctOptionId = $String(object.correctOptionId);
+            if (object.extraOptions) {
+                if (!$Array.isArray(object.extraOptions))
+                    throw $TypeError(".fh.PollUpdated.extraOptions: array expected");
+                message.extraOptions = $Array(object.extraOptions.length);
+                for (let i = 0; i < object.extraOptions.length; ++i) {
+                    if (!$util.isObject(object.extraOptions[i]))
+                        throw $TypeError(".fh.PollUpdated.extraOptions: object expected");
+                    message.extraOptions[i] = $root.fh.PollExtraOption.fromObject(object.extraOptions[i], _depth + 1);
+                }
+            }
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PollUpdated message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {fh.PollUpdated} message PollUpdated
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PollUpdated.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.arrays || options.defaults) {
+                object.counts = [];
+                object.extraOptions = [];
+            }
+            if (options.defaults) {
+                object.pollId = "";
+                if (options.bytes === $String)
+                    object.conversationId = "";
+                else {
+                    object.conversationId = [];
+                    if (options.bytes !== $Array)
+                        object.conversationId = $util.newBuffer(object.conversationId);
+                }
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.totalVoters = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                } else
+                    object.totalVoters = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+            }
+            if (message.pollId != null && $Object.hasOwnProperty.call(message, "pollId"))
+                object.pollId = message.pollId;
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId"))
+                object.conversationId = options.bytes === $String ? $util.base64.encode(message.conversationId, 0, message.conversationId.length) : options.bytes === $Array ? $Array.prototype.slice.call(message.conversationId) : message.conversationId;
+            if (message.counts && message.counts.length) {
+                object.counts = $Array(message.counts.length);
+                for (let j = 0; j < message.counts.length; ++j)
+                    object.counts[j] = $root.fh.PollOptionCount.toObject(message.counts[j], options, _depth + 1);
+            }
+            if (message.totalVoters != null && $Object.hasOwnProperty.call(message, "totalVoters"))
+                if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                    object.totalVoters = typeof message.totalVoters === "number" ? $BigInt(message.totalVoters) : $util.Long.fromBits(message.totalVoters.low >>> 0, message.totalVoters.high >>> 0, false).toBigInt();
+                else if (typeof message.totalVoters === "number")
+                    object.totalVoters = options.longs === $String ? $String(message.totalVoters) : message.totalVoters;
+                else
+                    object.totalVoters = options.longs === $String ? $util.Long.prototype.toString.call(message.totalVoters) : options.longs === $Number ? new $util.LongBits(message.totalVoters.low >>> 0, message.totalVoters.high >>> 0).toNumber() : message.totalVoters;
+            if (message.closedAt != null && $Object.hasOwnProperty.call(message, "closedAt"))
+                if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                    object.closedAt = typeof message.closedAt === "number" ? $BigInt(message.closedAt) : $util.Long.fromBits(message.closedAt.low >>> 0, message.closedAt.high >>> 0, false).toBigInt();
+                else if (typeof message.closedAt === "number")
+                    object.closedAt = options.longs === $String ? $String(message.closedAt) : message.closedAt;
+                else
+                    object.closedAt = options.longs === $String ? $util.Long.prototype.toString.call(message.closedAt) : options.longs === $Number ? new $util.LongBits(message.closedAt.low >>> 0, message.closedAt.high >>> 0).toNumber() : message.closedAt;
+            if (message.correctOptionId != null && $Object.hasOwnProperty.call(message, "correctOptionId"))
+                object.correctOptionId = message.correctOptionId;
+            if (message.extraOptions && message.extraOptions.length) {
+                object.extraOptions = $Array(message.extraOptions.length);
+                for (let j = 0; j < message.extraOptions.length; ++j)
+                    object.extraOptions[j] = $root.fh.PollExtraOption.toObject(message.extraOptions[j], options, _depth + 1);
+            }
+            return object;
+        };
+
+        /**
+         * Converts this PollUpdated to JSON.
+         * @function toJSON
+         * @memberof fh.PollUpdated
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PollUpdated.prototype.toJSON = function() {
+            return PollUpdated.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for PollUpdated
+         * @function getTypeUrl
+         * @memberof fh.PollUpdated
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        PollUpdated.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.PollUpdated";
+        };
+
+        return PollUpdated;
+    })();
+
+    fh.PollExtraOption = (function() {
+
+        /**
+         * Properties of a PollExtraOption.
+         * @typedef {Object} fh.PollExtraOption.$Properties
+         * @property {string|null} [optionId] PollExtraOption optionId
+         * @property {Uint8Array|null} [encryptedMeta] PollExtraOption encryptedMeta
+         * @property {string|null} [proposedByAccountId] PollExtraOption proposedByAccountId
+         * @property {number|null} [proposedByDeviceNumber] PollExtraOption proposedByDeviceNumber
+         * @property {number|Long|null} [createdAt] PollExtraOption createdAt
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a PollExtraOption.
+         * @memberof fh
+         * @interface IPollExtraOption
+         * @augments fh.PollExtraOption.$Properties
+         * @deprecated Use fh.PollExtraOption.$Properties instead.
+         */
+
+        /**
+         * Shape of a PollExtraOption.
+         * @typedef {fh.PollExtraOption.$Properties} fh.PollExtraOption.$Shape
+         */
+
+        /**
+         * Constructs a new PollExtraOption.
+         * @memberof fh
+         * @classdesc Represents a PollExtraOption.
+         * @constructor
+         * @param {fh.PollExtraOption.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const PollExtraOption = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * PollExtraOption optionId.
+         * @member {string} optionId
+         * @memberof fh.PollExtraOption
+         * @instance
+         */
+        PollExtraOption.prototype.optionId = "";
+
+        /**
+         * PollExtraOption encryptedMeta.
+         * @member {Uint8Array} encryptedMeta
+         * @memberof fh.PollExtraOption
+         * @instance
+         */
+        PollExtraOption.prototype.encryptedMeta = $util.newBuffer([]);
+
+        /**
+         * PollExtraOption proposedByAccountId.
+         * @member {string|null|undefined} proposedByAccountId
+         * @memberof fh.PollExtraOption
+         * @instance
+         */
+        PollExtraOption.prototype.proposedByAccountId = null;
+
+        /**
+         * PollExtraOption proposedByDeviceNumber.
+         * @member {number|null|undefined} proposedByDeviceNumber
+         * @memberof fh.PollExtraOption
+         * @instance
+         */
+        PollExtraOption.prototype.proposedByDeviceNumber = null;
+
+        /**
+         * PollExtraOption createdAt.
+         * @member {number|Long} createdAt
+         * @memberof fh.PollExtraOption
+         * @instance
+         */
+        PollExtraOption.prototype.createdAt = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        // OneOf field names bound to virtual getters and setters
+        let $oneOfFields;
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PollExtraOption.prototype, "_proposedByAccountId", {
+            get: $util.oneOfGetter($oneOfFields = ["proposedByAccountId"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        // Virtual OneOf for proto3 optional field
+        $Object.defineProperty(PollExtraOption.prototype, "_proposedByDeviceNumber", {
+            get: $util.oneOfGetter($oneOfFields = ["proposedByDeviceNumber"]),
+            set: $util.oneOfSetter($oneOfFields)
+        });
+
+        /**
+         * Creates a new PollExtraOption instance using the specified properties.
+         * @function create
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {fh.PollExtraOption.$Properties=} [properties] Properties to set
+         * @returns {fh.PollExtraOption} PollExtraOption instance
+         * @type {{
+         *   (properties: fh.PollExtraOption.$Shape): fh.PollExtraOption & fh.PollExtraOption.$Shape;
+         *   (properties?: fh.PollExtraOption.$Properties): fh.PollExtraOption;
+         * }}
+         */
+        PollExtraOption.create = function(properties) {
+            return new PollExtraOption(properties);
+        };
+
+        /**
+         * Encodes the specified PollExtraOption message. Does not implicitly {@link fh.PollExtraOption.verify|verify} messages.
+         * @function encode
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {fh.PollExtraOption.$Properties} message PollExtraOption message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollExtraOption.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.optionId != null && $Object.hasOwnProperty.call(message, "optionId") && message.optionId !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.optionId);
+            if (message.encryptedMeta != null && $Object.hasOwnProperty.call(message, "encryptedMeta") && message.encryptedMeta.length)
+                writer.uint32(/* id 2, wireType 2 =*/18).bytes(message.encryptedMeta);
+            if (message.proposedByAccountId != null && $Object.hasOwnProperty.call(message, "proposedByAccountId"))
+                writer.uint32(/* id 3, wireType 2 =*/26).string(message.proposedByAccountId);
+            if (message.proposedByDeviceNumber != null && $Object.hasOwnProperty.call(message, "proposedByDeviceNumber"))
+                writer.uint32(/* id 4, wireType 0 =*/32).uint32(message.proposedByDeviceNumber);
+            if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt") && (typeof message.createdAt === "object" ? message.createdAt.low || message.createdAt.high : message.createdAt !== 0))
+                writer.uint32(/* id 5, wireType 0 =*/40).int64(message.createdAt);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PollExtraOption message, length delimited. Does not implicitly {@link fh.PollExtraOption.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {fh.PollExtraOption.$Properties} message PollExtraOption message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollExtraOption.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a PollExtraOption message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.PollExtraOption & fh.PollExtraOption.$Shape} PollExtraOption
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollExtraOption.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.PollExtraOption();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.optionId = value;
+                        else
+                            delete message.optionId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.bytes()).length)
+                            message.encryptedMeta = value;
+                        else
+                            delete message.encryptedMeta;
+                        continue;
+                    }
+                case 3: {
+                        if (wireType !== 2)
+                            break;
+                        message.proposedByAccountId = reader.stringVerify();
+                        message._proposedByAccountId = "proposedByAccountId";
+                        continue;
+                    }
+                case 4: {
+                        if (wireType !== 0)
+                            break;
+                        message.proposedByDeviceNumber = reader.uint32();
+                        message._proposedByDeviceNumber = "proposedByDeviceNumber";
+                        continue;
+                    }
+                case 5: {
+                        if (wireType !== 0)
+                            break;
+                        if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                            message.createdAt = value;
+                        else
+                            delete message.createdAt;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a PollExtraOption message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.PollExtraOption & fh.PollExtraOption.$Shape} PollExtraOption
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollExtraOption.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PollExtraOption message.
+         * @function verify
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PollExtraOption.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            let properties = {};
+            if (message.optionId != null && $Object.hasOwnProperty.call(message, "optionId"))
+                if (!$util.isString(message.optionId))
+                    return "optionId: string expected";
+            if (message.encryptedMeta != null && $Object.hasOwnProperty.call(message, "encryptedMeta"))
+                if (!(message.encryptedMeta && typeof message.encryptedMeta.length === "number" || $util.isString(message.encryptedMeta)))
+                    return "encryptedMeta: buffer expected";
+            if (message.proposedByAccountId != null && $Object.hasOwnProperty.call(message, "proposedByAccountId")) {
+                properties._proposedByAccountId = 1;
+                if (!$util.isString(message.proposedByAccountId))
+                    return "proposedByAccountId: string expected";
+            }
+            if (message.proposedByDeviceNumber != null && $Object.hasOwnProperty.call(message, "proposedByDeviceNumber")) {
+                properties._proposedByDeviceNumber = 1;
+                if (!$util.isInteger(message.proposedByDeviceNumber))
+                    return "proposedByDeviceNumber: integer expected";
+            }
+            if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt"))
+                if (!$util.isInteger(message.createdAt) && !(message.createdAt && $util.isInteger(message.createdAt.low) && $util.isInteger(message.createdAt.high)))
+                    return "createdAt: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a PollExtraOption message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.PollExtraOption} PollExtraOption
+         */
+        PollExtraOption.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.PollExtraOption)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.PollExtraOption: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.PollExtraOption();
+            if (object.optionId != null)
+                if (typeof object.optionId !== "string" || object.optionId.length)
+                    message.optionId = $String(object.optionId);
+            if (object.encryptedMeta != null)
+                if (object.encryptedMeta.length)
+                    if (typeof object.encryptedMeta === "string")
+                        $util.base64.decode(object.encryptedMeta, message.encryptedMeta = $util.newBuffer($util.base64.length(object.encryptedMeta)), 0);
+                    else if (object.encryptedMeta.length >= 0)
+                        message.encryptedMeta = object.encryptedMeta;
+            if (object.proposedByAccountId != null)
+                message.proposedByAccountId = $String(object.proposedByAccountId);
+            if (object.proposedByDeviceNumber != null)
+                message.proposedByDeviceNumber = object.proposedByDeviceNumber >>> 0;
+            if (object.createdAt != null)
+                if (typeof object.createdAt === "object" ? object.createdAt.low || object.createdAt.high : $Number(object.createdAt) !== 0)
+                    if ($util.Long)
+                        message.createdAt = $util.Long.fromValue(object.createdAt, false);
+                    else if (typeof object.createdAt === "string")
+                        message.createdAt = $parseInt(object.createdAt, 10);
+                    else if (typeof object.createdAt === "number")
+                        message.createdAt = object.createdAt;
+                    else if (typeof object.createdAt === "object")
+                        message.createdAt = new $util.LongBits(object.createdAt.low >>> 0, object.createdAt.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PollExtraOption message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {fh.PollExtraOption} message PollExtraOption
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PollExtraOption.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.defaults) {
+                object.optionId = "";
+                if (options.bytes === $String)
+                    object.encryptedMeta = "";
+                else {
+                    object.encryptedMeta = [];
+                    if (options.bytes !== $Array)
+                        object.encryptedMeta = $util.newBuffer(object.encryptedMeta);
+                }
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.createdAt = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                } else
+                    object.createdAt = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+            }
+            if (message.optionId != null && $Object.hasOwnProperty.call(message, "optionId"))
+                object.optionId = message.optionId;
+            if (message.encryptedMeta != null && $Object.hasOwnProperty.call(message, "encryptedMeta"))
+                object.encryptedMeta = options.bytes === $String ? $util.base64.encode(message.encryptedMeta, 0, message.encryptedMeta.length) : options.bytes === $Array ? $Array.prototype.slice.call(message.encryptedMeta) : message.encryptedMeta;
+            if (message.proposedByAccountId != null && $Object.hasOwnProperty.call(message, "proposedByAccountId"))
+                object.proposedByAccountId = message.proposedByAccountId;
+            if (message.proposedByDeviceNumber != null && $Object.hasOwnProperty.call(message, "proposedByDeviceNumber"))
+                object.proposedByDeviceNumber = message.proposedByDeviceNumber;
+            if (message.createdAt != null && $Object.hasOwnProperty.call(message, "createdAt"))
+                if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                    object.createdAt = typeof message.createdAt === "number" ? $BigInt(message.createdAt) : $util.Long.fromBits(message.createdAt.low >>> 0, message.createdAt.high >>> 0, false).toBigInt();
+                else if (typeof message.createdAt === "number")
+                    object.createdAt = options.longs === $String ? $String(message.createdAt) : message.createdAt;
+                else
+                    object.createdAt = options.longs === $String ? $util.Long.prototype.toString.call(message.createdAt) : options.longs === $Number ? new $util.LongBits(message.createdAt.low >>> 0, message.createdAt.high >>> 0).toNumber() : message.createdAt;
+            return object;
+        };
+
+        /**
+         * Converts this PollExtraOption to JSON.
+         * @function toJSON
+         * @memberof fh.PollExtraOption
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PollExtraOption.prototype.toJSON = function() {
+            return PollExtraOption.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for PollExtraOption
+         * @function getTypeUrl
+         * @memberof fh.PollExtraOption
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        PollExtraOption.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.PollExtraOption";
+        };
+
+        return PollExtraOption;
+    })();
+
+    fh.PollOptionCount = (function() {
+
+        /**
+         * Properties of a PollOptionCount.
+         * @typedef {Object} fh.PollOptionCount.$Properties
+         * @property {string|null} [optionId] PollOptionCount optionId
+         * @property {number|Long|null} [count] PollOptionCount count
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a PollOptionCount.
+         * @memberof fh
+         * @interface IPollOptionCount
+         * @augments fh.PollOptionCount.$Properties
+         * @deprecated Use fh.PollOptionCount.$Properties instead.
+         */
+
+        /**
+         * Shape of a PollOptionCount.
+         * @typedef {fh.PollOptionCount.$Properties} fh.PollOptionCount.$Shape
+         */
+
+        /**
+         * Constructs a new PollOptionCount.
+         * @memberof fh
+         * @classdesc Represents a PollOptionCount.
+         * @constructor
+         * @param {fh.PollOptionCount.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const PollOptionCount = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * PollOptionCount optionId.
+         * @member {string} optionId
+         * @memberof fh.PollOptionCount
+         * @instance
+         */
+        PollOptionCount.prototype.optionId = "";
+
+        /**
+         * PollOptionCount count.
+         * @member {number|Long} count
+         * @memberof fh.PollOptionCount
+         * @instance
+         */
+        PollOptionCount.prototype.count = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
+
+        /**
+         * Creates a new PollOptionCount instance using the specified properties.
+         * @function create
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {fh.PollOptionCount.$Properties=} [properties] Properties to set
+         * @returns {fh.PollOptionCount} PollOptionCount instance
+         * @type {{
+         *   (properties: fh.PollOptionCount.$Shape): fh.PollOptionCount & fh.PollOptionCount.$Shape;
+         *   (properties?: fh.PollOptionCount.$Properties): fh.PollOptionCount;
+         * }}
+         */
+        PollOptionCount.create = function(properties) {
+            return new PollOptionCount(properties);
+        };
+
+        /**
+         * Encodes the specified PollOptionCount message. Does not implicitly {@link fh.PollOptionCount.verify|verify} messages.
+         * @function encode
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {fh.PollOptionCount.$Properties} message PollOptionCount message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollOptionCount.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.optionId != null && $Object.hasOwnProperty.call(message, "optionId") && message.optionId !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.optionId);
+            if (message.count != null && $Object.hasOwnProperty.call(message, "count") && (typeof message.count === "object" ? message.count.low || message.count.high : message.count !== 0))
+                writer.uint32(/* id 2, wireType 0 =*/16).int64(message.count);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PollOptionCount message, length delimited. Does not implicitly {@link fh.PollOptionCount.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {fh.PollOptionCount.$Properties} message PollOptionCount message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollOptionCount.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a PollOptionCount message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.PollOptionCount & fh.PollOptionCount.$Shape} PollOptionCount
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollOptionCount.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.PollOptionCount();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.optionId = value;
+                        else
+                            delete message.optionId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 0)
+                            break;
+                        if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                            message.count = value;
+                        else
+                            delete message.count;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a PollOptionCount message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.PollOptionCount & fh.PollOptionCount.$Shape} PollOptionCount
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollOptionCount.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PollOptionCount message.
+         * @function verify
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PollOptionCount.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            if (message.optionId != null && $Object.hasOwnProperty.call(message, "optionId"))
+                if (!$util.isString(message.optionId))
+                    return "optionId: string expected";
+            if (message.count != null && $Object.hasOwnProperty.call(message, "count"))
+                if (!$util.isInteger(message.count) && !(message.count && $util.isInteger(message.count.low) && $util.isInteger(message.count.high)))
+                    return "count: integer|Long expected";
+            return null;
+        };
+
+        /**
+         * Creates a PollOptionCount message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.PollOptionCount} PollOptionCount
+         */
+        PollOptionCount.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.PollOptionCount)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.PollOptionCount: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.PollOptionCount();
+            if (object.optionId != null)
+                if (typeof object.optionId !== "string" || object.optionId.length)
+                    message.optionId = $String(object.optionId);
+            if (object.count != null)
+                if (typeof object.count === "object" ? object.count.low || object.count.high : $Number(object.count) !== 0)
+                    if ($util.Long)
+                        message.count = $util.Long.fromValue(object.count, false);
+                    else if (typeof object.count === "string")
+                        message.count = $parseInt(object.count, 10);
+                    else if (typeof object.count === "number")
+                        message.count = object.count;
+                    else if (typeof object.count === "object")
+                        message.count = new $util.LongBits(object.count.low >>> 0, object.count.high >>> 0).toNumber();
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PollOptionCount message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {fh.PollOptionCount} message PollOptionCount
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PollOptionCount.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.defaults) {
+                object.optionId = "";
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.count = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                } else
+                    object.count = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+            }
+            if (message.optionId != null && $Object.hasOwnProperty.call(message, "optionId"))
+                object.optionId = message.optionId;
+            if (message.count != null && $Object.hasOwnProperty.call(message, "count"))
+                if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                    object.count = typeof message.count === "number" ? $BigInt(message.count) : $util.Long.fromBits(message.count.low >>> 0, message.count.high >>> 0, false).toBigInt();
+                else if (typeof message.count === "number")
+                    object.count = options.longs === $String ? $String(message.count) : message.count;
+                else
+                    object.count = options.longs === $String ? $util.Long.prototype.toString.call(message.count) : options.longs === $Number ? new $util.LongBits(message.count.low >>> 0, message.count.high >>> 0).toNumber() : message.count;
+            return object;
+        };
+
+        /**
+         * Converts this PollOptionCount to JSON.
+         * @function toJSON
+         * @memberof fh.PollOptionCount
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PollOptionCount.prototype.toJSON = function() {
+            return PollOptionCount.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for PollOptionCount
+         * @function getTypeUrl
+         * @memberof fh.PollOptionCount
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        PollOptionCount.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.PollOptionCount";
+        };
+
+        return PollOptionCount;
+    })();
+
+    fh.PollDeleted = (function() {
+
+        /**
+         * Properties of a PollDeleted.
+         * @typedef {Object} fh.PollDeleted.$Properties
+         * @property {string|null} [pollId] PollDeleted pollId
+         * @property {Uint8Array|null} [conversationId] PollDeleted conversationId
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+
+        /**
+         * Properties of a PollDeleted.
+         * @memberof fh
+         * @interface IPollDeleted
+         * @augments fh.PollDeleted.$Properties
+         * @deprecated Use fh.PollDeleted.$Properties instead.
+         */
+
+        /**
+         * Shape of a PollDeleted.
+         * @typedef {fh.PollDeleted.$Properties} fh.PollDeleted.$Shape
+         */
+
+        /**
+         * Constructs a new PollDeleted.
+         * @memberof fh
+         * @classdesc Represents a PollDeleted.
+         * @constructor
+         * @param {fh.PollDeleted.$Properties=} [properties] Properties to set
+         * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
+         */
+        const PollDeleted = function (properties) {
+            if (properties)
+                for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
+                    if (properties[keys[i]] != null && keys[i] !== "__proto__")
+                        this[keys[i]] = properties[keys[i]];
+        };
+
+        /**
+         * PollDeleted pollId.
+         * @member {string} pollId
+         * @memberof fh.PollDeleted
+         * @instance
+         */
+        PollDeleted.prototype.pollId = "";
+
+        /**
+         * PollDeleted conversationId.
+         * @member {Uint8Array} conversationId
+         * @memberof fh.PollDeleted
+         * @instance
+         */
+        PollDeleted.prototype.conversationId = $util.newBuffer([]);
+
+        /**
+         * Creates a new PollDeleted instance using the specified properties.
+         * @function create
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {fh.PollDeleted.$Properties=} [properties] Properties to set
+         * @returns {fh.PollDeleted} PollDeleted instance
+         * @type {{
+         *   (properties: fh.PollDeleted.$Shape): fh.PollDeleted & fh.PollDeleted.$Shape;
+         *   (properties?: fh.PollDeleted.$Properties): fh.PollDeleted;
+         * }}
+         */
+        PollDeleted.create = function(properties) {
+            return new PollDeleted(properties);
+        };
+
+        /**
+         * Encodes the specified PollDeleted message. Does not implicitly {@link fh.PollDeleted.verify|verify} messages.
+         * @function encode
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {fh.PollDeleted.$Properties} message PollDeleted message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollDeleted.encode = function (message, writer, _depth) {
+            if (!writer)
+                writer = $Writer.create();
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            if (message.pollId != null && $Object.hasOwnProperty.call(message, "pollId") && message.pollId !== "")
+                writer.uint32(/* id 1, wireType 2 =*/10).string(message.pollId);
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId") && message.conversationId.length)
+                writer.uint32(/* id 2, wireType 2 =*/18).bytes(message.conversationId);
+            if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
+                for (let i = 0; i < message.$unknowns.length; ++i)
+                    writer.raw(message.$unknowns[i]);
+            return writer;
+        };
+
+        /**
+         * Encodes the specified PollDeleted message, length delimited. Does not implicitly {@link fh.PollDeleted.verify|verify} messages.
+         * @function encodeDelimited
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {fh.PollDeleted.$Properties} message PollDeleted message or plain object to encode
+         * @param {$protobuf.Writer} [writer] Writer to encode to
+         * @returns {$protobuf.Writer} Writer
+         */
+        PollDeleted.encodeDelimited = function(message, writer) {
+            return this.encode(message, (writer || $Writer.create()).fork()).ldelim();
+        };
+
+        /**
+         * Decodes a PollDeleted message from the specified reader or buffer.
+         * @function decode
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @param {number} [length] Message length if known beforehand
+         * @returns {fh.PollDeleted & fh.PollDeleted.$Shape} PollDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollDeleted.decode = function (reader, length, _end, _depth, _target) {
+            if (!(reader instanceof $Reader))
+                reader = $Reader.create(reader);
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $Reader.recursionLimit)
+                throw $Error("max depth exceeded");
+            let end, message, value;
+            if (length === $undefined)
+                end = reader.len;
+            else {
+                end = reader.pos + length;
+                if (end > reader.len)
+                    throw $RangeError("index out of range");
+                length = reader.len;
+                reader.len = end;
+            }
+            message = _target || new $root.fh.PollDeleted();
+            while (reader.pos < end) {
+                let start = reader.pos;
+                let tag = reader.tag();
+                if (tag === _end) {
+                    _end = $undefined;
+                    break;
+                }
+                let wireType = tag & 7;
+                switch (tag >>>= 3) {
+                case 1: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.pollId = value;
+                        else
+                            delete message.pollId;
+                        continue;
+                    }
+                case 2: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.bytes()).length)
+                            message.conversationId = value;
+                        else
+                            delete message.conversationId;
+                        continue;
+                    }
+                }
+                reader.skipType(wireType, _depth, tag);
+                if (!reader.discardUnknown) {
+                    $util.makeProp(message, "$unknowns", false);
+                    (message.$unknowns || (message.$unknowns = [])).push(reader.raw(start, reader.pos));
+                }
+            }
+            if (length !== $undefined) {
+                if (reader.pos !== end)
+                    throw $RangeError("index out of range");
+                reader.len = length;
+            }
+            if (_end !== $undefined)
+                throw $Error("missing end group");
+            return message;
+        };
+
+        /**
+         * Decodes a PollDeleted message from the specified reader or buffer, length delimited.
+         * @function decodeDelimited
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {$protobuf.Reader|Uint8Array} reader Reader or buffer to decode from
+         * @returns {fh.PollDeleted & fh.PollDeleted.$Shape} PollDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        PollDeleted.decodeDelimited = function(reader) {
+            if (!(reader instanceof $Reader))
+                reader = new $Reader(reader);
+            return this.decode(reader, reader.uint32());
+        };
+
+        /**
+         * Verifies a PollDeleted message.
+         * @function verify
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {Object.<string,*>} message Plain object to verify
+         * @returns {string|null} `null` if valid, otherwise the reason why it is not
+         */
+        PollDeleted.verify = function (message, _depth) {
+            if (typeof message !== "object" || message === null)
+                return "object expected";
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                return "max depth exceeded";
+            if (message.pollId != null && $Object.hasOwnProperty.call(message, "pollId"))
+                if (!$util.isString(message.pollId))
+                    return "pollId: string expected";
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId"))
+                if (!(message.conversationId && typeof message.conversationId.length === "number" || $util.isString(message.conversationId)))
+                    return "conversationId: buffer expected";
+            return null;
+        };
+
+        /**
+         * Creates a PollDeleted message from a plain object. Also converts values to their respective internal types.
+         * @function fromObject
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {Object.<string,*>} object Plain object
+         * @returns {fh.PollDeleted} PollDeleted
+         */
+        PollDeleted.fromObject = function (object, _depth) {
+            if (object instanceof $root.fh.PollDeleted)
+                return object;
+            if (!$util.isObject(object))
+                throw $TypeError(".fh.PollDeleted: object expected");
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let message = new $root.fh.PollDeleted();
+            if (object.pollId != null)
+                if (typeof object.pollId !== "string" || object.pollId.length)
+                    message.pollId = $String(object.pollId);
+            if (object.conversationId != null)
+                if (object.conversationId.length)
+                    if (typeof object.conversationId === "string")
+                        $util.base64.decode(object.conversationId, message.conversationId = $util.newBuffer($util.base64.length(object.conversationId)), 0);
+                    else if (object.conversationId.length >= 0)
+                        message.conversationId = object.conversationId;
+            return message;
+        };
+
+        /**
+         * Creates a plain object from a PollDeleted message. Also converts values to other types if specified.
+         * @function toObject
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {fh.PollDeleted} message PollDeleted
+         * @param {$protobuf.IConversionOptions} [options] Conversion options
+         * @returns {Object.<string,*>} Plain object
+         */
+        PollDeleted.toObject = function (message, options, _depth) {
+            if (!options)
+                options = {};
+            if (_depth === $undefined)
+                _depth = 0;
+            if (_depth > $util.recursionLimit)
+                throw $Error("max depth exceeded");
+            let object = {};
+            if (options.defaults) {
+                object.pollId = "";
+                if (options.bytes === $String)
+                    object.conversationId = "";
+                else {
+                    object.conversationId = [];
+                    if (options.bytes !== $Array)
+                        object.conversationId = $util.newBuffer(object.conversationId);
+                }
+            }
+            if (message.pollId != null && $Object.hasOwnProperty.call(message, "pollId"))
+                object.pollId = message.pollId;
+            if (message.conversationId != null && $Object.hasOwnProperty.call(message, "conversationId"))
+                object.conversationId = options.bytes === $String ? $util.base64.encode(message.conversationId, 0, message.conversationId.length) : options.bytes === $Array ? $Array.prototype.slice.call(message.conversationId) : message.conversationId;
+            return object;
+        };
+
+        /**
+         * Converts this PollDeleted to JSON.
+         * @function toJSON
+         * @memberof fh.PollDeleted
+         * @instance
+         * @returns {Object.<string,*>} JSON object
+         */
+        PollDeleted.prototype.toJSON = function() {
+            return PollDeleted.toObject(this, $protobuf.util.toJSONOptions);
+        };
+
+        /**
+         * Gets the type url for PollDeleted
+         * @function getTypeUrl
+         * @memberof fh.PollDeleted
+         * @static
+         * @param {string} [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns {string} The type url
+         */
+        PollDeleted.getTypeUrl = function(prefix) {
+            if (prefix === $undefined)
+                prefix = "type.googleapis.com";
+            return prefix + "/fh.PollDeleted";
+        };
+
+        return PollDeleted;
     })();
 
     return fh;

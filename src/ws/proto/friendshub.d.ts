@@ -408,8 +408,11 @@ export namespace fh {
         /** ClientFrame nudge. */
         nudge?: (fh.Nudge.$Properties|null);
 
+        /** ClientFrame callSignal. */
+        callSignal?: (fh.CallSignal.$Properties|null);
+
         /** ClientFrame kind. */
-        kind?: ("hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge");
+        kind?: ("hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge"|"callSignal");
 
         /**
          * Creates a new ClientFrame instance using the specified properties.
@@ -516,8 +519,11 @@ export namespace fh {
             /** ClientFrame nudge */
             nudge?: (fh.Nudge.$Properties|null);
 
+            /** ClientFrame callSignal */
+            callSignal?: (fh.CallSignal.$Properties|null);
+
             /** ClientFrame kind */
-            kind?: ("hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge");
+            kind?: ("hello"|"upload"|"ack"|"ping"|"typing"|"historyRequest"|"nudge"|"callSignal");
 
             /** Unknown fields preserved while decoding when enabled */
             $unknowns?: Uint8Array[];
@@ -532,9 +538,10 @@ export namespace fh {
           typing?: fh.TypingFrame.$Shape|null;
           historyRequest?: fh.HistoryRequest.$Shape|null;
           nudge?: fh.Nudge.$Shape|null;
+          callSignal?: fh.CallSignal.$Shape|null;
           $unknowns?: Uint8Array[];
         } & (
-          ({ kind?: undefined; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "hello"; hello: fh.ClientHello.$Shape; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "upload"; hello?: null; upload: fh.EnvelopeUpload.$Shape; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "ack"; hello?: null; upload?: null; ack: fh.EnvelopeAck.$Shape; ping?: null; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "ping"; hello?: null; upload?: null; ack?: null; ping: fh.Ping.$Shape; typing?: null; historyRequest?: null; nudge?: null }|{ kind?: "typing"; hello?: null; upload?: null; ack?: null; ping?: null; typing: fh.TypingFrame.$Shape; historyRequest?: null; nudge?: null }|{ kind?: "historyRequest"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest: fh.HistoryRequest.$Shape; nudge?: null }|{ kind?: "nudge"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge: fh.Nudge.$Shape })
+          ({ kind?: undefined; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "hello"; hello: fh.ClientHello.$Shape; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "upload"; hello?: null; upload: fh.EnvelopeUpload.$Shape; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "ack"; hello?: null; upload?: null; ack: fh.EnvelopeAck.$Shape; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "ping"; hello?: null; upload?: null; ack?: null; ping: fh.Ping.$Shape; typing?: null; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "typing"; hello?: null; upload?: null; ack?: null; ping?: null; typing: fh.TypingFrame.$Shape; historyRequest?: null; nudge?: null; callSignal?: null }|{ kind?: "historyRequest"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest: fh.HistoryRequest.$Shape; nudge?: null; callSignal?: null }|{ kind?: "nudge"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge: fh.Nudge.$Shape; callSignal?: null }|{ kind?: "callSignal"; hello?: null; upload?: null; ack?: null; ping?: null; typing?: null; historyRequest?: null; nudge?: null; callSignal: fh.CallSignal.$Shape })
         );
     }
 
@@ -1121,8 +1128,26 @@ export namespace fh {
         /** ServerFrame foldersUpdated. */
         foldersUpdated?: (fh.FoldersUpdated.$Properties|null);
 
+        /** ServerFrame callSignal. */
+        callSignal?: (fh.CallSignal.$Properties|null);
+
+        /** ServerFrame botMessageEdited. */
+        botMessageEdited?: (fh.BotMessageEdited.$Properties|null);
+
+        /** ServerFrame botMessageDeleted. */
+        botMessageDeleted?: (fh.BotMessageDeleted.$Properties|null);
+
+        /** ServerFrame botCallbackAnswered. */
+        botCallbackAnswered?: (fh.BotCallbackAnswered.$Properties|null);
+
+        /** ServerFrame pollUpdated. */
+        pollUpdated?: (fh.PollUpdated.$Properties|null);
+
+        /** ServerFrame pollDeleted. */
+        pollDeleted?: (fh.PollDeleted.$Properties|null);
+
         /** ServerFrame kind. */
-        kind?: ("hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated");
+        kind?: ("hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated"|"callSignal"|"botMessageEdited"|"botMessageDeleted"|"botCallbackAnswered"|"pollUpdated"|"pollDeleted");
 
         /**
          * Creates a new ServerFrame instance using the specified properties.
@@ -1262,8 +1287,26 @@ export namespace fh {
             /** ServerFrame foldersUpdated */
             foldersUpdated?: (fh.FoldersUpdated.$Properties|null);
 
+            /** ServerFrame callSignal */
+            callSignal?: (fh.CallSignal.$Properties|null);
+
+            /** ServerFrame botMessageEdited */
+            botMessageEdited?: (fh.BotMessageEdited.$Properties|null);
+
+            /** ServerFrame botMessageDeleted */
+            botMessageDeleted?: (fh.BotMessageDeleted.$Properties|null);
+
+            /** ServerFrame botCallbackAnswered */
+            botCallbackAnswered?: (fh.BotCallbackAnswered.$Properties|null);
+
+            /** ServerFrame pollUpdated */
+            pollUpdated?: (fh.PollUpdated.$Properties|null);
+
+            /** ServerFrame pollDeleted */
+            pollDeleted?: (fh.PollDeleted.$Properties|null);
+
             /** ServerFrame kind */
-            kind?: ("hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated");
+            kind?: ("hello"|"delivery"|"receipt"|"pong"|"error"|"presence"|"botMessage"|"channelPost"|"typing"|"readReceipt"|"conversationUpdated"|"historyRequestRelay"|"nudge"|"nudgeResult"|"conversationExpired"|"scheduledCreated"|"scheduledCancelled"|"foldersUpdated"|"callSignal"|"botMessageEdited"|"botMessageDeleted"|"botCallbackAnswered"|"pollUpdated"|"pollDeleted");
 
             /** Unknown fields preserved while decoding when enabled */
             $unknowns?: Uint8Array[];
@@ -1289,9 +1332,15 @@ export namespace fh {
           scheduledCreated?: fh.ScheduledEnvelopeCreated.$Shape|null;
           scheduledCancelled?: fh.ScheduledEnvelopeCancelled.$Shape|null;
           foldersUpdated?: fh.FoldersUpdated.$Shape|null;
+          callSignal?: fh.CallSignal.$Shape|null;
+          botMessageEdited?: fh.BotMessageEdited.$Shape|null;
+          botMessageDeleted?: fh.BotMessageDeleted.$Shape|null;
+          botCallbackAnswered?: fh.BotCallbackAnswered.$Shape|null;
+          pollUpdated?: fh.PollUpdated.$Shape|null;
+          pollDeleted?: fh.PollDeleted.$Shape|null;
           $unknowns?: Uint8Array[];
         } & (
-          ({ kind?: undefined; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "hello"; hello: fh.ServerHello.$Shape; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "delivery"; hello?: null; delivery: fh.EnvelopeDelivery.$Shape; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "receipt"; hello?: null; delivery?: null; receipt: fh.EnvelopeAck.$Shape; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "pong"; hello?: null; delivery?: null; receipt?: null; pong: fh.Pong.$Shape; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "error"; hello?: null; delivery?: null; receipt?: null; pong?: null; error: fh.ErrorFrame.$Shape; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "presence"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence: fh.PresenceUpdate.$Shape; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "botMessage"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage: fh.BotMessageDelivery.$Shape; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "channelPost"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost: fh.ChannelPostDelivery.$Shape; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "typing"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing: fh.TypingDelivery.$Shape; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "readReceipt"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt: fh.ReadReceiptDelivery.$Shape; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "conversationUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated: fh.ConversationUpdatedDelivery.$Shape; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "historyRequestRelay"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay: fh.HistoryRequestRelay.$Shape; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "nudge"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge: fh.NudgeDelivery.$Shape; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "nudgeResult"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult: fh.NudgeResult.$Shape; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "conversationExpired"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired: fh.ConversationExpiredDelivery.$Shape; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "scheduledCreated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated: fh.ScheduledEnvelopeCreated.$Shape; scheduledCancelled?: null; foldersUpdated?: null }|{ kind?: "scheduledCancelled"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled: fh.ScheduledEnvelopeCancelled.$Shape; foldersUpdated?: null }|{ kind?: "foldersUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated: fh.FoldersUpdated.$Shape })
+          ({ kind?: undefined; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "hello"; hello: fh.ServerHello.$Shape; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "delivery"; hello?: null; delivery: fh.EnvelopeDelivery.$Shape; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "receipt"; hello?: null; delivery?: null; receipt: fh.EnvelopeAck.$Shape; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "pong"; hello?: null; delivery?: null; receipt?: null; pong: fh.Pong.$Shape; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "error"; hello?: null; delivery?: null; receipt?: null; pong?: null; error: fh.ErrorFrame.$Shape; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "presence"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence: fh.PresenceUpdate.$Shape; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botMessage"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage: fh.BotMessageDelivery.$Shape; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "channelPost"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost: fh.ChannelPostDelivery.$Shape; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "typing"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing: fh.TypingDelivery.$Shape; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "readReceipt"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt: fh.ReadReceiptDelivery.$Shape; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "conversationUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated: fh.ConversationUpdatedDelivery.$Shape; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "historyRequestRelay"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay: fh.HistoryRequestRelay.$Shape; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "nudge"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge: fh.NudgeDelivery.$Shape; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "nudgeResult"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult: fh.NudgeResult.$Shape; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "conversationExpired"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired: fh.ConversationExpiredDelivery.$Shape; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "scheduledCreated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated: fh.ScheduledEnvelopeCreated.$Shape; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "scheduledCancelled"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled: fh.ScheduledEnvelopeCancelled.$Shape; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "foldersUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated: fh.FoldersUpdated.$Shape; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "callSignal"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal: fh.CallSignal.$Shape; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botMessageEdited"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited: fh.BotMessageEdited.$Shape; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botMessageDeleted"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted: fh.BotMessageDeleted.$Shape; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted?: null }|{ kind?: "botCallbackAnswered"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered: fh.BotCallbackAnswered.$Shape; pollUpdated?: null; pollDeleted?: null }|{ kind?: "pollUpdated"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated: fh.PollUpdated.$Shape; pollDeleted?: null }|{ kind?: "pollDeleted"; hello?: null; delivery?: null; receipt?: null; pong?: null; error?: null; presence?: null; botMessage?: null; channelPost?: null; typing?: null; readReceipt?: null; conversationUpdated?: null; historyRequestRelay?: null; nudge?: null; nudgeResult?: null; conversationExpired?: null; scheduledCreated?: null; scheduledCancelled?: null; foldersUpdated?: null; callSignal?: null; botMessageEdited?: null; botMessageDeleted?: null; botCallbackAnswered?: null; pollUpdated?: null; pollDeleted: fh.PollDeleted.$Shape })
         );
     }
 
@@ -2001,6 +2050,9 @@ export namespace fh {
         /** BotMessageDelivery createdAt. */
         createdAt: (number|Long);
 
+        /** BotMessageDelivery replyMarkup. */
+        replyMarkup?: (string|null);
+
         /**
          * Creates a new BotMessageDelivery instance using the specified properties.
          * @param [properties] Properties to set
@@ -2102,6 +2154,9 @@ export namespace fh {
 
             /** BotMessageDelivery createdAt */
             createdAt?: (number|Long|null);
+
+            /** BotMessageDelivery replyMarkup */
+            replyMarkup?: (string|null);
 
             /** Unknown fields preserved while decoding when enabled */
             $unknowns?: Uint8Array[];
@@ -3867,5 +3922,1104 @@ export namespace fh {
 
         /** Shape of a FoldersUpdated. */
         type $Shape = fh.FoldersUpdated.$Properties;
+    }
+
+    /** CallSignalKind enum. */
+    enum CallSignalKind {
+
+        /** CALL_SIGNAL_UNSPECIFIED value */
+        CALL_SIGNAL_UNSPECIFIED = 0,
+
+        /** CALL_SIGNAL_OFFER value */
+        CALL_SIGNAL_OFFER = 1,
+
+        /** CALL_SIGNAL_ANSWER value */
+        CALL_SIGNAL_ANSWER = 2,
+
+        /** CALL_SIGNAL_ICE value */
+        CALL_SIGNAL_ICE = 3,
+
+        /** CALL_SIGNAL_HANGUP value */
+        CALL_SIGNAL_HANGUP = 4,
+
+        /** CALL_SIGNAL_REJECT value */
+        CALL_SIGNAL_REJECT = 5,
+
+        /** CALL_SIGNAL_UNAVAILABLE value */
+        CALL_SIGNAL_UNAVAILABLE = 6
+    }
+
+    /**
+     * Properties of a CallSignal.
+     * @deprecated Use fh.CallSignal.$Properties instead.
+     */
+    interface ICallSignal extends fh.CallSignal.$Properties {
+    }
+
+    /** Represents a CallSignal. */
+    class CallSignal {
+
+        /**
+         * Constructs a new CallSignal.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.CallSignal.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** CallSignal conversationId. */
+        conversationId: Uint8Array;
+
+        /** CallSignal peerAccountId. */
+        peerAccountId: Uint8Array;
+
+        /** CallSignal peerDeviceNumber. */
+        peerDeviceNumber: number;
+
+        /** CallSignal kind. */
+        kind: fh.CallSignalKind;
+
+        /** CallSignal payload. */
+        payload: Uint8Array;
+
+        /**
+         * Creates a new CallSignal instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns CallSignal instance
+         */
+        static create(properties: fh.CallSignal.$Shape): fh.CallSignal & fh.CallSignal.$Shape;
+        static create(properties?: fh.CallSignal.$Properties): fh.CallSignal;
+
+        /**
+         * Encodes the specified CallSignal message. Does not implicitly {@link fh.CallSignal.verify|verify} messages.
+         * @param message CallSignal message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.CallSignal.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified CallSignal message, length delimited. Does not implicitly {@link fh.CallSignal.verify|verify} messages.
+         * @param message CallSignal message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.CallSignal.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a CallSignal message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.CallSignal & fh.CallSignal.$Shape} CallSignal
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.CallSignal & fh.CallSignal.$Shape;
+
+        /**
+         * Decodes a CallSignal message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.CallSignal & fh.CallSignal.$Shape} CallSignal
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.CallSignal & fh.CallSignal.$Shape;
+
+        /**
+         * Verifies a CallSignal message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a CallSignal message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns CallSignal
+         */
+        static fromObject(object: { [k: string]: any }): fh.CallSignal;
+
+        /**
+         * Creates a plain object from a CallSignal message. Also converts values to other types if specified.
+         * @param message CallSignal
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.CallSignal, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this CallSignal to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for CallSignal
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace CallSignal {
+
+        /** Properties of a CallSignal. */
+        interface $Properties {
+
+            /** CallSignal conversationId */
+            conversationId?: (Uint8Array|null);
+
+            /** CallSignal peerAccountId */
+            peerAccountId?: (Uint8Array|null);
+
+            /** CallSignal peerDeviceNumber */
+            peerDeviceNumber?: (number|null);
+
+            /** CallSignal kind */
+            kind?: (fh.CallSignalKind|null);
+
+            /** CallSignal payload */
+            payload?: (Uint8Array|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a CallSignal. */
+        type $Shape = fh.CallSignal.$Properties;
+    }
+
+    /**
+     * Properties of a BotMessageEdited.
+     * @deprecated Use fh.BotMessageEdited.$Properties instead.
+     */
+    interface IBotMessageEdited extends fh.BotMessageEdited.$Properties {
+    }
+
+    /** Represents a BotMessageEdited. */
+    class BotMessageEdited {
+
+        /**
+         * Constructs a new BotMessageEdited.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.BotMessageEdited.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** BotMessageEdited messageId. */
+        messageId: string;
+
+        /** BotMessageEdited text. */
+        text: string;
+
+        /** BotMessageEdited replyMarkup. */
+        replyMarkup?: (string|null);
+
+        /** BotMessageEdited editedAt. */
+        editedAt: (number|Long);
+
+        /**
+         * Creates a new BotMessageEdited instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns BotMessageEdited instance
+         */
+        static create(properties: fh.BotMessageEdited.$Shape): fh.BotMessageEdited & fh.BotMessageEdited.$Shape;
+        static create(properties?: fh.BotMessageEdited.$Properties): fh.BotMessageEdited;
+
+        /**
+         * Encodes the specified BotMessageEdited message. Does not implicitly {@link fh.BotMessageEdited.verify|verify} messages.
+         * @param message BotMessageEdited message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.BotMessageEdited.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified BotMessageEdited message, length delimited. Does not implicitly {@link fh.BotMessageEdited.verify|verify} messages.
+         * @param message BotMessageEdited message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.BotMessageEdited.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a BotMessageEdited message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.BotMessageEdited & fh.BotMessageEdited.$Shape} BotMessageEdited
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.BotMessageEdited & fh.BotMessageEdited.$Shape;
+
+        /**
+         * Decodes a BotMessageEdited message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.BotMessageEdited & fh.BotMessageEdited.$Shape} BotMessageEdited
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.BotMessageEdited & fh.BotMessageEdited.$Shape;
+
+        /**
+         * Verifies a BotMessageEdited message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a BotMessageEdited message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns BotMessageEdited
+         */
+        static fromObject(object: { [k: string]: any }): fh.BotMessageEdited;
+
+        /**
+         * Creates a plain object from a BotMessageEdited message. Also converts values to other types if specified.
+         * @param message BotMessageEdited
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.BotMessageEdited, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this BotMessageEdited to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for BotMessageEdited
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace BotMessageEdited {
+
+        /** Properties of a BotMessageEdited. */
+        interface $Properties {
+
+            /** BotMessageEdited messageId */
+            messageId?: (string|null);
+
+            /** BotMessageEdited text */
+            text?: (string|null);
+
+            /** BotMessageEdited replyMarkup */
+            replyMarkup?: (string|null);
+
+            /** BotMessageEdited editedAt */
+            editedAt?: (number|Long|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a BotMessageEdited. */
+        type $Shape = fh.BotMessageEdited.$Properties;
+    }
+
+    /**
+     * Properties of a BotMessageDeleted.
+     * @deprecated Use fh.BotMessageDeleted.$Properties instead.
+     */
+    interface IBotMessageDeleted extends fh.BotMessageDeleted.$Properties {
+    }
+
+    /** Represents a BotMessageDeleted. */
+    class BotMessageDeleted {
+
+        /**
+         * Constructs a new BotMessageDeleted.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.BotMessageDeleted.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** BotMessageDeleted messageId. */
+        messageId: string;
+
+        /** BotMessageDeleted deletedAt. */
+        deletedAt: (number|Long);
+
+        /**
+         * Creates a new BotMessageDeleted instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns BotMessageDeleted instance
+         */
+        static create(properties: fh.BotMessageDeleted.$Shape): fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape;
+        static create(properties?: fh.BotMessageDeleted.$Properties): fh.BotMessageDeleted;
+
+        /**
+         * Encodes the specified BotMessageDeleted message. Does not implicitly {@link fh.BotMessageDeleted.verify|verify} messages.
+         * @param message BotMessageDeleted message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.BotMessageDeleted.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified BotMessageDeleted message, length delimited. Does not implicitly {@link fh.BotMessageDeleted.verify|verify} messages.
+         * @param message BotMessageDeleted message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.BotMessageDeleted.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a BotMessageDeleted message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape} BotMessageDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape;
+
+        /**
+         * Decodes a BotMessageDeleted message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape} BotMessageDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.BotMessageDeleted & fh.BotMessageDeleted.$Shape;
+
+        /**
+         * Verifies a BotMessageDeleted message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a BotMessageDeleted message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns BotMessageDeleted
+         */
+        static fromObject(object: { [k: string]: any }): fh.BotMessageDeleted;
+
+        /**
+         * Creates a plain object from a BotMessageDeleted message. Also converts values to other types if specified.
+         * @param message BotMessageDeleted
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.BotMessageDeleted, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this BotMessageDeleted to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for BotMessageDeleted
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace BotMessageDeleted {
+
+        /** Properties of a BotMessageDeleted. */
+        interface $Properties {
+
+            /** BotMessageDeleted messageId */
+            messageId?: (string|null);
+
+            /** BotMessageDeleted deletedAt */
+            deletedAt?: (number|Long|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a BotMessageDeleted. */
+        type $Shape = fh.BotMessageDeleted.$Properties;
+    }
+
+    /**
+     * Properties of a BotCallbackAnswered.
+     * @deprecated Use fh.BotCallbackAnswered.$Properties instead.
+     */
+    interface IBotCallbackAnswered extends fh.BotCallbackAnswered.$Properties {
+    }
+
+    /** Represents a BotCallbackAnswered. */
+    class BotCallbackAnswered {
+
+        /**
+         * Constructs a new BotCallbackAnswered.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.BotCallbackAnswered.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** BotCallbackAnswered callbackQueryId. */
+        callbackQueryId: string;
+
+        /** BotCallbackAnswered text. */
+        text?: (string|null);
+
+        /** BotCallbackAnswered messageId. */
+        messageId?: (string|null);
+
+        /** BotCallbackAnswered showAlert. */
+        showAlert: boolean;
+
+        /**
+         * Creates a new BotCallbackAnswered instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns BotCallbackAnswered instance
+         */
+        static create(properties: fh.BotCallbackAnswered.$Shape): fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape;
+        static create(properties?: fh.BotCallbackAnswered.$Properties): fh.BotCallbackAnswered;
+
+        /**
+         * Encodes the specified BotCallbackAnswered message. Does not implicitly {@link fh.BotCallbackAnswered.verify|verify} messages.
+         * @param message BotCallbackAnswered message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.BotCallbackAnswered.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified BotCallbackAnswered message, length delimited. Does not implicitly {@link fh.BotCallbackAnswered.verify|verify} messages.
+         * @param message BotCallbackAnswered message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.BotCallbackAnswered.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a BotCallbackAnswered message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape} BotCallbackAnswered
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape;
+
+        /**
+         * Decodes a BotCallbackAnswered message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape} BotCallbackAnswered
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.BotCallbackAnswered & fh.BotCallbackAnswered.$Shape;
+
+        /**
+         * Verifies a BotCallbackAnswered message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a BotCallbackAnswered message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns BotCallbackAnswered
+         */
+        static fromObject(object: { [k: string]: any }): fh.BotCallbackAnswered;
+
+        /**
+         * Creates a plain object from a BotCallbackAnswered message. Also converts values to other types if specified.
+         * @param message BotCallbackAnswered
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.BotCallbackAnswered, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this BotCallbackAnswered to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for BotCallbackAnswered
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace BotCallbackAnswered {
+
+        /** Properties of a BotCallbackAnswered. */
+        interface $Properties {
+
+            /** BotCallbackAnswered callbackQueryId */
+            callbackQueryId?: (string|null);
+
+            /** BotCallbackAnswered text */
+            text?: (string|null);
+
+            /** BotCallbackAnswered messageId */
+            messageId?: (string|null);
+
+            /** BotCallbackAnswered showAlert */
+            showAlert?: (boolean|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a BotCallbackAnswered. */
+        type $Shape = fh.BotCallbackAnswered.$Properties;
+    }
+
+    /**
+     * Properties of a PollUpdated.
+     * @deprecated Use fh.PollUpdated.$Properties instead.
+     */
+    interface IPollUpdated extends fh.PollUpdated.$Properties {
+    }
+
+    /** Represents a PollUpdated. */
+    class PollUpdated {
+
+        /**
+         * Constructs a new PollUpdated.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.PollUpdated.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** PollUpdated pollId. */
+        pollId: string;
+
+        /** PollUpdated conversationId. */
+        conversationId: Uint8Array;
+
+        /** PollUpdated counts. */
+        counts: fh.PollOptionCount.$Properties[];
+
+        /** PollUpdated totalVoters. */
+        totalVoters: (number|Long);
+
+        /** PollUpdated closedAt. */
+        closedAt?: (number|Long|null);
+
+        /** PollUpdated correctOptionId. */
+        correctOptionId?: (string|null);
+
+        /** PollUpdated extraOptions. */
+        extraOptions: fh.PollExtraOption.$Properties[];
+
+        /**
+         * Creates a new PollUpdated instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns PollUpdated instance
+         */
+        static create(properties: fh.PollUpdated.$Shape): fh.PollUpdated & fh.PollUpdated.$Shape;
+        static create(properties?: fh.PollUpdated.$Properties): fh.PollUpdated;
+
+        /**
+         * Encodes the specified PollUpdated message. Does not implicitly {@link fh.PollUpdated.verify|verify} messages.
+         * @param message PollUpdated message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.PollUpdated.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified PollUpdated message, length delimited. Does not implicitly {@link fh.PollUpdated.verify|verify} messages.
+         * @param message PollUpdated message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.PollUpdated.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a PollUpdated message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.PollUpdated & fh.PollUpdated.$Shape} PollUpdated
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.PollUpdated & fh.PollUpdated.$Shape;
+
+        /**
+         * Decodes a PollUpdated message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.PollUpdated & fh.PollUpdated.$Shape} PollUpdated
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.PollUpdated & fh.PollUpdated.$Shape;
+
+        /**
+         * Verifies a PollUpdated message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a PollUpdated message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns PollUpdated
+         */
+        static fromObject(object: { [k: string]: any }): fh.PollUpdated;
+
+        /**
+         * Creates a plain object from a PollUpdated message. Also converts values to other types if specified.
+         * @param message PollUpdated
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.PollUpdated, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this PollUpdated to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for PollUpdated
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace PollUpdated {
+
+        /** Properties of a PollUpdated. */
+        interface $Properties {
+
+            /** PollUpdated pollId */
+            pollId?: (string|null);
+
+            /** PollUpdated conversationId */
+            conversationId?: (Uint8Array|null);
+
+            /** PollUpdated counts */
+            counts?: (fh.PollOptionCount.$Properties[]|null);
+
+            /** PollUpdated totalVoters */
+            totalVoters?: (number|Long|null);
+
+            /** PollUpdated closedAt */
+            closedAt?: (number|Long|null);
+
+            /** PollUpdated correctOptionId */
+            correctOptionId?: (string|null);
+
+            /** PollUpdated extraOptions */
+            extraOptions?: (fh.PollExtraOption.$Properties[]|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a PollUpdated. */
+        type $Shape = fh.PollUpdated.$Properties;
+    }
+
+    /**
+     * Properties of a PollExtraOption.
+     * @deprecated Use fh.PollExtraOption.$Properties instead.
+     */
+    interface IPollExtraOption extends fh.PollExtraOption.$Properties {
+    }
+
+    /** Represents a PollExtraOption. */
+    class PollExtraOption {
+
+        /**
+         * Constructs a new PollExtraOption.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.PollExtraOption.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** PollExtraOption optionId. */
+        optionId: string;
+
+        /** PollExtraOption encryptedMeta. */
+        encryptedMeta: Uint8Array;
+
+        /** PollExtraOption proposedByAccountId. */
+        proposedByAccountId?: (string|null);
+
+        /** PollExtraOption proposedByDeviceNumber. */
+        proposedByDeviceNumber?: (number|null);
+
+        /** PollExtraOption createdAt. */
+        createdAt: (number|Long);
+
+        /**
+         * Creates a new PollExtraOption instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns PollExtraOption instance
+         */
+        static create(properties: fh.PollExtraOption.$Shape): fh.PollExtraOption & fh.PollExtraOption.$Shape;
+        static create(properties?: fh.PollExtraOption.$Properties): fh.PollExtraOption;
+
+        /**
+         * Encodes the specified PollExtraOption message. Does not implicitly {@link fh.PollExtraOption.verify|verify} messages.
+         * @param message PollExtraOption message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.PollExtraOption.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified PollExtraOption message, length delimited. Does not implicitly {@link fh.PollExtraOption.verify|verify} messages.
+         * @param message PollExtraOption message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.PollExtraOption.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a PollExtraOption message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.PollExtraOption & fh.PollExtraOption.$Shape} PollExtraOption
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.PollExtraOption & fh.PollExtraOption.$Shape;
+
+        /**
+         * Decodes a PollExtraOption message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.PollExtraOption & fh.PollExtraOption.$Shape} PollExtraOption
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.PollExtraOption & fh.PollExtraOption.$Shape;
+
+        /**
+         * Verifies a PollExtraOption message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a PollExtraOption message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns PollExtraOption
+         */
+        static fromObject(object: { [k: string]: any }): fh.PollExtraOption;
+
+        /**
+         * Creates a plain object from a PollExtraOption message. Also converts values to other types if specified.
+         * @param message PollExtraOption
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.PollExtraOption, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this PollExtraOption to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for PollExtraOption
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace PollExtraOption {
+
+        /** Properties of a PollExtraOption. */
+        interface $Properties {
+
+            /** PollExtraOption optionId */
+            optionId?: (string|null);
+
+            /** PollExtraOption encryptedMeta */
+            encryptedMeta?: (Uint8Array|null);
+
+            /** PollExtraOption proposedByAccountId */
+            proposedByAccountId?: (string|null);
+
+            /** PollExtraOption proposedByDeviceNumber */
+            proposedByDeviceNumber?: (number|null);
+
+            /** PollExtraOption createdAt */
+            createdAt?: (number|Long|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a PollExtraOption. */
+        type $Shape = fh.PollExtraOption.$Properties;
+    }
+
+    /**
+     * Properties of a PollOptionCount.
+     * @deprecated Use fh.PollOptionCount.$Properties instead.
+     */
+    interface IPollOptionCount extends fh.PollOptionCount.$Properties {
+    }
+
+    /** Represents a PollOptionCount. */
+    class PollOptionCount {
+
+        /**
+         * Constructs a new PollOptionCount.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.PollOptionCount.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** PollOptionCount optionId. */
+        optionId: string;
+
+        /** PollOptionCount count. */
+        count: (number|Long);
+
+        /**
+         * Creates a new PollOptionCount instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns PollOptionCount instance
+         */
+        static create(properties: fh.PollOptionCount.$Shape): fh.PollOptionCount & fh.PollOptionCount.$Shape;
+        static create(properties?: fh.PollOptionCount.$Properties): fh.PollOptionCount;
+
+        /**
+         * Encodes the specified PollOptionCount message. Does not implicitly {@link fh.PollOptionCount.verify|verify} messages.
+         * @param message PollOptionCount message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.PollOptionCount.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified PollOptionCount message, length delimited. Does not implicitly {@link fh.PollOptionCount.verify|verify} messages.
+         * @param message PollOptionCount message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.PollOptionCount.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a PollOptionCount message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.PollOptionCount & fh.PollOptionCount.$Shape} PollOptionCount
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.PollOptionCount & fh.PollOptionCount.$Shape;
+
+        /**
+         * Decodes a PollOptionCount message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.PollOptionCount & fh.PollOptionCount.$Shape} PollOptionCount
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.PollOptionCount & fh.PollOptionCount.$Shape;
+
+        /**
+         * Verifies a PollOptionCount message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a PollOptionCount message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns PollOptionCount
+         */
+        static fromObject(object: { [k: string]: any }): fh.PollOptionCount;
+
+        /**
+         * Creates a plain object from a PollOptionCount message. Also converts values to other types if specified.
+         * @param message PollOptionCount
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.PollOptionCount, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this PollOptionCount to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for PollOptionCount
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace PollOptionCount {
+
+        /** Properties of a PollOptionCount. */
+        interface $Properties {
+
+            /** PollOptionCount optionId */
+            optionId?: (string|null);
+
+            /** PollOptionCount count */
+            count?: (number|Long|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a PollOptionCount. */
+        type $Shape = fh.PollOptionCount.$Properties;
+    }
+
+    /**
+     * Properties of a PollDeleted.
+     * @deprecated Use fh.PollDeleted.$Properties instead.
+     */
+    interface IPollDeleted extends fh.PollDeleted.$Properties {
+    }
+
+    /** Represents a PollDeleted. */
+    class PollDeleted {
+
+        /**
+         * Constructs a new PollDeleted.
+         * @param [properties] Properties to set
+         */
+        constructor(properties?: fh.PollDeleted.$Properties);
+
+        /** Unknown fields preserved while decoding when enabled */
+        $unknowns?: Uint8Array[];
+
+        /** PollDeleted pollId. */
+        pollId: string;
+
+        /** PollDeleted conversationId. */
+        conversationId: Uint8Array;
+
+        /**
+         * Creates a new PollDeleted instance using the specified properties.
+         * @param [properties] Properties to set
+         * @returns PollDeleted instance
+         */
+        static create(properties: fh.PollDeleted.$Shape): fh.PollDeleted & fh.PollDeleted.$Shape;
+        static create(properties?: fh.PollDeleted.$Properties): fh.PollDeleted;
+
+        /**
+         * Encodes the specified PollDeleted message. Does not implicitly {@link fh.PollDeleted.verify|verify} messages.
+         * @param message PollDeleted message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encode(message: fh.PollDeleted.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Encodes the specified PollDeleted message, length delimited. Does not implicitly {@link fh.PollDeleted.verify|verify} messages.
+         * @param message PollDeleted message or plain object to encode
+         * @param [writer] Writer to encode to
+         * @returns Writer
+         */
+        static encodeDelimited(message: fh.PollDeleted.$Properties, writer?: $protobuf.Writer): $protobuf.Writer;
+
+        /**
+         * Decodes a PollDeleted message from the specified reader or buffer.
+         * @param reader Reader or buffer to decode from
+         * @param [length] Message length if known beforehand
+         * @returns {fh.PollDeleted & fh.PollDeleted.$Shape} PollDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decode(reader: ($protobuf.Reader|Uint8Array), length?: number): fh.PollDeleted & fh.PollDeleted.$Shape;
+
+        /**
+         * Decodes a PollDeleted message from the specified reader or buffer, length delimited.
+         * @param reader Reader or buffer to decode from
+         * @returns {fh.PollDeleted & fh.PollDeleted.$Shape} PollDeleted
+         * @throws {Error} If the payload is not a reader or valid buffer
+         * @throws {$protobuf.util.ProtocolError} If required fields are missing
+         */
+        static decodeDelimited(reader: ($protobuf.Reader|Uint8Array)): fh.PollDeleted & fh.PollDeleted.$Shape;
+
+        /**
+         * Verifies a PollDeleted message.
+         * @param message Plain object to verify
+         * @returns `null` if valid, otherwise the reason why it is not
+         */
+        static verify(message: { [k: string]: any }): (string|null);
+
+        /**
+         * Creates a PollDeleted message from a plain object. Also converts values to their respective internal types.
+         * @param object Plain object
+         * @returns PollDeleted
+         */
+        static fromObject(object: { [k: string]: any }): fh.PollDeleted;
+
+        /**
+         * Creates a plain object from a PollDeleted message. Also converts values to other types if specified.
+         * @param message PollDeleted
+         * @param [options] Conversion options
+         * @returns Plain object
+         */
+        static toObject(message: fh.PollDeleted, options?: $protobuf.IConversionOptions): { [k: string]: any };
+
+        /**
+         * Converts this PollDeleted to JSON.
+         * @returns JSON object
+         */
+        toJSON(): { [k: string]: any };
+
+        /**
+         * Gets the type url for PollDeleted
+         * @param [prefix] Custom type url prefix, defaults to `"type.googleapis.com"`
+         * @returns The type url
+         */
+        static getTypeUrl(prefix?: string): string;
+    }
+
+    namespace PollDeleted {
+
+        /** Properties of a PollDeleted. */
+        interface $Properties {
+
+            /** PollDeleted pollId */
+            pollId?: (string|null);
+
+            /** PollDeleted conversationId */
+            conversationId?: (Uint8Array|null);
+
+            /** Unknown fields preserved while decoding when enabled */
+            $unknowns?: Uint8Array[];
+        }
+
+        /** Shape of a PollDeleted. */
+        type $Shape = fh.PollDeleted.$Properties;
     }
 }

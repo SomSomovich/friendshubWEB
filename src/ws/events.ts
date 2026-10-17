@@ -66,6 +66,24 @@ export type ScheduledCreatedEvent = {
   sendAt: number
 }
 
+export type PollAggregateEvent = {
+  pollId: string
+  conversationId: string
+  counts: { optionId: string; count: number }[]
+  totalVoters: number
+  closedAt: number | null
+  correctOptionId: string | null
+  extraOptions: {
+    optionId: string
+    encryptedMeta: string
+    proposedByAccountId: string | null
+    proposedByDeviceNumber: number | null
+    createdAt: number
+  }[]
+}
+
+export type PollDeletedEvent = { pollId: string; conversationId: string }
+
 export type WsClientEvents = {
   conversationUpdated: ConversationUpdatedEvent
   historyRequest: HistoryRequestEvent
@@ -118,4 +136,6 @@ export type WsClientEvents = {
   readReceipt: ReadReceiptEvent
   botMessage: BotMessageEvent
   channelPost: ChannelPostEvent
+  pollUpdated: PollAggregateEvent
+  pollDeleted: PollDeletedEvent
 }

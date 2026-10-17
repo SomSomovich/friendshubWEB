@@ -80,4 +80,11 @@ export type Message = {
   isPinned: boolean
   reactions: Reaction[]
   status: MessageStatus
+  /** Local decrypted poll data carried by an E2E history envelope. */
+  pollData?: {
+    pollId: string
+    title: string
+    description: string
+    options: { id: string; text: string }[]
+  }
 }

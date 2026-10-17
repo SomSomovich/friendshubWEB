@@ -61,6 +61,7 @@ message ClientFrame {
     TypingFrame typing = 5;
     HistoryRequest history_request = 6;
     Nudge nudge = 7;
+    CallSignal call_signal = 8;
   }
 }
 
@@ -110,6 +111,12 @@ message ServerFrame {
     ScheduledEnvelopeCreated scheduled_created = 16;
     ScheduledEnvelopeCancelled scheduled_cancelled = 17;
     FoldersUpdated folders_updated = 18;
+    CallSignal call_signal = 19;
+    BotMessageEdited bot_message_edited = 20;
+    BotMessageDeleted bot_message_deleted = 21;
+    BotCallbackAnswered bot_callback_answered = 22;
+    PollUpdated poll_updated = 23;
+    PollDeleted poll_deleted = 24;
   }
 }
 
@@ -154,6 +161,9 @@ message BotMessageDelivery {
   string text = 4;
   optional string reply_to_message_id = 5;
   int64 created_at = 6;
+  // JSON: {"inline_keyboard":[[{"text":"...","callback_data":"..."}]]}
+  // Opaque to the server; carried verbatim to the client.
+  optional string reply_markup = 7;
 }
 
 message ChannelPostDelivery {
@@ -260,4 +270,108 @@ message ScheduledEnvelopeCancelled {
 
 message FoldersUpdated {
   bytes account_id = 1;
+}
+// Call signaling for 1-on-1 calls.
+//
+// The server relays these frames between two devices that are both
+// members of a direct conversation. It never stores them, never parses
+// the payload, and never touches the media itself: the audio and video
+// travel over TURN or P2P, not through FriendsHub.
+//
+// `peer_device_number` addresses one device of the peer. A caller who
+// knows two devices of the same peer picks one (the first active one,
+// or the one it has a session for); the server does not fan out the
+// offer to all of them. If that device is offline the sender gets
+// CALL_SIGNAL_UNAVAILABLE back.
+
+enum CallSignalKind {
+  CALL_SIGNAL_UNSPECIFIED = 0;
+  CALL_SIGNAL_OFFER       = 1;
+  CALL_SIGNAL_ANSWER      = 2;
+  CALL_SIGNAL_ICE         = 3;
+  CALL_SIGNAL_HANGUP      = 4;
+  CALL_SIGNAL_REJECT      = 5;
+  CALL_SIGNAL_UNAVAILABLE = 6;
+}
+
+message CallSignal {
+  bytes conversation_id     = 1;
+  bytes peer_account_id     = 2;
+  uint32 peer_device_number = 3;
+  CallSignalKind kind       = 4;
+  // SDP offer/answer, or a serialized ICE candidate. Opaque to the
+  // server; the client picks the encoding.
+  bytes payload             = 5;
+}
+// Bot-related delivery frames.
+//
+// `BotMessageEdited` and `BotMessageDeleted` arrive when a bot modifies
+// or removes a message it already sent. The client updates its local
+// copy and, if the message is on screen, re-renders.
+//
+// `BotCallbackAnswered` dismisses the spinner that was shown when the
+// user tapped an inline button. `text` is the optional toast message,
+// `show_alert = true` turns it into a modal. Both fields are the
+// bot's choice; the server forwards them unchanged.
+
+message BotMessageEdited {
+  string message_id = 1;
+  string text = 2;
+  optional string reply_markup = 3;
+  int64 edited_at = 4;
+}
+
+message BotMessageDeleted {
+  string message_id = 1;
+  int64 deleted_at = 2;
+}
+
+message BotCallbackAnswered {
+  string callback_query_id = 1;
+  optional string text = 2;
+  optional string message_id = 3;
+  bool show_alert = 4;
+}
+// Poll aggregate update.
+//
+// Delivered to every live participant of the poll's conversation when
+// the counts change or the poll closes. Carries only what the server
+// knows: option ids, their counts, and the correct option id once the
+// poll is closed. Mapping id → text is the client's job, from the
+// encrypted `encrypted_meta` it already holds.
+
+message PollUpdated {
+  string poll_id = 1;
+  bytes conversation_id = 2;
+  repeated PollOptionCount counts = 3;
+  int64 total_voters = 4;
+  optional int64 closed_at = 5;
+  optional string correct_option_id = 6;
+  // Full current list of user-proposed options. Replaced wholesale on
+  // each frame, not merged: an option missing from this list has been
+  // deleted by the creator. Base options (from encrypted_meta) are not
+  // repeated here — their text is already inside encrypted_meta.
+  repeated PollExtraOption extra_options = 7;
+}
+
+message PollExtraOption {
+  string option_id = 1;
+  bytes encrypted_meta = 2;
+  optional string proposed_by_account_id = 3;
+  optional uint32 proposed_by_device_number = 4;
+  int64 created_at = 5;
+}
+
+message PollOptionCount {
+  string option_id = 1;
+  int64 count = 2;
+}
+// Sent to every live participant of the conversation when the poll's
+// creator deletes it. The client removes the poll from its local
+// history; a client that is offline when this arrives will find the
+// poll missing on its next fetch.
+
+message PollDeleted {
+  string poll_id = 1;
+  bytes conversation_id = 2;
 }

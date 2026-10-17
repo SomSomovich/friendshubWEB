@@ -4,6 +4,8 @@ import { releasePending, type PendingAttachment } from '../attachments/prepare'
 import type { UploadProgress } from '../attachments/send'
 import { AttachmentComposer } from '../components/chat/AttachmentComposer'
 import { MessageComposer } from '../components/chat/MessageComposer'
+import { CreatePollDialog } from '../components/chat/CreatePollDialog'
+import { PollCard } from '../components/chat/PollCard'
 import { fileToWebp, MESSAGE_IMAGE } from '../utils/image'
 import { ChannelPostCard } from '../components/conversation/ChannelPostCard'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -20,6 +22,8 @@ import { PanelSkeleton } from '../components/settings/PanelSkeleton'
 import { useAccountResource } from '../hooks/useAccountResource'
 import { useActionReporter } from '../hooks/useActionReporter'
 import { useSenderNames } from '../hooks/useSenderNames'
+import { useConversationPolls } from '../hooks/useConversationPolls'
+import { useToast } from '../hooks/useToast'
 import { chatPath, conversationSettingsPath, ROUTES } from '../router/paths'
 import { requireAccountStore } from '../state/accountRegistry'
 import { channelFeedKey, EMPTY_CHANNEL_POSTS, useChannelPostsStore } from '../state/channelPostsStore'
@@ -31,7 +35,9 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
   const { t } = useTranslation()
   const navigate = useNavigate()
   const fail = useActionReporter('channel-posts')
+  const toast = useToast()
   const channelId = conversation.id
+  const polls = useConversationPolls(account, channelId, true)
   const metadataVersion = useStore(requireAccountStore(account.id), (state) => state.conversationVersions[channelId] ?? 0)
   const refreshVersion = useChannelPostsStore((state) => state.refreshVersions[account.id] ?? 0)
   const load = useCallback(async (current: Account) => {
@@ -55,6 +61,7 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
   const [editing, setEditing] = useState<ChannelPost | null>(null)
   const [deleting, setDeleting] = useState<ChannelPost | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [pollComposerOpen, setPollComposerOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const canPost = resource.data?.publish === true
@@ -178,7 +185,18 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
           <p className="text-xs font-medium text-fg-muted">{t('channelFeed.pinned')}</p>
           {pinned.map((post) => <button key={post.id} className="truncate text-left text-sm text-accent" onClick={() => document.getElementById(`channel-post-${post.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{post.text}</button>)}
         </div> : null}
-        {resource.data && posts.length === 0 ? <p className="py-8 text-center text-sm text-fg-muted">{t('channelFeed.empty')}</p> : null}
+        {resource.data && posts.length === 0 && polls.polls.length === 0 && !polls.loading ? <p className="py-8 text-center text-sm text-fg-muted">{t('channelFeed.empty')}</p> : null}
+        {polls.error ? <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">
+          <span>{polls.error}</span><button type="button" className="cursor-pointer underline" onClick={() => { void polls.reload() }}>{t('common.retry')}</button>
+        </div> : null}
+        {polls.loading && polls.polls.length === 0 ? <p className="text-center text-xs text-fg-muted">{t('polls.loading')}</p> : null}
+        {[...polls.polls].reverse().map((poll) => <PollCard key={poll.item.id} view={poll} selfAccountId={account.id} actions={{
+          onVote: polls.vote,
+          onProposeOption: polls.proposeOption,
+          onRemoveOption: polls.removeOption,
+          onStop: polls.stop,
+          onRemove: polls.remove,
+        }} />)}
         {posts.map((post) => <ChannelPostCard
           key={post.id}
           account={account}
@@ -218,7 +236,8 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
         if (addFile(new File([blob], name, { type: blob.type }))) {
           await sendFiles('')
         }
-      }} disabled={busy || resource.data === null} focusToken={0} onTyping={() => {}} /> : null}
+      }} disabled={busy || resource.data === null} focusToken={0} onTyping={() => {}}
+      onCreatePoll={canPost ? () => setPollComposerOpen(true) : undefined} /> : null}
     <AttachmentComposer open={files.length > 0} attachments={files} caption={caption} onCaptionChange={setCaption}
       onToggleCompress={(id, compress) => replaceFiles(pendingFiles.current.map((file) => file.id === id ? { ...file, compress } : file))}
       onRemove={(id) => {
@@ -229,6 +248,11 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
       onClose={() => { if (!lock.current) clearFiles() }} />
     <ConversationProfileModal open={profileOpen} account={account} conversation={conversation} avatarUrl={avatarUrl} onClose={() => setProfileOpen(false)}
       onOpenSettings={() => { void navigate(conversationSettingsPath(channelId)) }} onLeft={() => { void navigate(ROUTES.app) }} />
+    <CreatePollDialog open={pollComposerOpen} onClose={() => setPollComposerOpen(false)} onCreate={async (metadata, settings) => {
+      const created = await polls.create(metadata, settings)
+      if (!created.historySynced) toast.notify({ kind: 'error', message: t('polls.create.historySyncFailed') })
+      return created
+    }} />
     <ConfirmDialog open={deleting !== null} title={t('channelFeed.delete')} description={t('channelFeed.deleteHint')} confirmLabel={t('channelFeed.delete')} danger busy={busy}
       onClose={() => { if (!lock.current) setDeleting(null) }} onConfirm={() => { void mutate(async () => {
         if (!deleting) return
