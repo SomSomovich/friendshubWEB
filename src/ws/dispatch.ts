@@ -160,6 +160,7 @@ export function dispatchFrame(frame: fh.ServerFrame, handlers: FrameHandlers): v
         handlers.onPollUpdated({
           pollId: event.pollId ?? '',
           conversationId: bytesToUuid(event.conversationId ?? new Uint8Array()),
+          revision: toPlainNumber(event.revision),
           counts: (event.counts ?? []).map((count) => ({
             optionId: count.optionId ?? '',
             count: toPlainNumber(count.count),
@@ -174,6 +175,7 @@ export function dispatchFrame(frame: fh.ServerFrame, handlers: FrameHandlers): v
             proposedByDeviceNumber: option.proposedByDeviceNumber ?? null,
             createdAt: toPlainNumber(option.createdAt),
           })),
+          deletedOptionIds: event.deletedOptionIds ?? [],
         })
       }
       return

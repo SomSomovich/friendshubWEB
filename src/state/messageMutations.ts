@@ -1,6 +1,6 @@
 import { sendMessageAction } from '../crypto/messageActions'
 import type { MessageRecord } from '../storage/db'
-import { unpinMessage } from '../storage/pinned'
+import { unpinMessage, unpinMessageLocally } from '../storage/pinned'
 import type { Account, Reaction } from '../types'
 import { ownReaction } from '../utils/reactions'
 import { nowSeconds } from '../utils/time'
@@ -61,5 +61,6 @@ export async function applyDelete(account: Account, message: MessageRecord): Pro
     // and the next refresh drops this one anyway — the message it names is gone,
     // so the banner has nothing to show either way.
     await unpinMessage(account.id, message.conversationId, message.messageId, message.envelopeId)
+    await unpinMessageLocally(account.id, message.conversationId, message.messageId, message.envelopeId)
   }
 }

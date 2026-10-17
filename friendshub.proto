@@ -143,6 +143,7 @@ message ErrorFrame {
   string code = 1;
   string message = 2;
   bool fatal = 3;
+  string reference = 4;
 }
 
 message PresenceUpdate {
@@ -348,10 +349,13 @@ message PollUpdated {
   optional int64 closed_at = 5;
   optional string correct_option_id = 6;
   // Full current list of user-proposed options. Replaced wholesale on
-  // each frame, not merged: an option missing from this list has been
-  // deleted by the creator. Base options (from encrypted_meta) are not
+  // each frame, not merged. Base options (from encrypted_meta) are not
   // repeated here — their text is already inside encrypted_meta.
   repeated PollExtraOption extra_options = 7;
+  // IDs removed by the creator, including base options that are otherwise
+  // represented only inside encrypted_meta.
+  repeated string deleted_option_ids = 8;
+  int64 revision = 9;
 }
 
 message PollExtraOption {

@@ -24,11 +24,12 @@ export type GlobalSearchState = {
 
 /** A finished search, tagged with the text it answered. */
 type Answer = {
+  accountId: string
   needle: string
   results: SearchResult[]
 }
 
-const NOTHING: Answer = { needle: '', results: [] }
+const NOTHING: Answer = { accountId: '', needle: '', results: [] }
 
 export function useGlobalSearch(account: Account, query: string): GlobalSearchState {
   const stripped = query.trim().startsWith('@')
@@ -48,7 +49,7 @@ export function useGlobalSearch(account: Account, query: string): GlobalSearchSt
       void searchGlobal(account, needle, scope)
         .then((results) => {
           if (!cancelled) {
-            setAnswer({ needle, results })
+            setAnswer({ accountId: account.id, needle, results })
           }
         })
         .catch((error: unknown) => {
@@ -56,7 +57,7 @@ export function useGlobalSearch(account: Account, query: string): GlobalSearchSt
           // are still there, and the field is not a place for a red message.
           console.warn('[search] the query failed', error)
           if (!cancelled) {
-            setAnswer({ needle, results: [] })
+            setAnswer({ accountId: account.id, needle, results: [] })
           }
         })
     }, DEBOUNCE_MS)
@@ -72,6 +73,7 @@ export function useGlobalSearch(account: Account, query: string): GlobalSearchSt
   }
   // An answer for a different query is not an answer: showing it would put
   // yesterday's hits under today's typing.
-  const settled = answer.needle === needle ? answer.results : []
-  return { results: settled, searching: answer.needle !== needle, needle }
+  const sameQuery = answer.accountId === account.id && answer.needle === needle
+  const settled = sameQuery ? answer.results : []
+  return { results: settled, searching: !sameQuery, needle }
 }

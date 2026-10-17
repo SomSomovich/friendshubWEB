@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { avatarImageUrl, conversationAvatarUrl } from '../api/avatars'
+import { avatarImageUrl, resolveAvatarUrl } from '../api/avatars'
 import { listContacts, type Contact } from '../api/contacts'
 import { requireAccountStore } from '../state/accountRegistry'
 import { resolvePeerAccountId } from '../state/conversationIdentity'
@@ -32,6 +32,7 @@ export type ConversationView = {
 }
 
 type Loaded = {
+  accountId: string
   conversationId: string
   conversation: ConversationRecord | null
   peerAccountId: string | null
@@ -57,32 +58,37 @@ export function useConversation(account: Account, conversationId: string): Conve
     let cancelled = false
 
     void (async () => {
-      const known = conversations.find((entry) => entry.id === conversationId)
-      const conversation = known ?? (await getConversation(account.id, conversationId))
+      try {
+        const known = conversations.find((entry) => entry.id === conversationId)
+        const conversation = known ?? (await getConversation(account.id, conversationId))
 
-      let peerAccountId: string | null = null
-      let contactName: string | null = null
+        let peerAccountId: string | null = null
+        let contactName: string | null = null
 
-      if (conversation?.kind === 'direct') {
-        const [peers, contacts] = await Promise.all([
-          loadPeerCache(account.id),
-          listContacts(account).catch((): Contact[] => []),
-        ])
-        peerAccountId = await resolvePeerAccountId(account, conversation, peers)
-        const contact = contacts.find((entry) => entry.targetAccountId === peerAccountId)
-        contactName = contact?.localUsername ?? contact?.username ?? null
+        if (conversation?.kind === 'direct') {
+          const [peers, contacts] = await Promise.all([
+            loadPeerCache(account.id),
+            listContacts(account).catch((): Contact[] => []),
+          ])
+          peerAccountId = await resolvePeerAccountId(account, conversation, peers)
+          const contact = contacts.find((entry) => entry.targetAccountId === peerAccountId)
+          contactName = contact?.localUsername ?? contact?.username ?? null
+        }
+
+        if (cancelled) return
+        setLoaded({
+          accountId: account.id,
+          conversationId,
+          conversation,
+          peerAccountId,
+          contactName,
+          avatarUrl: avatarUrlFor(conversation, peerAccountId),
+        })
+      } catch (cause) {
+        if (cancelled) return
+        console.warn(`[conversation] could not load ${conversationId}`, cause)
+        setLoaded({ accountId: account.id, conversationId, conversation: null, peerAccountId: null, contactName: null, avatarUrl: null })
       }
-
-      if (cancelled) {
-        return
-      }
-      setLoaded({
-        conversationId,
-        conversation,
-        peerAccountId,
-        contactName,
-        avatarUrl: avatarUrlFor(conversation, peerAccountId),
-      })
     })()
 
     return () => {
@@ -96,7 +102,7 @@ export function useConversation(account: Account, conversationId: string): Conve
 
   // A record left over from another conversation must not be shown while the
   // new one is being read: the header would name the wrong chat.
-  const current = loaded !== null && loaded.conversationId === conversationId ? loaded : null
+  const current = loaded !== null && loaded.accountId === account.id && loaded.conversationId === conversationId ? loaded : null
 
   return {
     conversation: current?.conversation ?? null,
@@ -119,5 +125,5 @@ function avatarUrlFor(
     return peerAccountId === null ? null : avatarImageUrl(peerAccountId)
   }
   // Only when the server says there is one; see `resolveConversationIdentity`.
-  return conversation.avatarUrl ? conversationAvatarUrl(conversation.id) : null
+  return resolveAvatarUrl(conversation.avatarUrl)
 }

@@ -23,8 +23,10 @@ export const DATABASE_NAME = 'friendshub'
  *
  * 2 — the payload contract moved every message to a JSON body with a logical
  *     `messageId`, so rows written before it have to be given one.
+ * 3 — device-only pins and decrypted media cache were added without changing
+ *     the server-owned global pin store or attachment metadata.
  */
-export const DATABASE_VERSION = 2
+export const DATABASE_VERSION = 3
 
 /** The account record is keyed by its own id, so it needs no prefix. */
 export type ConversationRecord = Conversation & { accountId: string }
@@ -43,6 +45,17 @@ export type PinnedRecord = {
   conversationId: string
   messageId: string
   pinnedAt: number
+}
+export type CachedMediaRecord = {
+  accountId: string
+  conversationId: string
+  attachmentId: string
+  blob: Blob
+  contentType: string
+  family: 'image' | 'video' | 'audio' | 'file'
+  videoCircle: boolean
+  size: number
+  lastAccessedAt: number
 }
 export type SettingRecord = { key: string; value: string }
 
@@ -87,6 +100,15 @@ export interface FriendsHubDB extends DBSchema {
   }
   crypto_state: { key: string; value: CryptoStateRecord }
   pinned: { key: [string, string, string]; value: PinnedRecord }
+  local_pinned: { key: [string, string, string]; value: PinnedRecord }
+  media_cache: {
+    key: [string, string]
+    value: CachedMediaRecord
+    indexes: {
+      byAccessed: [string, number]
+      byConversation: [string, string, string]
+    }
+  }
   settings: { key: string; value: SettingRecord }
   devices_cache: { key: [string, string]; value: DevicesCacheRecord }
   attachments: {
@@ -170,6 +192,17 @@ async function upgradeSchema(
     await migrateMessagesToLogicalIds(transaction)
     transaction.objectStore('messages').createIndex('byMessageId', 'messageId')
     await migratePinsToMessageIds(database, transaction)
+  }
+
+  if (oldVersion < 3) {
+    database.createObjectStore('local_pinned', {
+      keyPath: ['accountId', 'conversationId', 'messageId'],
+    })
+    const mediaCache = database.createObjectStore('media_cache', {
+      keyPath: ['accountId', 'attachmentId'],
+    })
+    mediaCache.createIndex('byAccessed', ['accountId', 'lastAccessedAt'])
+    mediaCache.createIndex('byConversation', ['accountId', 'conversationId', 'attachmentId'])
   }
 
   // Later versions add `if (oldVersion < N) { ... }` branches here, and never

@@ -6,6 +6,7 @@ type ChannelPostsState = {
   refreshVersions: Record<string, number>
   invalidate: (accountId: string) => void
   clearAccount: (accountId: string) => void
+  clearConversation: (accountId: string, channelId: string) => void
   merge: (accountId: string, channelId: string, posts: ChannelPost[], replace?: boolean) => void
   reconcile: (accountId: string, channelId: string, posts: ChannelPost[], snapshot: ChannelPost[], before?: string) => void
   remove: (accountId: string, channelId: string, postId: string) => void
@@ -17,6 +18,11 @@ export const useChannelPostsStore = create<ChannelPostsState>((set) => ({
   refreshVersions: {},
   invalidate: (accountId) => set((state) => ({ refreshVersions: { ...state.refreshVersions, [accountId]: (state.refreshVersions[accountId] ?? 0) + 1 } })),
   clearAccount: (accountId) => set((state) => ({ feeds: Object.fromEntries(Object.entries(state.feeds).filter(([key]) => !key.startsWith(`${accountId}:`))) })),
+  clearConversation: (accountId, channelId) => set((state) => {
+    const feeds = { ...state.feeds }
+    delete feeds[channelFeedKey(accountId, channelId)]
+    return { feeds }
+  }),
   merge: (accountId, channelId, posts, replace = false) => set((state) => {
     const key = channelFeedKey(accountId, channelId)
     const existing = state.feeds[key] ?? []

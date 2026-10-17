@@ -96,6 +96,23 @@ export default defineConfig({
         clientsClaim: true,
         runtimeCaching: [
           {
+            // Public avatar URLs can be shown from the previous visit while the
+            // current image refreshes in the background. Changed self avatars
+            // carry a version query string, so they get a distinct cache entry.
+            urlPattern: ({ url }) =>
+              /\/avatars\/[^/]+$/.test(url.pathname) ||
+              /\/conversations\/[^/]+\/avatar$/.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'friendshub-avatars-v1',
+              expiration: {
+                maxEntries: 500,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+          {
             urlPattern: /\.wasm$/,
             handler: 'CacheFirst',
             options: {

@@ -3,7 +3,7 @@ import { announceSessionExpired } from '../auth/sessionEvents'
 import { asBinaryPayload } from '../utils/bytes'
 import { readEnvVar } from '../utils/env'
 import { camelizeKeys } from './case'
-import { ApiError, toApiError } from './errors'
+import { ApiError, readRetryAfterMs, toApiError } from './errors'
 
 /**
  * The one place that talks HTTP. Resource modules (`src/api/*.ts`) are thin
@@ -26,9 +26,7 @@ export const API_HEALTH_URL = `${apiOrigin(API_BASE_URL)}/health`
 
 /** Matches the native client's `transport/http.rs`. */
 const REQUEST_TIMEOUT_MS = 30_000
-const MAX_RETRY_AFTER_MS = 30_000
-const DEFAULT_RETRY_AFTER_MS = 5_000
-const RETRY_AFTER_HEADER = 'retry-after'
+const MAX_TIMER_DELAY_MS = 2_147_483_647
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -47,6 +45,12 @@ export type RequestOptions = {
   query?: Record<string, string | number | boolean | null | undefined>
   /** Overrides the base URL, e.g. for root-mounted endpoints like `/health`. */
   baseUrl?: string
+  /** Fetch cache mode; private conversation avatars use `no-store`. */
+  cache?: RequestCache
+  /** Overrides the standard HTTP timeout for endpoints that intentionally long-poll. */
+  timeoutMs?: number
+  /** Opt out of the shared one-time 429 retry for quota-limited mutations. */
+  retryOnRateLimit?: boolean
   /** Additional headers, e.g. a content type for a raw upload. */
   headers?: Record<string, string>
   /**
@@ -94,10 +98,10 @@ export async function request<T>(
 
   let attempt = 0
   for (;;) {
-    const response = await send(method, url, headers, payload, options.signal)
+    const response = await send(method, url, headers, payload, options.signal, options.cache, options.timeoutMs)
 
-    if (response.status === 429 && attempt === 0) {
-      const waitMs = retryAfterMs(response)
+    const waitMs = response.status === 429 ? readRetryAfterMs(response) : null
+    if (waitMs !== null && attempt === 0 && options.retryOnRateLimit !== false) {
       console.warn(`[api] rate limited on ${method} ${path}; retrying once in ${waitMs} ms`)
       await delay(waitMs)
       attempt += 1
@@ -145,11 +149,14 @@ async function send(
   headers: Headers,
   body: BodyInit | undefined,
   externalSignal: AbortSignal | undefined,
+  cache: RequestCache | undefined,
+  timeoutMs: number | undefined,
 ): Promise<Response> {
   const timeoutController = new AbortController()
+  const requestTimeoutMs = timeoutMs ?? REQUEST_TIMEOUT_MS
   const timer = setTimeout(() => {
     timeoutController.abort(new Error('request timed out'))
-  }, REQUEST_TIMEOUT_MS)
+  }, requestTimeoutMs)
 
   const signal =
     externalSignal === undefined
@@ -157,14 +164,14 @@ async function send(
       : AbortSignal.any([timeoutController.signal, externalSignal])
 
   try {
-    return await fetch(url, { method, headers, body, signal })
+    return await fetch(url, { method, headers, body, signal, ...(cache === undefined ? {} : { cache }) })
   } catch (error) {
     const timedOut = timeoutController.signal.aborted
     throw new ApiError({
       status: 0,
       code: timedOut ? 'timeout' : 'network',
       message: timedOut
-        ? `${method} ${url} timed out after ${REQUEST_TIMEOUT_MS} ms`
+        ? `${method} ${url} timed out after ${requestTimeoutMs} ms`
         : `${method} ${url} failed: ${describeError(error)}`,
       details: null,
       cause: error,
@@ -254,16 +261,13 @@ function toBodyInit(body: BodyInit | Uint8Array | undefined): BodyInit | undefin
   return body instanceof Uint8Array ? asBinaryPayload(body) : body
 }
 
-/** `Retry-After` is in seconds; 5 s is the native client's fallback. */
-function retryAfterMs(response: Response): number {
-  const header = response.headers.get(RETRY_AFTER_HEADER)
-  const seconds = header === null ? Number.NaN : Number.parseInt(header, 10)
-  const waitMs = Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : DEFAULT_RETRY_AFTER_MS
-  return Math.min(waitMs, MAX_RETRY_AFTER_MS)
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+async function delay(ms: number): Promise<void> {
+  let remaining = ms
+  while (remaining > 0) {
+    const interval = Math.min(remaining, MAX_TIMER_DELAY_MS)
+    await new Promise<void>((resolve) => setTimeout(resolve, interval))
+    remaining -= interval
+  }
 }
 
 function describeError(error: unknown): string {

@@ -1,8 +1,9 @@
-import { LogOut, Pencil } from 'lucide-react'
-import { useState } from 'react'
+import { LogOut, Pencil, ShieldAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { unsubscribeChannel } from '../../api/channels'
 import { leaveConversation } from '../../api/conversations'
+import { resolveAvatarUrl } from '../../api/avatars'
 import { MemberRow } from '../conversation/MemberRow'
 import { useConversationDetails } from '../../hooks/useConversationDetails'
 import { useActionReporter } from '../../hooks/useActionReporter'
@@ -19,11 +20,13 @@ import type { ConversationRecord } from '../../storage/db'
 import type { Account } from '../../types'
 import { formatDateOnly } from '../../utils/chatTime'
 import { cn } from '../../utils/cn'
-import { Avatar } from '../ui/Avatar'
+import { ConversationAvatar } from '../ui/ConversationAvatar'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Modal } from '../ui/Modal'
 import { Skeleton } from '../ui/Skeleton'
+import { EmptyState } from '../ui/EmptyState'
+import { PanelError } from '../settings/PanelError'
 
 export type ConversationProfileModalProps = {
   open: boolean
@@ -36,6 +39,8 @@ export type ConversationProfileModalProps = {
   onOpenSettings: () => void
   /** The account is no longer in the conversation, so the chat must be left. */
   onLeft: () => void
+  /** A fresh private-resource 404 invalidates the open conversation too. */
+  onAccessRevoked?: () => void
 }
 
 /**
@@ -50,10 +55,10 @@ export function ConversationProfileModal({
   open,
   account,
   conversation,
-  avatarUrl,
   onClose,
   onOpenSettings,
   onLeft,
+  onAccessRevoked,
 }: ConversationProfileModalProps) {
   const { t, i18n } = useTranslation()
   const toast = useToast()
@@ -75,11 +80,15 @@ export function ConversationProfileModal({
 
   const staff = isConversationStaff(members.self)
   // Ownership must be transferred in settings before an owner can leave.
-  const canLeave = manageable && (members.self === null || members.self.role !== 'owner')
+  const canLeave = (conversation.kind === 'group' || conversation.kind === 'channel') &&
+    (members.self === null || members.self.role !== 'owner')
 
-  const title = metadata.data?.title ?? conversation.title ?? t('chatList.unknownPeer')
-  const created = formatDateOnly(conversation.createdAt, i18n.language)
+  const title = metadata.data?.title ?? (isChannel ? t('conversation.channel') : t('conversation.group'))
   const preview = members.members.slice(0, MEMBER_PREVIEW)
+
+  useEffect(() => {
+    if (open && metadata.notFound) onAccessRevoked?.()
+  }, [metadata.notFound, onAccessRevoked, open])
 
   async function leave(): Promise<void> {
     setBusy(true)
@@ -112,7 +121,7 @@ export function ConversationProfileModal({
         title={isChannel ? t('conversation.channel') : t('conversation.group')}
         size="lg"
         headerAction={
-          staff ? (
+          metadata.data !== null && staff ? (
             <button
               type="button"
               onClick={onOpenSettings}
@@ -132,7 +141,7 @@ export function ConversationProfileModal({
           ) : null
         }
         footer={
-          canLeave ? (
+          metadata.data !== null && canLeave ? (
             <Button
               variant="danger"
               onClick={() => {
@@ -145,17 +154,23 @@ export function ConversationProfileModal({
           ) : null
         }
       >
-        <div className="flex flex-col gap-4">
+        {metadata.notFound ? (
+          <EmptyState icon={ShieldAlert} title={t('conversation.privateUnavailable')} />
+        ) : metadata.data === null ? (
+          metadata.error === null
+            ? <div className="flex flex-col gap-2"><Skeleton className="h-16 w-full rounded-lg" /><Skeleton className="h-16 w-full rounded-lg" /></div>
+            : <PanelError message={metadata.error} onRetry={metadata.reload} />
+        ) : <div className="flex flex-col gap-4">
           <div className="flex items-center gap-3">
-            <Avatar name={title} src={avatarUrl} size="xl" />
+            <ConversationAvatar account={account} name={title} src={metadata.data.avatarUrl === undefined ? null : resolveAvatarUrl(metadata.data.avatarUrl)} size="xl" onNotFound={onAccessRevoked} />
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate text-base font-semibold text-fg">{title}</span>
               <span className="text-sm text-fg-muted">
                 {isChannel
-                  ? t('conversation.subscriberCount', { count: conversation.memberCount })
-                  : t('conversation.memberCount', { count: conversation.memberCount })}
+                  ? t('conversation.subscriberCount', { count: metadata.data.memberCount })
+                  : t('conversation.memberCount', { count: metadata.data.memberCount })}
               </span>
-              <span className="text-xs text-fg-muted">{t(isChannel ? 'conversation.createdChannel' : 'conversation.createdGroup', { date: created })}</span>
+              <span className="text-xs text-fg-muted">{t(isChannel ? 'conversation.createdChannel' : 'conversation.createdGroup', { date: formatDateOnly(metadata.data.createdAt, i18n.language) })}</span>
             </div>
           </div>
 
@@ -213,7 +228,7 @@ export function ConversationProfileModal({
           ) : (
             <p className="text-xs text-pretty text-fg-muted">{t('conversation.leave.ownerNote')}</p>
           )}
-        </div>
+        </div>}
       </Modal>
 
       <ConfirmDialog

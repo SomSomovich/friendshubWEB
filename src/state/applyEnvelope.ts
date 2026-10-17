@@ -9,7 +9,7 @@ import {
   saveMessage,
   updateMessage,
 } from '../storage/messages'
-import { unpinMessage } from '../storage/pinned'
+import { unpinMessage, unpinMessageLocally } from '../storage/pinned'
 import type { Account, Envelope, Reaction } from '../types'
 import { nowSeconds } from '../utils/time'
 import type { IdentityChange } from '../wasm'
@@ -187,6 +187,7 @@ async function applyDelete(
   // The pin row points at the message, so it has to go first: a banner cycling
   // through deleted messages would be worse than no banner at all.
   await unpinMessage(context.account.id, record.conversationId, record.messageId, record.envelopeId)
+  await unpinMessageLocally(context.account.id, record.conversationId, record.messageId, record.envelopeId)
   await deleteMessage(context.account.id, record.envelopeId)
   context.updateMessages((messages) =>
     messages.filter((message) => message.messageId !== payload.target_message_id),

@@ -82,8 +82,8 @@ export function ProfileScreen() {
                 </button>
               )}
               <div className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-base font-semibold text-fg">{account.username}</span>
-                <span className="text-sm text-fg-muted">{account.fhNumber}</span>
+                <span className="fh-selectable truncate text-base font-semibold text-fg">{account.username}</span>
+                <span className="fh-selectable text-sm text-fg-muted">{account.fhNumber}</span>
                 {status === null && emoji === null ? null : (
                   <span className="truncate text-sm text-fg-muted">
                     {emoji} {status}

@@ -117,8 +117,10 @@ html[data-theme='light'] {
 
 @keyframes fh-nudge-shake {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  15%, 45%, 75% { transform: translate3d(-4px, 0, 0); }
-  30%, 60%, 90% { transform: translate3d(4px, 0, 0); }
+  5%, 25%, 45%, 65%, 85% { transform: translate3d(-12px, 2px, 0) rotate(-0.45deg); }
+  10%, 30%, 50%, 70%, 90% { transform: translate3d(12px, -2px, 0) rotate(0.45deg); }
+  15%, 35%, 55%, 75%, 95% { transform: translate3d(-8px, -1px, 0) rotate(-0.3deg); }
+  20%, 40%, 60%, 80% { transform: translate3d(8px, 1px, 0) rotate(0.3deg); }
 }
 
 @layer utilities {
@@ -143,7 +145,7 @@ html[data-theme='light'] {
   }
 
   .fh-nudge-shake {
-    animation: fh-nudge-shake 420ms ease-in-out;
+    animation: fh-nudge-shake 5s linear;
   }
 
   /*
@@ -204,6 +206,29 @@ html[data-theme='light'] {
    */
   .app-viewport {
     height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  @media (pointer: coarse) and (hover: none) {
+    body {
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    input,
+    textarea,
+    select,
+    [contenteditable='true'] {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .fh-selectable {
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      -webkit-touch-callout: default;
+    }
   }
 }
 

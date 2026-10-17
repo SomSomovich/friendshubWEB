@@ -209,7 +209,9 @@ function BotThread({ account, botId }: { account: Account; botId: string }) {
 const EMPTY_THREAD: BotMessage[] = []
 
 function BotBubble({ message, botHandle }: { message: BotMessage; botHandle: string | null }) {
+  const { t } = useTranslation()
   const fromBot = message.direction === 'from_bot'
+  const keyboard = message.isDeleted ? null : parseInlineKeyboard(message.replyMarkup)
 
   return (
     <li className={cn('flex', fromBot ? 'justify-start' : 'justify-end')}>
@@ -222,11 +224,53 @@ function BotBubble({ message, botHandle }: { message: BotMessage; botHandle: str
         {fromBot && botHandle !== null ? (
           <p className="mb-0.5 text-xs font-semibold text-accent">@{botHandle}</p>
         ) : null}
-        <p className="text-pretty whitespace-pre-wrap break-words">{message.text}</p>
+        {message.isDeleted ? (
+          <p className="text-pretty whitespace-pre-wrap break-words italic text-fg-muted">{t('bots.deleted')}</p>
+        ) : (
+          <p className="text-pretty whitespace-pre-wrap break-words">{message.text}</p>
+        )}
+        {keyboard === null ? null : (
+          <div className="mt-2 flex flex-col gap-1" role="group" aria-label={t('bots.keyboardLabel')}>
+            {keyboard.map((row, rowIndex) => (
+              <div key={rowIndex} className="flex flex-wrap gap-1">
+                {row.map((label, buttonIndex) => (
+                  <span key={`${rowIndex}:${buttonIndex}`} className="rounded-lg border border-border bg-bg-hover px-2 py-1.5 text-xs text-fg">
+                    {label}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
         <p className="mt-1 text-right text-[11px] leading-none text-fg-muted tabular-nums">
           {formatMessageTime(message.createdAt)}
         </p>
       </div>
     </li>
   )
+}
+
+function parseInlineKeyboard(raw: string | null): string[][] | null {
+  if (raw === null) return null
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null || !('inline_keyboard' in parsed)) return null
+    const keyboard = (parsed as { inline_keyboard?: unknown }).inline_keyboard
+    if (!Array.isArray(keyboard)) return null
+    const rows: string[][] = []
+    for (const row of keyboard) {
+      if (!Array.isArray(row)) return null
+      const labels: string[] = []
+      for (const button of row) {
+        if (typeof button !== 'object' || button === null || !('text' in button)) return null
+        const label = (button as { text?: unknown }).text
+        if (typeof label !== 'string') return null
+        labels.push(label)
+      }
+      rows.push(labels)
+    }
+    return rows.length > 0 ? rows : null
+  } catch {
+    return null
+  }
 }

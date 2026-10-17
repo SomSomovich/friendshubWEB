@@ -1,4 +1,4 @@
-import { Pause, Play } from 'lucide-react'
+import { LoaderCircle, Pause, Play, TriangleAlert } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../utils/cn'
@@ -8,6 +8,8 @@ export function VideoCirclePlayer({ src }: { src: string }) {
   const { t } = useTranslation()
   const videoRef = useRef<HTMLVideoElement>(null)
   const [playing, setPlaying] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   function togglePlayback(): void {
     const video = videoRef.current
@@ -23,17 +25,30 @@ export function VideoCirclePlayer({ src }: { src: string }) {
   }
 
   return (
-    <div className="relative size-56 max-h-[72vw] max-w-[72vw] overflow-hidden rounded-full bg-black">
+    <div className="relative size-56 max-h-[72vw] max-w-[72vw] overflow-hidden rounded-full bg-bg-hover">
       <video
         ref={videoRef}
         src={src}
         playsInline
         loop
         preload="metadata"
+        onLoadedData={() => setReady(true)}
+        onCanPlay={() => setReady(true)}
+        onError={() => setFailed(true)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        className="size-full object-cover"
+        className={cn('size-full object-cover transition-opacity duration-150', ready ? 'opacity-100' : 'opacity-0')}
       />
+      {!ready && !failed ? (
+        <span role="status" className="absolute inset-0 flex items-center justify-center text-fg-muted">
+          <LoaderCircle className="size-6 animate-spin" aria-hidden />
+        </span>
+      ) : null}
+      {failed ? (
+        <span role="alert" className="absolute inset-0 flex items-center justify-center text-fg-muted">
+          <TriangleAlert className="size-6" aria-hidden />
+        </span>
+      ) : null}
       <button
         type="button"
         aria-label={t(playing ? 'chat.videoNote.pause' : 'chat.videoNote.play')}

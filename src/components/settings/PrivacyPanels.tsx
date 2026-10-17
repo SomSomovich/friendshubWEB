@@ -1,5 +1,5 @@
 import { UserMinus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   listBlocks,
@@ -30,10 +30,10 @@ import { useActionReporter } from '../../hooks/useActionReporter'
 import { useToast } from '../../hooks/useToast'
 import { useAccountResource } from '../../hooks/useAccountResource'
 import type { Account } from '../../types'
+import { nowSeconds } from '../../utils/time'
 import { Button } from '../ui/Button'
 import { PanelError } from './PanelError'
 import { PanelSkeleton } from './PanelSkeleton'
-import { describeCause } from '../../utils/errors'
 import { SettingsCard, SettingsChoice, SettingsRow, SettingsToggle } from './Section'
 
 /** Invisible mode is read from the server on each visit. */
@@ -140,40 +140,13 @@ export function PresenceExceptionsPanel({ account }: { account: Account }) {
   const toast = useToast()
   const fail = useActionReporter('privacy')
 
-  const [exceptions, setExceptions] = useState<PresenceException[] | null>(null)
-  const [exceptionsError, setExceptionsError] = useState<string | null>(null)
-  const [contacts, setContacts] = useState<Contact[]>([])
+  const exceptionResource = useAccountResource(account, listPresenceExceptions)
+  const contactResource = useAccountResource(account, listContacts)
+  const exceptions = exceptionResource.data
+  const contacts = contactResource.data ?? []
   const [target, setTarget] = useState('')
   const [kind, setKind] = useState<PresenceExceptionKind>('always_visible')
   const [busy, setBusy] = useState(false)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-
-    void Promise.all([
-      listPresenceExceptions(account),
-      // A failure here costs the picker, not the list; the exceptions themselves
-      // are what this panel exists for.
-      listContacts(account).catch((): Contact[] => []),
-    ])
-      .then(([loaded, contactList]) => {
-        if (!cancelled) {
-          setExceptions(loaded)
-          setContacts(contactList)
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setExceptionsError(describeCause(error))
-          fail(error)
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [account, revision, fail])
 
   async function add(): Promise<void> {
     if (target.length === 0) {
@@ -183,7 +156,14 @@ export function PresenceExceptionsPanel({ account }: { account: Account }) {
     try {
       await addPresenceException(account, { targetAccountId: target, kind })
       setTarget('')
-      setRevision((value) => value + 1)
+      if (exceptionResource.data === null) {
+        exceptionResource.reload()
+      } else {
+        exceptionResource.replace([
+          ...exceptionResource.data,
+          { targetAccountId: target, kind, createdAt: nowSeconds() },
+        ])
+      }
       toast.notify({ kind: 'success', message: t('settings.privacy.exceptionAdded') })
     } catch (error) {
       fail(error)
@@ -199,7 +179,9 @@ export function PresenceExceptionsPanel({ account }: { account: Account }) {
         targetAccountId: exception.targetAccountId,
         kind: exception.kind,
       })
-      setRevision((value) => value + 1)
+      exceptionResource.replace((exceptionResource.data ?? []).filter((entry) =>
+        entry.targetAccountId !== exception.targetAccountId || entry.kind !== exception.kind,
+      ))
     } catch (error) {
       fail(error)
     } finally {
@@ -209,17 +191,10 @@ export function PresenceExceptionsPanel({ account }: { account: Account }) {
 
   return (
     <SettingsCard title={t('settings.privacy.exceptions')} description={t('settings.privacy.exceptionsHint')}>
-      {exceptionsError !== null ? (
-        <PanelError
-          message={exceptionsError}
-          onRetry={() => {
-            setExceptionsError(null)
-            setExceptions(null)
-            setRevision((value) => value + 1)
-          }}
-        />
-      ) : exceptions === null ? (
-        <PanelSkeleton />
+      {exceptions === null ? exceptionResource.error !== null ? (
+        <PanelError message={exceptionResource.error} onRetry={exceptionResource.reload} />
+      ) : <PanelSkeleton /> : exceptionResource.error !== null ? (
+        <PanelError message={exceptionResource.error} onRetry={exceptionResource.reload} />
       ) : exceptions.length === 0 ? (
         <p className="text-xs text-fg-muted">{t('settings.privacy.noExceptions')}</p>
       ) : (
@@ -352,32 +327,12 @@ function ProfileExceptionsPanel({ account }: { account: Account }) {
   const { t } = useTranslation()
   const toast = useToast()
   const fail = useActionReporter('privacy')
-  const [exceptions, setExceptions] = useState<ProfileException[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [contacts, setContacts] = useState<Contact[]>([])
+  const exceptionResource = useAccountResource(account, listProfileExceptions)
+  const contactResource = useAccountResource(account, listContacts)
+  const exceptions = exceptionResource.data
+  const contacts = contactResource.data ?? []
   const [target, setTarget] = useState('')
   const [busy, setBusy] = useState(false)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    void Promise.all([listProfileExceptions(account), listContacts(account).catch((): Contact[] => [])])
-      .then(([loaded, contactList]) => {
-        if (!cancelled) {
-          setExceptions(loaded)
-          setContacts(contactList)
-          setError(null)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!cancelled) {
-          setExceptions(null)
-          setError(describeCause(cause))
-          fail(cause)
-        }
-      })
-    return () => { cancelled = true }
-  }, [account, revision, fail])
 
   const candidates = contacts.filter((contact) => !exceptions?.some((entry) => entry.accountId === contact.targetAccountId))
 
@@ -387,7 +342,14 @@ function ProfileExceptionsPanel({ account }: { account: Account }) {
     try {
       await addProfileException(account, target)
       setTarget('')
-      setRevision((value) => value + 1)
+      if (exceptionResource.data === null) {
+        exceptionResource.reload()
+      } else {
+        exceptionResource.replace([
+          ...exceptionResource.data,
+          { accountId: target, createdAt: nowSeconds() },
+        ])
+      }
       toast.notify({ kind: 'success', message: t('settings.privacy.profileExceptionAdded') })
     } catch (cause) {
       fail(cause)
@@ -400,7 +362,7 @@ function ProfileExceptionsPanel({ account }: { account: Account }) {
     setBusy(true)
     try {
       await removeProfileException(account, entry.accountId)
-      setRevision((value) => value + 1)
+      exceptionResource.replace((exceptionResource.data ?? []).filter((item) => item.accountId !== entry.accountId))
     } catch (cause) {
       fail(cause)
     } finally {
@@ -414,10 +376,10 @@ function ProfileExceptionsPanel({ account }: { account: Account }) {
         <h3 className="text-sm text-fg">{t('settings.privacy.profileExceptions')}</h3>
         <p className="text-xs text-pretty text-fg-muted">{t('settings.privacy.profileExceptionsHint')}</p>
       </div>
-      {error !== null ? (
-        <PanelError message={error} onRetry={() => { setError(null); setRevision((value) => value + 1) }} />
-      ) : exceptions === null ? (
-        <PanelSkeleton rows={1} />
+      {exceptions === null ? exceptionResource.error !== null ? (
+        <PanelError message={exceptionResource.error} onRetry={exceptionResource.reload} />
+      ) : <PanelSkeleton rows={1} /> : exceptionResource.error !== null ? (
+        <PanelError message={exceptionResource.error} onRetry={exceptionResource.reload} />
       ) : exceptions.length === 0 ? (
         <p className="text-xs text-fg-muted">{t('settings.privacy.noProfileExceptions')}</p>
       ) : (
@@ -452,37 +414,15 @@ export function BlockedPanel({ account }: { account: Account }) {
   const toast = useToast()
   const fail = useActionReporter('privacy')
 
-  const [blocked, setBlocked] = useState<BlockedAccount[] | null>(null)
-  const [blockedError, setBlockedError] = useState<string | null>(null)
+  const blockedResource = useAccountResource(account, listBlocks)
+  const blocked = blockedResource.data
   const [busyId, setBusyId] = useState<string | null>(null)
-  const [revision, setRevision] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-
-    void listBlocks(account)
-      .then((loaded) => {
-        if (!cancelled) {
-          setBlocked(loaded)
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setBlockedError(describeCause(error))
-          fail(error)
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [account, revision, fail])
 
   async function unblock(entry: BlockedAccount): Promise<void> {
     setBusyId(entry.accountId)
     try {
       await unblockAccount(account, entry.accountId)
-      setRevision((value) => value + 1)
+      blockedResource.replace((blockedResource.data ?? []).filter((item) => item.accountId !== entry.accountId))
       toast.notify({ kind: 'success', message: t('settings.privacy.unblocked') })
     } catch (error) {
       fail(error)
@@ -493,17 +433,10 @@ export function BlockedPanel({ account }: { account: Account }) {
 
   return (
     <SettingsCard title={t('settings.privacy.blocked')} description={t('settings.privacy.blockedHint')}>
-      {blockedError !== null ? (
-        <PanelError
-          message={blockedError}
-          onRetry={() => {
-            setBlockedError(null)
-            setBlocked(null)
-            setRevision((value) => value + 1)
-          }}
-        />
-      ) : blocked === null ? (
-        <PanelSkeleton />
+      {blocked === null ? blockedResource.error !== null ? (
+        <PanelError message={blockedResource.error} onRetry={blockedResource.reload} />
+      ) : <PanelSkeleton /> : blockedResource.error !== null ? (
+        <PanelError message={blockedResource.error} onRetry={blockedResource.reload} />
       ) : blocked.length === 0 ? (
         <p className="text-xs text-fg-muted">{t('settings.privacy.noBlocked')}</p>
       ) : (

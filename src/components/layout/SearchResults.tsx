@@ -1,7 +1,8 @@
 import type { ParseKeys } from 'i18next'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { avatarImageUrl, conversationAvatarUrl } from '../../api/avatars'
+import { avatarImageUrl, resolveAvatarUrl } from '../../api/avatars'
 import { subscribeChannel } from '../../api/channels'
 import { joinGroup } from '../../api/groups'
 import type { SearchEntityType, SearchResult } from '../../api/search'
@@ -13,6 +14,7 @@ import { requireAccountStore } from '../../state/accountRegistry'
 import { useUiStore } from '../../state/uiStore'
 import type { Account } from '../../types'
 import { Avatar } from '../ui/Avatar'
+import { ConversationAvatar } from '../ui/ConversationAvatar'
 import { PanelSkeleton } from '../settings/PanelSkeleton'
 
 export type SearchResultsProps = {
@@ -44,8 +46,13 @@ export function SearchResults({ account, query, knownConversationIds }: SearchRe
   const navigate = useNavigate()
   const fail = useActionReporter('search')
   const openProfile = useUiStore((state) => state.openProfile)
+  const [inaccessibleIds, setInaccessibleIds] = useState<Set<string>>(() => new Set())
 
   const { results, searching, needle } = useGlobalSearch(account, query)
+
+  useEffect(() => {
+    setInaccessibleIds(new Set())
+  }, [account.id, needle])
 
   /** Opens a group or channel, joining it first when this account is not in it. */
   async function openConversation(entityId: string, kind: 'group' | 'channel'): Promise<void> {
@@ -94,7 +101,7 @@ export function SearchResults({ account, query, knownConversationIds }: SearchRe
     )
   }
 
-  const shown = results.filter((result) => !knownConversationIds.has(result.entityId))
+  const shown = results.filter((result) => !knownConversationIds.has(result.entityId) && !inaccessibleIds.has(result.entityId))
   if (shown.length === 0) {
     return (
       <p className="px-3 py-4 text-center text-xs text-fg-muted">
@@ -151,7 +158,9 @@ export function SearchResults({ account, query, knownConversationIds }: SearchRe
               {entries.map((result) => (
                 <li key={result.entityId}>
                   <ResultRow
+                    account={account}
                     result={result}
+                    onAvatarNotFound={() => setInaccessibleIds((current) => new Set(current).add(result.entityId))}
                     onChoose={() => {
                       choose(result)
                     }}
@@ -166,7 +175,7 @@ export function SearchResults({ account, query, knownConversationIds }: SearchRe
   )
 }
 
-function ResultRow({ result, onChoose }: { result: SearchResult; onChoose: () => void }) {
+function ResultRow({ account, result, onChoose, onAvatarNotFound }: { account: Account; result: SearchResult; onChoose: () => void; onAvatarNotFound: () => void }) {
   const { t } = useTranslation()
 
   return (
@@ -175,7 +184,11 @@ function ResultRow({ result, onChoose }: { result: SearchResult; onChoose: () =>
       onClick={onChoose}
       className="flex w-full cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
     >
-      <Avatar name={result.displayName} src={avatarSource(result)} size="md" />
+      {result.entityType === 'group' || result.entityType === 'channel' ? (
+        <ConversationAvatar account={account} name={result.displayName} src={avatarSource(result)} size="md" onNotFound={onAvatarNotFound} />
+      ) : (
+        <Avatar name={result.displayName} src={avatarSource(result)} size="md" />
+      )}
 
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="truncate text-sm text-fg">{result.displayName}</span>
@@ -207,5 +220,5 @@ function avatarSource(result: SearchResult): string | null {
   if (result.entityType === 'bot' || result.avatarUrl === null) {
     return null
   }
-  return conversationAvatarUrl(result.entityId)
+  return resolveAvatarUrl(result.avatarUrl)
 }

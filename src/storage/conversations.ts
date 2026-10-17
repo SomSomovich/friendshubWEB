@@ -54,7 +54,7 @@ export async function clearConversationHistory(
   conversationId: string,
 ): Promise<number> {
   const database = await openDatabase()
-  const transaction = database.transaction(['messages', 'pinned'], 'readwrite')
+  const transaction = database.transaction(['messages', 'pinned', 'local_pinned', 'media_cache'], 'readwrite')
 
   // Ranges rather than a full scan: the messages store holds every conversation
   // the account has ever had, so walking it to delete one would slow down with
@@ -66,6 +66,8 @@ export async function clearConversationHistory(
   // auto-commit before the second store is touched, which throws.
   const messages = transaction.objectStore('messages').index('byConversation')
   const pinned = transaction.objectStore('pinned')
+  const localPinned = transaction.objectStore('local_pinned')
+  const media = transaction.objectStore('media_cache').index('byConversation')
 
   let newestServerTimestamp = 0
   const drainMessages = (async () => {
@@ -75,7 +77,16 @@ export async function clearConversationHistory(
     }
   })()
 
-  await Promise.all([drainMessages, drainRange(pinned, range)])
+  const mediaRange = IDBKeyRange.bound(
+    [accountId, conversationId],
+    [accountId, conversationId, []],
+  )
+  await Promise.all([
+    drainMessages,
+    drainRange(pinned, range),
+    drainRange(localPinned, range),
+    drainRange(media, mediaRange),
+  ])
   await transaction.done
 
   return newestServerTimestamp
@@ -112,7 +123,7 @@ export async function deleteConversationLocally(
 ): Promise<void> {
   const database = await openDatabase()
   const transaction = database.transaction(
-    ['conversations', 'messages', 'pinned', 'attachments'],
+    ['conversations', 'messages', 'pinned', 'local_pinned', 'attachments', 'media_cache'],
     'readwrite',
   )
 
@@ -120,7 +131,9 @@ export async function deleteConversationLocally(
   await Promise.all([
     drainConversation(transaction.objectStore('messages'), accountId, conversationId),
     drainConversation(transaction.objectStore('pinned'), accountId, conversationId),
+    drainConversation(transaction.objectStore('local_pinned'), accountId, conversationId),
     drainConversation(transaction.objectStore('attachments'), accountId, conversationId),
+    drainConversation(transaction.objectStore('media_cache'), accountId, conversationId),
   ])
 
   await transaction.done

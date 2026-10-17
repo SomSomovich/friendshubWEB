@@ -20,3 +20,8 @@ export async function setSetting(key: string, value: string): Promise<void> {
   const database = await openDatabase()
   await database.put('settings', { key, value })
 }
+
+export async function deleteSetting(key: string): Promise<void> {
+  const database = await openDatabase()
+  await database.delete('settings', key)
+}

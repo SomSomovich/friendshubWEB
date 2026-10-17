@@ -11,6 +11,10 @@ export type ApiErrorOptions = {
   message: string
   /** The server's `details` object, verbatim (snake_case, untyped). */
   details: unknown
+  /** Seconds until the server accepts another request after HTTP 429. */
+  retryAfterSeconds?: number | null
+  /** Milliseconds until the server accepts another request after HTTP 429. */
+  retryAfterMs?: number | null
   cause?: unknown
 }
 
@@ -18,6 +22,8 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly details: unknown
+  readonly retryAfterSeconds: number | null
+  readonly retryAfterMs: number | null
 
   constructor(options: ApiErrorOptions) {
     super(options.message, { cause: options.cause })
@@ -25,6 +31,8 @@ export class ApiError extends Error {
     this.status = options.status
     this.code = options.code
     this.details = options.details
+    this.retryAfterSeconds = options.retryAfterSeconds ?? null
+    this.retryAfterMs = options.retryAfterMs ?? null
   }
 
   /** True when the request never reached a responding server. */
@@ -70,5 +78,23 @@ export async function toApiError(response: Response): Promise<ApiError> {
     }
   }
 
-  return new ApiError({ status: response.status, code, message, details })
+  const retryAfterMs = readRetryAfterMs(response)
+  return new ApiError({
+    status: response.status,
+    code,
+    message,
+    details,
+    retryAfterSeconds: retryAfterMs === null ? null : Math.ceil(retryAfterMs / 1000),
+    retryAfterMs,
+  })
+}
+
+export function readRetryAfterMs(response: Response): number | null {
+  const value = response.headers.get('retry-after')?.trim()
+  if (value === null) return null
+  if (value === undefined || value.length === 0) return null
+  const seconds = Number(value)
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.ceil(seconds * 1000)
+  const date = Date.parse(value)
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : null
 }

@@ -81,6 +81,11 @@ export async function uploadAttachment(
         `[crypto] the server asked for chunk ${upload.chunkIndex} of an upload that has ${sealedChunks.length}`,
       )
     }
+    if (!Number.isSafeInteger(upload.sizeBytes) || upload.sizeBytes < 0 || chunk.byteLength !== upload.sizeBytes) {
+      throw new Error(
+        `[crypto] sealed chunk ${upload.chunkIndex} is ${chunk.byteLength} bytes, but the server declared ${upload.sizeBytes}`,
+      )
+    }
     await putAttachmentChunk(upload.url, chunk)
     onChunkUploaded?.(upload.chunkIndex + 1, initialised.chunkCount)
   }

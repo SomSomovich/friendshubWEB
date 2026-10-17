@@ -17,6 +17,10 @@ export type WsErrorCode =
   | 'ping_timeout'
   /** The server rejected the connection permanently (see the `fatal` event). */
   | 'fatal'
+  /** An envelope upload was written to the socket but no server receipt arrived. */
+  | 'receipt_timeout'
+  /** A receipt omitted or invalidated the primary envelope's server timestamp. */
+  | 'receipt_invalid'
 
 export type WsErrorOptions = {
   code: WsErrorCode

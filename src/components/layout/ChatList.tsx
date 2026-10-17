@@ -51,14 +51,20 @@ export function ChatList({ account, query }: ChatListProps) {
   const [folderDialogTarget, setFolderDialogTarget] = useState<string | 'create' | null>(null)
   const [menu, setMenu] = useState<{ row: ChatListRowData; x: number; y: number } | null>(null)
   const [muteTarget, setMuteTarget] = useState<ChatListRowData | null>(null)
+  const [inaccessibleConversationIds, setInaccessibleConversationIds] = useState<Set<string>>(() => new Set())
 
-  const visible = useMemo(() => filterRows(rows, filter, query, folders), [rows, filter, query, folders])
+  const hasArchived = rows.some((row) => row.conversation.archivedAt !== null)
+  const effectiveFilter = filter === 'archived' && !hasArchived
+    ? 'all'
+    : filter
+  const visible = useMemo(() => filterRows(rows, effectiveFilter, query, folders)
+    .filter((row) => !inaccessibleConversationIds.has(row.conversation.id)), [rows, effectiveFilter, query, folders, inaccessibleConversationIds])
   const unreadByFilter = useMemo(() => countUnread(rows), [rows])
   const folderTabs = useMemo(() => folders.map((folder) => ({
     id: folder.id,
     name: folder.name,
     unread: rows
-      .filter((row) => folder.conversationIds.includes(row.conversation.id))
+      .filter((row) => row.conversation.archivedAt === null && folder.conversationIds.includes(row.conversation.id))
       .reduce((count, row) => count + row.unread, 0),
   })), [folders, rows])
   // The conversations already listed above the search results, so a hit for one
@@ -80,10 +86,29 @@ export function ChatList({ account, query }: ChatListProps) {
     return () => { cancelled = true }
   }, [account, foldersVersion, t, toast])
 
+  useEffect(() => {
+    setInaccessibleConversationIds(new Set())
+  }, [account.id])
+
   function refreshConversations(): void {
     void requireAccountStore(account.id)
       .getState()
       .actions.loadConversations()
+  }
+
+  function refreshAfterAvatarNotFound(conversationId: string): void {
+    setInaccessibleConversationIds((current) => new Set(current).add(conversationId))
+    void requireAccountStore(account.id).getState().actions.loadConversations().then(() => {
+      // The server list is authoritative for membership. If it still contains
+      // this row, only the old avatar URL was stale; otherwise the row has gone.
+      setInaccessibleConversationIds((current) => {
+        const next = new Set(current)
+        next.delete(conversationId)
+        return next
+      })
+    }).catch((cause: unknown) => {
+      console.warn('[chat list] could not confirm conversation access after an avatar 404', cause)
+    })
   }
 
   function openRow(row: ChatListRowData): void {
@@ -174,15 +199,16 @@ export function ChatList({ account, query }: ChatListProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <ChatListFilters
-        value={filter}
+        value={effectiveFilter}
         onChange={setFilter}
         unread={unreadByFilter}
         folders={folderTabs}
         onCreateFolder={() => setFolderDialogTarget('create')}
         onEditFolder={(id) => setFolderDialogTarget(id)}
+        hasArchived={hasArchived}
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {loading && rows.length === 0 ? (
           <ChatListSkeleton />
         ) : visible.length === 0 && error !== null ? (
@@ -228,6 +254,7 @@ export function ChatList({ account, query }: ChatListProps) {
             {visible.map((row) => (
               <ChatListRow
                 key={row.conversation.id}
+                account={account}
                 row={row}
                 active={row.conversation.id === activeId}
                 onOpen={() => {
@@ -236,6 +263,7 @@ export function ChatList({ account, query }: ChatListProps) {
                 onContextMenu={(x, y) => {
                   setMenu({ row, x, y })
                 }}
+                onAvatarNotFound={() => refreshAfterAvatarNotFound(row.conversation.id)}
               />
             ))}
           </ul>
@@ -299,10 +327,16 @@ function filterRows(rows: ChatListRowData[], filter: ChatListFilter, query: stri
     : undefined
 
   return rows.filter((row) => {
+    const archived = row.conversation.archivedAt !== null
+    if (filter === 'archived') {
+      if (!archived) return false
+    } else if (archived) {
+      return false
+    }
     if (filter.startsWith('folder:') && (folder === undefined || !folder.conversationIds.includes(row.conversation.id))) {
       return false
     }
-    if (!filter.startsWith('folder:') && filter !== 'all' && row.conversation.kind !== filter) {
+    if (!filter.startsWith('folder:') && filter !== 'all' && filter !== 'archived' && row.conversation.kind !== filter) {
       return false
     }
     if (needle.length === 0) {
@@ -320,8 +354,10 @@ function countUnread(rows: ChatListRowData[]): Record<BuiltInChatListFilter, num
     group: 0,
     channel: 0,
     saved: 0,
+    archived: 0,
   }
   for (const row of rows) {
+    if (row.conversation.archivedAt !== null) continue
     counts.all += row.unread
     counts[row.conversation.kind] += row.unread
   }

@@ -8,7 +8,7 @@
  * chat list renders it, and inventing a source for it would be worse than an
  * honest gap.
  */
-export type MessageStatus = 'sending' | 'sent' | 'delivered' | 'read' | 'failed'
+export type MessageStatus = 'sending' | 'scheduled' | 'sent' | 'delivered' | 'read' | 'failed'
 
 /**
  * Reactions are cached per message so the UI can render them without a round
@@ -80,6 +80,8 @@ export type Message = {
   isPinned: boolean
   reactions: Reaction[]
   status: MessageStatus
+  /** Device-local send time for a scheduled message; never included in an envelope. */
+  scheduledAt?: number
   /** Local decrypted poll data carried by an E2E history envelope. */
   pollData?: {
     pollId: string

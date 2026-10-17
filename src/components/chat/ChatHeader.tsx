@@ -1,14 +1,20 @@
 import { ArrowLeft, MoreVertical, Phone, Search, Video } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { Account } from '../../types'
 import { cn } from '../../utils/cn'
 import { Avatar } from '../ui/Avatar'
+import { ConversationAvatar } from '../ui/ConversationAvatar'
 import { DropdownMenu, type DropdownItem } from '../ui/DropdownMenu'
 
 export type ChatHeaderProps = {
+  account: Account
   title: string
   subtitle: string | null
   avatarUrl: string | null
+  /** Private group and channel pictures must be fetched with this account's session. */
+  privateAvatar?: boolean
+  onAvatarNotFound?: () => void
   /** Opens the peer's profile. Absent for a conversation that has no peer. */
   onOpenProfile?: () => void
   onBack: () => void
@@ -34,9 +40,12 @@ export type ChatHeaderProps = {
  * appears only below `md`, where the chat list is not on screen next to it.
  */
 export function ChatHeader({
+  account,
   title,
   subtitle,
   avatarUrl,
+  privateAvatar = false,
+  onAvatarNotFound,
   onOpenProfile,
   onBack,
   searchOpen,
@@ -69,7 +78,11 @@ export function ChatHeader({
             : 'cursor-pointer hover:bg-bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
         )}
       >
-        <Avatar name={title} src={avatarUrl} size="md" />
+        {privateAvatar ? (
+          <ConversationAvatar account={account} name={title} src={avatarUrl} size="md" onNotFound={onAvatarNotFound} />
+        ) : (
+          <Avatar name={title} src={avatarUrl} size="md" />
+        )}
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-fg">{title}</span>
           {subtitle === null ? null : (

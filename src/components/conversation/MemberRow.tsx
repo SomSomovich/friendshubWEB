@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { avatarImageUrl } from '../../api/avatars'
 import type { ConversationMember, MemberRole } from '../../hooks/useConversationMembers'
 import { cn } from '../../utils/cn'
+import { formatFullTimestamp } from '../../utils/chatTime'
 import { nowSeconds } from '../../utils/time'
 import { Avatar } from '../ui/Avatar'
 
@@ -89,8 +90,14 @@ export type MemberRowProps = {
 }
 
 export function MemberRow({ member, label, isSelf = false, onOpen, trailing }: MemberRowProps) {
-  const { t } = useTranslation()
-  const muted = member.mutedUntil !== null && member.mutedUntil > nowSeconds()
+  const { t, i18n } = useTranslation()
+  const now = nowSeconds()
+  const notificationMute = member.mutedUntil !== null && member.mutedUntil > now
+    ? formatFullTimestamp(member.mutedUntil, i18n.language)
+    : null
+  const moderatorMute = member.moderatorMutedUntil !== null && member.moderatorMutedUntil > now
+    ? formatFullTimestamp(member.moderatorMutedUntil, i18n.language)
+    : null
 
   const identity = (
     <>
@@ -109,8 +116,11 @@ export function MemberRow({ member, label, isSelf = false, onOpen, trailing }: M
             </span>
           ) : null}
         </span>
-        {muted ? (
-          <span className="truncate text-xs text-fg-muted">{t('conversation.member.muted')}</span>
+        {moderatorMute ? (
+          <span className="truncate text-xs text-danger">{t('conversation.member.moderatorMutedUntil', { until: moderatorMute })}</span>
+        ) : null}
+        {notificationMute ? (
+          <span className="truncate text-xs text-fg-muted">{t('conversation.member.notificationsMutedUntil', { until: notificationMute })}</span>
         ) : null}
       </span>
     </>

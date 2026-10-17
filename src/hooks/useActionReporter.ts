@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
+import { describeCause } from '../utils/errors'
 import { useToast } from './useToast'
 
 /**
@@ -16,7 +17,7 @@ export function useActionReporter(scope: string): (cause: unknown) => void {
 
   return useCallback(
     (cause: unknown) => {
-      const message = cause instanceof Error ? cause.message : String(cause)
+      const message = describeCause(cause)
       console.error(`[${scope}] an action failed`, cause)
       toast.notify({
         kind: 'error',

@@ -347,9 +347,9 @@ export function UserProfileModal() {
               </button>
             )}
             <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="truncate text-base font-semibold text-fg">{contactAlias?.trim() || profile.username}</span>
-              {contactAlias?.trim() ? <span className="truncate text-xs text-fg-muted">{profile.username}</span> : null}
-              <span className="text-sm text-fg-muted">{profile.fhNumber}</span>
+              <span className="fh-selectable truncate text-base font-semibold text-fg">{contactAlias?.trim() || profile.username}</span>
+              {contactAlias?.trim() ? <span className="fh-selectable truncate text-xs text-fg-muted">{profile.username}</span> : null}
+              <span className="fh-selectable text-sm text-fg-muted">{profile.fhNumber}</span>
               {profile.customStatusText === null && profile.customStatusEmoji === null ? null : (
                 <span className="truncate text-sm text-fg-muted">
                   {profile.customStatusEmoji} {profile.customStatusText}

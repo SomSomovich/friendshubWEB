@@ -1,4 +1,4 @@
-/** A brief whole-app shake and a best-effort mobile vibration. */
+/** A strong whole-app shake and best-effort five-second mobile vibration. */
 let animationTimer: ReturnType<typeof setTimeout> | null = null
 
 export function triggerNudgeEffect(): void {
@@ -14,12 +14,14 @@ export function triggerNudgeEffect(): void {
     animationTimer = setTimeout(() => {
       root.classList.remove('fh-nudge-shake')
       animationTimer = null
-    }, 500)
+    }, 5_000)
   }
 
   try {
     if (typeof navigator.vibrate === 'function') {
-      navigator.vibrate([70, 35, 70])
+      // Twenty 180ms pulses with 70ms pauses make a five-second pattern. Some
+      // browsers shorten or suppress vibration outside a foreground install.
+      navigator.vibrate(Array.from({ length: 20 }, () => [180, 70]).flat())
     }
   } catch (error) {
     // Vibration is optional and some browsers reject it outside an active tab.

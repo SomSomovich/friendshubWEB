@@ -30,7 +30,7 @@ export type ConversationDetail = {
 }
 
 export function listConversations(account: AccountAuth): Promise<Conversation[]> {
-  return get<Conversation[]>('/conversations', { account })
+  return get<Conversation[]>('/conversations', { account, cache: 'no-store' })
 }
 
 /** Idempotent: the same peer always resolves to the same conversation. */

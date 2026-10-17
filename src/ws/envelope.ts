@@ -38,9 +38,9 @@ export function bytesToUuid(bytes: Uint8Array): string {
  * Unwraps the value types protobufjs uses for 64-bit fields.
  *
  * int64 decodes into a `Long` object because protobufjs keeps it exact; every
- * value here (unix seconds) fits a plain number, so the object is unwrapped
- * without pulling `long` in as a dependency just for its type. Enums and
- * ordinary integers pass straight through.
+ * timestamps, counts and revisions consumed here fit a plain number, so the
+ * object is unwrapped without pulling `long` in as a dependency just for its
+ * type. Enums and ordinary integers pass straight through.
  */
 export function toPlainNumber(
   value: number | { toNumber: () => number } | null | undefined,
@@ -153,6 +153,7 @@ export function toBotMessageEvent(proto: fh.BotMessageDelivery): BotMessageEvent
     accountId: bytesToUuid(proto.accountId),
     text: proto.text,
     replyToMessageId: proto.replyToMessageId ?? null,
+    replyMarkup: proto.replyMarkup ?? null,
     createdAt: toPlainNumber(proto.createdAt),
   }
 }

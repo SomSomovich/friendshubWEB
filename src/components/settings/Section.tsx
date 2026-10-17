@@ -26,7 +26,7 @@ export function SettingsCard({ title, description, children }: SettingsCardProps
 }
 
 export type SettingsRowProps = {
-  label: string
+  label: ReactNode
   description?: string
   /** The control on the right; it owns its own accessible name where it needs one. */
   children: ReactNode

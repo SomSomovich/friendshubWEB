@@ -174,7 +174,7 @@ export function MessageBubble({
           >
             {message.editedAt == null ? null : <span>{t('chat.edited')}</span>}
             <span className="tabular-nums">{formatMessageTime(message.clientTimestamp)}</span>
-            {own ? <StatusIcon status={status} label={statusLabel} /> : null}
+            {own ? <StatusIcon status={status} label={statusLabel} scheduledAt={message.scheduledAt} /> : null}
           </p>
         </div>
 
@@ -197,7 +197,7 @@ export function MessageBubble({
  * `read` — the only state that reaches the end of the line. The colour never
  * carries the meaning on its own: every icon also has a translated label.
  */
-function StatusIcon({ status, label }: { status: MessageStatus; label: string }) {
+function StatusIcon({ status, label, scheduledAt }: { status: MessageStatus; label: string; scheduledAt?: number }) {
   if (status === 'failed') {
     return (
       <span role="img" aria-label={label} className="text-danger">
@@ -208,9 +208,12 @@ function StatusIcon({ status, label }: { status: MessageStatus; label: string })
 
   // Waiting to leave: a clock, not a tick. A tick here would claim the server
   // has the message when the connection is exactly what is missing.
-  if (status === 'sending') {
+  if (status === 'sending' || status === 'scheduled') {
+    const title = status === 'scheduled' && scheduledAt !== undefined
+      ? `${label} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(scheduledAt * 1000)}`
+      : label
     return (
-      <span role="img" aria-label={label} title={label} className="text-fg-muted">
+      <span role="img" aria-label={label} title={title} className="text-fg-muted">
         <Clock className="size-3.5" aria-hidden />
       </span>
     )

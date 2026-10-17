@@ -39,6 +39,7 @@ export type BotMessageEvent = {
   accountId: string
   text: string
   replyToMessageId: string | null
+  replyMarkup: string | null
   createdAt: number
 }
 
@@ -69,6 +70,7 @@ export type ScheduledCreatedEvent = {
 export type PollAggregateEvent = {
   pollId: string
   conversationId: string
+  revision: number
   counts: { optionId: string; count: number }[]
   totalVoters: number
   closedAt: number | null
@@ -80,6 +82,7 @@ export type PollAggregateEvent = {
     proposedByDeviceNumber: number | null
     createdAt: number
   }[]
+  deletedOptionIds: string[]
 }
 
 export type PollDeletedEvent = { pollId: string; conversationId: string }
@@ -110,6 +113,7 @@ export type WsClientEvents = {
     code: string
     message: string
     fatal: boolean
+    reference: string | null
   }
   /**
    * A fatal error frame: the server will close the connection and the client

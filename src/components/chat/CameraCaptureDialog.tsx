@@ -333,7 +333,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture }: CameraCaptureD
             autoPlay
             muted
             playsInline
-            className="max-h-[60vh] w-full object-contain"
+            className="max-h-[35vh] w-full object-contain sm:max-h-[45vh]"
           />
           {loading ? <LoaderCircle className="absolute size-8 animate-spin text-white" aria-hidden /> : null}
           {recording ? (

@@ -1,6 +1,7 @@
 import { downloadAttachment } from '../crypto/attachments'
 import { saveAttachment } from '../storage/attachments'
 import type { AttachmentRecord } from '../storage/db'
+import { cacheMedia, getCachedMedia } from '../storage/mediaCache'
 import type { Account } from '../types'
 import { detectMime, type AttachmentMime } from './mime'
 
@@ -28,37 +29,58 @@ export async function loadAttachment(
   account: Account,
   attachment: AttachmentRecord,
 ): Promise<LoadedAttachment> {
-  const cached = cache.get(attachment.id)
+  const cacheKey = `${account.id}:${attachment.id}`
+  const cached = cache.get(cacheKey)
   if (cached !== undefined) {
     return cached
   }
 
-  const inFlight = pending.get(attachment.id)
+  const inFlight = pending.get(cacheKey)
   if (inFlight !== undefined) {
     return inFlight
   }
 
-  const transfer = transferAttachment(account, attachment).finally(() => {
-    pending.delete(attachment.id)
+  const transfer = transferAttachment(account, attachment, cacheKey).finally(() => {
+    pending.delete(cacheKey)
   })
-  pending.set(attachment.id, transfer)
+  pending.set(cacheKey, transfer)
   return transfer
 }
 
 /** Frees one attachment's memory; called when a viewer closes over a large file. */
-export function releaseAttachment(attachmentId: string): void {
-  const cached = cache.get(attachmentId)
+export function releaseAttachment(attachmentId: string, accountId?: string): void {
+  const cacheKey = accountId === undefined ? attachmentId : `${accountId}:${attachmentId}`
+  const cached = cache.get(cacheKey)
   if (cached === undefined) {
     return
   }
   URL.revokeObjectURL(cached.url)
-  cache.delete(attachmentId)
+  cache.delete(cacheKey)
 }
 
 async function transferAttachment(
   account: Account,
   attachment: AttachmentRecord,
+  cacheKey: string,
 ): Promise<LoadedAttachment> {
+  const persisted = await getCachedMedia(account.id, attachment.id).catch((error: unknown) => {
+    console.warn('[attachments] cached media could not be read', error)
+    return null
+  })
+  if (persisted !== null && persisted.contentType.length > 0) {
+    const mime: AttachmentMime = {
+      type: persisted.contentType,
+      family: persisted.family,
+      videoCircle: persisted.videoCircle,
+    }
+    const loaded: Cached = {
+      url: URL.createObjectURL(new Blob([persisted.blob], { type: persisted.contentType })),
+      mime,
+    }
+    remember(cacheKey, loaded)
+    return loaded
+  }
+
   const blob = await downloadAttachment(account, attachment)
   const bytes = new Uint8Array(await blob.arrayBuffer())
 
@@ -71,8 +93,24 @@ async function transferAttachment(
   const typed = new Blob([blob], { type: mime.type })
   const loaded: Cached = { url: URL.createObjectURL(typed), mime }
 
+  await cacheMedia({
+    accountId: account.id,
+    conversationId: attachment.conversationId,
+    attachmentId: attachment.id,
+    blob: typed,
+    contentType: mime.type,
+    family: mime.family,
+    videoCircle: mime.videoCircle,
+    size: typed.size,
+    lastAccessedAt: Date.now(),
+  }).catch((error: unknown) => {
+    // Persistence is an optimization; a quota or private-mode failure must not
+    // keep a successfully decrypted file from being displayed.
+    console.warn('[attachments] media could not be cached locally', error)
+  })
+
   await rememberContentType(attachment, mime.type)
-  remember(attachment.id, loaded)
+  remember(cacheKey, loaded)
   return loaded
 }
 
@@ -97,8 +135,8 @@ async function rememberContentType(
   }
 }
 
-function remember(attachmentId: string, loaded: Cached): void {
-  cache.set(attachmentId, loaded)
+function remember(cacheKey: string, loaded: Cached): void {
+  cache.set(cacheKey, loaded)
 
   while (cache.size > MAX_CACHED) {
     const oldest = cache.keys().next()

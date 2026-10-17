@@ -8,6 +8,7 @@ import {
   Hand,
   MessageSquare,
   Phone,
+  ShieldAlert,
   Trash2,
   UserRoundMinus,
   UserRoundPlus,
@@ -19,7 +20,9 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from 'zustand'
 import { addContact, removeContact } from '../api/contacts'
+import { resolveAvatarUrl } from '../api/avatars'
 import { muteConversation, unmuteConversation } from '../api/conversations'
+import { pinMessage as pinOnServer, unpinMessage as unpinOnServer } from '../api/pins'
 import { startCall } from '../calls/manager'
 import { preparePending, releasePending, type PendingAttachment } from '../attachments/prepare'
 import { AttachmentComposer } from '../components/chat/AttachmentComposer'
@@ -40,9 +43,12 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { ContextMenu } from '../components/ui/ContextMenu'
 import type { DropdownItem } from '../components/ui/DropdownMenu'
 import { EmptyState } from '../components/ui/EmptyState'
+import { Modal } from '../components/ui/Modal'
+import { Button } from '../components/ui/Button'
 import { useActiveAccount } from '../hooks/useActiveAccount'
 import { useChatSearch } from '../hooks/useChatSearch'
 import { useConversation, type ConversationView } from '../hooks/useConversation'
+import { useConversationDetails } from '../hooks/useConversationDetails'
 import { useConversationMembers } from '../hooks/useConversationMembers'
 import { useConversationPolls } from '../hooks/useConversationPolls'
 import { usePeerInfo } from '../hooks/usePeerInfo'
@@ -50,12 +56,13 @@ import { usePins } from '../hooks/usePins'
 import { useReadReceipts } from '../hooks/useReadReceipts'
 import { useSenderNames } from '../hooks/useSenderNames'
 import { useToast } from '../hooks/useToast'
+import { describeCause } from '../utils/errors'
 import { ROUTES, conversationSettingsPath } from '../router/paths'
 import { requireAccountStore } from '../state/accountRegistry'
 import { applyDelete, applyEdit, applyReaction } from '../state/messageMutations'
 import { usePendingVoiceStore } from '../state/pendingVoiceStore'
-import { togglePin as togglePinned } from '../state/pins'
 import { clearConversationHistory, deleteConversationLocally } from '../storage/conversations'
+import { getPinScopes, pinMessage, pinMessageLocally, unpinMessage, unpinMessageLocally } from '../storage/pinned'
 import { getTemporaryRoomExpiry } from '../storage/temporaryRooms'
 import type { MessageRecord } from '../storage/db'
 import {
@@ -99,8 +106,59 @@ export function ChatScreen() {
 function ConversationEntry({ account, conversationId }: { account: Account; conversationId: string }) {
   const view = useConversation(account, conversationId)
   if (view.loading) return <PanelSkeleton />
-  if (view.conversation?.kind === 'channel') return <Suspense fallback={<PanelSkeleton />}><ChannelScreen account={account} conversation={view.conversation} avatarUrl={view.avatarUrl} /></Suspense>
+  if (view.conversation?.kind === 'channel') return <Suspense fallback={<PanelSkeleton />}><ChannelScreen account={account} conversation={view.conversation} /></Suspense>
+  if (view.conversation?.kind === 'group') return <GroupMembershipGate account={account} conversationId={conversationId} conversationView={view} />
   return <ChatView account={account} conversationId={conversationId} conversationView={view} />
+}
+
+function GroupMembershipGate({ account, conversationId, conversationView }: { account: Account; conversationId: string; conversationView: ConversationView }) {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const store = requireAccountStore(account.id)
+  const detail = useConversationDetails(account, conversationId, 'group')
+  const [revoked, setRevoked] = useState(false)
+
+  useEffect(() => {
+    if (detail.notFound) void store.getState().actions.loadConversations()
+  }, [detail.notFound, store])
+
+  useEffect(() => {
+    const refresh = () => detail.reload()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [detail.reload])
+
+  const leaveUnavailable = () => {
+    setRevoked(true)
+    void store.getState().actions.loadConversations()
+  }
+
+  if (revoked || detail.notFound) {
+    return <div className="flex min-h-0 flex-1 flex-col bg-bg">
+      <EmptyState icon={ShieldAlert} title={t('conversation.privateUnavailable')}
+        action={<Button variant="secondary" onClick={() => { void navigate(ROUTES.app, { replace: true }) }}>{t('chat.back')}</Button>} />
+    </div>
+  }
+  if (detail.data === null) {
+    return <div className="flex min-h-0 flex-1 flex-col bg-bg p-4">
+      {detail.error === null ? <PanelSkeleton /> : <PanelError message={detail.error} onRetry={detail.reload} />}
+    </div>
+  }
+
+  // The group detail is the current membership check and identity source. A
+  // saved IndexedDB title or avatar never makes it past this gate.
+  const freshConversation = {
+    ...conversationView.conversation!,
+    title: detail.data.title,
+    avatarUrl: detail.data.avatarUrl ?? null,
+  }
+  const freshView: ConversationView = {
+    ...conversationView,
+    conversation: freshConversation,
+    avatarUrl: detail.data.avatarUrl === undefined ? null : resolveAvatarUrl(detail.data.avatarUrl),
+  }
+  return <ChatView account={account} conversationId={conversationId} conversationView={freshView}
+    onAccessRevoked={leaveUnavailable} onAvatarNotFound={leaveUnavailable} />
 }
 
 /**
@@ -117,7 +175,13 @@ const EMPTY_MARKERS: Record<string, number> = {}
 /** How often this device may report typing, per conversation (API_FRONTEND.txt §27). */
 const TYPING_THROTTLE_MS = 3_000
 
-function ChatView({ account, conversationId, conversationView }: { account: Account; conversationId: string; conversationView: ConversationView }) {
+function ChatView({ account, conversationId, conversationView, onAccessRevoked, onAvatarNotFound }: {
+  account: Account
+  conversationId: string
+  conversationView: ConversationView
+  onAccessRevoked?: () => void
+  onAvatarNotFound?: () => void
+}) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const toast = useToast()
@@ -145,6 +209,11 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
   const [menu, setMenu] = useState<{ message: MessageRecord; x: number; y: number } | null>(null)
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [pendingDelete, setPendingDelete] = useState<MessageRecord | null>(null)
+  const [pinTarget, setPinTarget] = useState<{
+    message: MessageRecord
+    local: boolean
+    global: boolean
+  } | null>(null)
   const [confirming, setConfirming] = useState<'clear' | 'delete' | null>(null)
   const [muteOpen, setMuteOpen] = useState(false)
   const [scheduledOpen, setScheduledOpen] = useState(false)
@@ -416,7 +485,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
   }
 
   function report(cause: unknown, fallbackKey: 'chat.actionFailed'): void {
-    const message = cause instanceof Error ? cause.message : String(cause)
+    const message = describeCause(cause)
     console.error('[chat] an action failed', cause)
     toast.notify({ kind: 'error', message: message.length > 0 ? message : t(fallbackKey) })
   }
@@ -553,7 +622,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
         setEditing({ envelopeId: message.envelopeId, text: message.plaintext ?? '' })
       },
       onTogglePin: () => {
-        void pin(message)
+        void openPinOptions(message)
       },
       onCopy: () => {
         void copy(message)
@@ -609,7 +678,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
       discardAttachments()
     } catch (cause) {
       console.error('[chat] the attachments were not sent', cause)
-      setUploadError(cause instanceof Error ? cause.message : String(cause))
+      setUploadError(describeCause(cause))
       setUploadProgress(null)
     }
   }
@@ -697,21 +766,52 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
     }
   }
 
-  async function pin(message: MessageRecord): Promise<void> {
+  async function openPinOptions(message: MessageRecord): Promise<void> {
     try {
-      const isPinned = await togglePinned(account, message)
-      if (isPinned) {
-        // Pinning is a deliberate act: the banner it feeds must be visible even
-        // if it was closed earlier in this conversation.
+      const scopes = await getPinScopes(account.id, message.conversationId, message.messageId)
+      setPinTarget({ message, ...scopes })
+    } catch (cause) {
+      report(cause, 'chat.actionFailed')
+    }
+  }
+
+  async function togglePinScope(scope: 'local' | 'global'): Promise<void> {
+    const target = pinTarget
+    if (target === null) return
+    setBusy(true)
+    try {
+      const wasPinned = target[scope]
+      if (scope === 'local') {
+        if (wasPinned) {
+          await unpinMessageLocally(account.id, target.message.conversationId, target.message.messageId, target.message.envelopeId)
+        } else {
+          await pinMessageLocally(account.id, target.message.conversationId, target.message.messageId, target.message.envelopeId)
+        }
+      } else if (wasPinned) {
+        await unpinOnServer(account, target.message.conversationId, target.message.messageId)
+        await unpinMessage(account.id, target.message.conversationId, target.message.messageId, target.message.envelopeId)
+      } else {
+        await pinOnServer(account, target.message.conversationId, target.message.messageId)
+        await pinMessage(account.id, target.message.conversationId, target.message.messageId, target.message.envelopeId)
+      }
+
+      const next = { ...target, [scope]: !wasPinned }
+      await store.getState().actions.patchMessage(target.message.envelopeId, {
+        isPinned: next.local || next.global,
+      })
+      if (next.local || next.global) {
+        // Pinning is deliberate; bring back a banner the user hid earlier.
         await setPinnedBannerHidden(account.id, conversationId, false)
       }
-      await store.getState().actions.patchMessage(message.envelopeId, { isPinned })
+      setPinTarget(null)
       toast.notify({
         kind: 'success',
-        message: isPinned ? t('chat.pinned.added') : t('chat.pinned.removed'),
+        message: wasPinned ? t('chat.pinned.removed') : t('chat.pinned.added'),
       })
     } catch (cause) {
       report(cause, 'chat.actionFailed')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -935,9 +1035,12 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-bg">
       <ChatHeader
+        account={account}
         title={title}
         subtitle={subtitle}
         avatarUrl={avatarUrl}
+        privateAvatar={conversation?.kind === 'group' || conversation?.kind === 'channel'}
+        onAvatarNotFound={onAvatarNotFound}
         onOpenProfile={
           profileTarget === null && peerAccountId === null ? undefined : openIdentity
         }
@@ -1033,6 +1136,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
                 <span>{polls.error}</span><button type="button" className="cursor-pointer underline" onClick={() => { void polls.reload() }}>{t('common.retry')}</button>
               </div> : null}
               {polls.loading && polls.polls.length === 0 ? <p className="text-center text-xs text-fg-muted">{t('polls.loading')}</p> : null}
+              {polls.hasOlder ? <Button variant="secondary" size="sm" loading={polls.loadingOlder} onClick={() => { void polls.loadOlder() }}>{t('polls.older')}</Button> : null}
               {polls.polls.map((poll) => <PollCard key={poll.item.id} view={poll} selfAccountId={account.id} actions={{
                 onVote: polls.vote,
                 onProposeOption: polls.proposeOption,
@@ -1087,6 +1191,14 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
           account={account}
           conversationId={conversationId}
           version={scheduledVersion}
+          onCancelled={(envelopeIds) => {
+            const scheduledRow = store.getState().messages.find(
+              (message) => message.status === 'scheduled' && envelopeIds.includes(message.envelopeId),
+            )
+            if (scheduledRow !== undefined) {
+              void store.getState().actions.removeMessage(scheduledRow.envelopeId)
+            }
+          }}
         />
       )}
 
@@ -1158,6 +1270,27 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
         }}
       />
 
+      <Modal
+        open={pinTarget !== null}
+        onClose={() => setPinTarget(null)}
+        title={t('chat.pinned.chooseScope')}
+        footer={pinTarget === null ? undefined : (
+          <>
+            <Button variant="secondary" disabled={busy} onClick={() => setPinTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => { void togglePinScope('local') }}>
+              {t(pinTarget.local ? 'chat.pinned.removeLocal' : 'chat.pinned.local')}
+            </Button>
+            <Button disabled={busy} onClick={() => { void togglePinScope('global') }}>
+              {t(pinTarget.global ? 'chat.pinned.removeGlobal' : 'chat.pinned.global')}
+            </Button>
+          </>
+        )}
+      >
+        <p className="text-sm text-fg-muted">{t('chat.pinned.chooseScope')}</p>
+      </Modal>
+
       <ConfirmDialog
         open={confirming === 'clear'}
         title={t('chat.menu.clearHistory')}
@@ -1209,6 +1342,7 @@ function ChatView({ account, conversationId, conversationView }: { account: Acco
           account={account}
           conversation={profileTarget}
           avatarUrl={avatarUrl}
+          onAccessRevoked={onAccessRevoked}
           onClose={() => {
             setProfileOpen(false)
           }}

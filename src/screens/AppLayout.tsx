@@ -35,7 +35,7 @@ export function AppLayout() {
           screen that could be showing when the network drops. */}
       <OfflineBanner />
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           className={cn(
             'w-full min-w-0 flex-col md:flex md:w-80 md:shrink-0',
@@ -52,7 +52,7 @@ export function AppLayout() {
           </ScreenBoundary>
         </div>
 
-        <main className={cn('min-w-0 flex-1 flex-col md:flex', onIndex ? 'hidden' : 'flex')}>
+        <main className={cn('min-h-0 min-w-0 flex-1 flex-col overflow-hidden md:flex', onIndex ? 'hidden' : 'flex')}>
           <ScreenBoundary scope="screen">
             <Outlet />
           </ScreenBoundary>

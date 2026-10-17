@@ -181,7 +181,7 @@ export function TwoFactorSetupScreen() {
 
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-fg-muted">{t('twoFactorSetup.secret')}</span>
-                <code className="rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs break-all text-fg">
+                <code className="fh-selectable rounded-lg border border-border bg-bg px-3 py-2 font-mono text-xs break-all text-fg">
                   {enrollment.secretBase32}
                 </code>
               </div>

@@ -53,6 +53,9 @@ export function statusFor(
   selfAccountId: string,
   readWatermark: number,
 ): MessageRecord['status'] {
+  if (message.status === 'scheduled') {
+    return 'scheduled'
+  }
   if (
     message.senderAccountId === selfAccountId &&
     isMessageRead(message.serverTimestamp, readWatermark)

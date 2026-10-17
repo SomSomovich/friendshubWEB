@@ -1765,6 +1765,9 @@ export namespace fh {
         /** ErrorFrame fatal. */
         fatal: boolean;
 
+        /** ErrorFrame reference. */
+        reference: string;
+
         /**
          * Creates a new ErrorFrame instance using the specified properties.
          * @param [properties] Properties to set
@@ -1857,6 +1860,9 @@ export namespace fh {
 
             /** ErrorFrame fatal */
             fatal?: (boolean|null);
+
+            /** ErrorFrame reference */
+            reference?: (string|null);
 
             /** Unknown fields preserved while decoding when enabled */
             $unknowns?: Uint8Array[];
@@ -4523,6 +4529,12 @@ export namespace fh {
         /** PollUpdated extraOptions. */
         extraOptions: fh.PollExtraOption.$Properties[];
 
+        /** PollUpdated deletedOptionIds. */
+        deletedOptionIds: string[];
+
+        /** PollUpdated revision. */
+        revision: (number|Long);
+
         /**
          * Creates a new PollUpdated instance using the specified properties.
          * @param [properties] Properties to set
@@ -4627,6 +4639,12 @@ export namespace fh {
 
             /** PollUpdated extraOptions */
             extraOptions?: (fh.PollExtraOption.$Properties[]|null);
+
+            /** PollUpdated deletedOptionIds */
+            deletedOptionIds?: (string[]|null);
+
+            /** PollUpdated revision */
+            revision?: (number|Long|null);
 
             /** Unknown fields preserved while decoding when enabled */
             $unknowns?: Uint8Array[];

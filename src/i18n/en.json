@@ -23,7 +23,15 @@
     "title": "Something went wrong",
     "description": "This screen could not be rendered. Nothing has been lost — try again, or reload the page.",
     "retry": "Try again",
-    "reload": "Reload the page"
+    "reload": "Reload the page",
+    "dmRestricted": "This person only accepts direct messages from acquaintances.",
+    "operationRejected": "The operation was rejected because an item already exists or a limit was reached.",
+    "rateLimited": "Too many poll changes. Try again in {{seconds}} seconds.",
+    "rateLimitedUnknown": "Too many poll changes. Try again later.",
+    "receiptMissing": "The server did not confirm that the message was sent.",
+    "wsInternal": "An internal server error occurred. Please try again later.",
+    "supportReference": "Support reference: {{reference}}",
+    "copyReference": "Copy reference"
   },
   "landing": {
     "login": "Sign in",
@@ -182,6 +190,7 @@
     },
     "status": {
       "sending": "Sending",
+      "scheduled": "Scheduled",
       "sent": "Sent",
       "delivered": "Delivered",
       "read": "Read",
@@ -203,6 +212,11 @@
     "pinned": {
       "added": "Message pinned",
       "removed": "Message unpinned",
+      "chooseScope": "Where should this message be pinned?",
+      "local": "Pin for me",
+      "global": "Pin globally",
+      "removeLocal": "Unpin for me",
+      "removeGlobal": "Unpin globally",
       "previous": "Previous pinned message",
       "next": "Next pinned message",
       "hide": "Hide pinned messages"
@@ -335,6 +349,7 @@
   "conversation": {
     "group": "Group",
     "channel": "Channel",
+    "privateUnavailable": "This conversation is no longer available to your account.",
     "bot": "Bot",
     "createdGroup": "Created {{date}}",
     "createdChannel": "Created {{date}}",
@@ -345,7 +360,8 @@
     "membersUnavailable": "The member list is unavailable.",
     "member": {
       "previewMore": "and {{count}} more",
-      "muted": "Muted",
+      "moderatorMutedUntil": "Sending blocked until {{until}}",
+      "notificationsMutedUntil": "Notifications muted until {{until}}",
       "makeAdmin": "Make administrator",
       "editRights": "Administrator rights",
       "demote": "Remove administrator rights",
@@ -540,7 +556,8 @@
       "direct": "Personal",
       "group": "Groups",
       "channel": "Channels",
-      "saved": "Saved"
+      "saved": "Saved",
+      "archived": "Archive"
     },
     "menu": {
       "markRead": "Mark as read",
@@ -570,6 +587,7 @@
     "loadFailed": "Could not load scheduled messages.",
     "cancel": "Cancel",
     "cancelled": "Scheduled send cancelled",
+    "cancelAlreadyStarted": "This scheduled send has already started or was delivered.",
     "cancelFailed": "Could not cancel the scheduled send.",
     "cancelPartial": "Some copies could not be cancelled. Refresh the list.",
     "deviceCount_one": "Copies on devices: {{count}}",
@@ -655,6 +673,7 @@
       "statusEmoji": "Emoji",
       "statusEmojiHint": "Up to 8 characters — one emoji, in practice.",
       "statusTtl": "Lasts for",
+      "changeDuration": "Change duration",
       "statusPlaceholder": "What are you up to?",
       "statusSave": "Save status",
       "statusClear": "Clear status",
@@ -955,6 +974,7 @@
     "eightHours": "For 8 hours",
     "day": "For a day",
     "week": "For a week",
+    "custom": "Custom duration",
     "forever": "Forever"
   },
   "pwa": {
@@ -998,6 +1018,8 @@
     "emptyHint": "Say something to the bot.",
     "placeholder": "Message the bot",
     "older": "Load older messages",
+    "deleted": "This message was deleted",
+    "keyboardLabel": "Bot reply keyboard",
     "manage": {
       "title": "My bots",
       "hint": "Up to 20 bots per account. Connect a bot token to your application to run it.",
@@ -1110,6 +1132,7 @@
   },
   "polls": {
     "loading": "Loading polls…",
+    "older": "Load older polls",
     "create": {
       "action": "Create poll",
       "title": "New poll",

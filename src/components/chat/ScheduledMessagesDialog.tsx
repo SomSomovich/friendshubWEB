@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { ApiError } from '../../api/errors'
 import { cancelScheduled, listScheduled, type ScheduledEnvelope } from '../../api/scheduled'
 import { useToast } from '../../hooks/useToast'
 import type { Account } from '../../types'
@@ -21,12 +22,14 @@ export function ScheduledMessagesDialog({
   account,
   conversationId,
   version,
+  onCancelled,
 }: {
   open: boolean
   onClose: () => void
   account: Account
   conversationId: string
   version: number
+  onCancelled?: (envelopeIds: string[]) => void
 }) {
   const { t, i18n } = useTranslation()
   const toast = useToast()
@@ -65,13 +68,36 @@ export function ScheduledMessagesDialog({
       const results = await Promise.allSettled(
         message.envelopeIds.map((id) => cancelScheduled(account, id)),
       )
-      if (results.some((result) => result.status === 'rejected')) {
+      const completed: string[] = []
+      let alreadyStarted = false
+      let failed = false
+      results.forEach((result, index) => {
+        if (result.status === 'fulfilled') {
+          completed.push(message.envelopeIds[index]!)
+        } else if (result.reason instanceof ApiError && result.reason.status === 404) {
+          // The scheduler may already be delivering or may have removed it.
+          completed.push(message.envelopeIds[index]!)
+          alreadyStarted = true
+        } else {
+          failed = true
+        }
+      })
+
+      if (completed.length > 0) {
+        const completedSet = new Set(completed)
+        setItems((current) => current.filter((item) => !completedSet.has(item.envelopeId)))
+        onCancelled?.(completed)
+      }
+
+      if (failed) {
         await refresh()
         toast.notify({ kind: 'error', message: t('scheduled.cancelPartial') })
         return
       }
-      setItems((current) => current.filter((item) => !message.envelopeIds.includes(item.envelopeId)))
-      toast.notify({ kind: 'success', message: t('scheduled.cancelled') })
+      toast.notify({
+        kind: alreadyStarted ? 'info' : 'success',
+        message: alreadyStarted ? t('scheduled.cancelAlreadyStarted') : t('scheduled.cancelled'),
+      })
     } catch (cause) {
       const messageText = cause instanceof Error ? cause.message : String(cause)
       toast.notify({ kind: 'error', message: messageText || t('scheduled.cancelFailed') })

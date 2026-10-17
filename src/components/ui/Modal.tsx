@@ -13,6 +13,7 @@ export type ModalProps = {
   size?: 'md' | 'lg'
   /** A control beside the title — the pencil that leads to a group's settings. */
   headerAction?: ReactNode
+  panelClassName?: string
 }
 
 /**
@@ -41,9 +42,14 @@ const FOCUSABLE_SELECTOR = [
  * scroll, and focus goes back to whatever opened it — the four things that make
  * a dialog feel broken when they are missing.
  */
-export function Modal({ open, onClose, title, children, footer, size = 'md', headerAction }: ModalProps) {
+export function Modal({ open, onClose, title, children, footer, size = 'md', headerAction, panelClassName }: ModalProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     if (!open) {
@@ -76,7 +82,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', hea
       }
       if (event.key === 'Escape') {
         event.stopPropagation()
-        onClose()
+        onCloseRef.current()
         return
       }
       if (event.key !== 'Tab') {
@@ -118,7 +124,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', hea
       document.body.style.overflow = previousOverflow
       restoreFocusTo?.focus()
     }
-  }, [open, onClose])
+  }, [open])
 
   if (!open) {
     return null
@@ -137,6 +143,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md', hea
           'animate-fh-pop relative z-10 flex max-h-[90vh] w-full flex-col border border-border bg-bg shadow-lg outline-none',
           'rounded-t-2xl sm:rounded-2xl',
           size === 'lg' ? 'sm:max-w-lg' : 'sm:max-w-sm',
+          panelClassName,
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border p-4">

@@ -27,6 +27,8 @@ const PROTOCOL_PATCH = 0
 const HANDSHAKE_TIMEOUT_MS = 10_000
 /** Covers TCP, TLS and the upgrade; on a slow link that is not instant. */
 const CONNECT_TIMEOUT_MS = 30_000
+/** An upload is not reported as sent until the server acknowledges it. */
+const RECEIPT_TIMEOUT_MS = 30_000
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000]
 
 type AccountAuth = Pick<Account, 'sessionToken' | 'deviceNumber'>
@@ -107,7 +109,59 @@ export class WsClient extends TypedEmitter<WsClientEvents> {
   }
 
   uploadEnvelopes(envelopes: Envelope[]): Promise<void> {
-    return this.sender.uploadEnvelopes(envelopes)
+    return this.uploadEnvelopesAndWaitForReceipt(envelopes).then(() => undefined)
+  }
+
+  /** Uploads a batch and waits for a receipt covering every envelope in it. */
+  async uploadEnvelopesAndWaitForReceipt(envelopes: Envelope[]): Promise<number | null> {
+    if (envelopes.length === 0) return null
+
+    const expected = new Set(envelopes.map((envelope) => envelope.envelopeId))
+    const missing = new Set(expected)
+    const firstEnvelopeId = envelopes[0]?.envelopeId
+    let firstServerTimestamp = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const detachListeners: Array<() => void> = []
+
+    const receipt = new Promise<number>((resolve, reject) => {
+      const fail = (error: WsError): void => {
+        reject(error)
+      }
+
+      detachListeners.push(this.on('receipt', ({ envelopeIds, serverTimestamps }) => {
+        for (const [index, envelopeId] of envelopeIds.entries()) {
+          if (!missing.delete(envelopeId)) continue
+          const serverTimestamp = serverTimestamps[index]
+          if (envelopeId === firstEnvelopeId && serverTimestamp !== undefined) {
+            firstServerTimestamp = serverTimestamp
+          }
+        }
+        if (missing.size === 0) {
+          if (firstServerTimestamp <= 0) {
+            fail(new WsError('the server receipt had no valid timestamp', { code: 'receipt_invalid' }))
+          } else {
+            resolve(firstServerTimestamp)
+          }
+        }
+      }))
+      detachListeners.push(this.on('disconnected', () => {
+        fail(new WsError('the socket disconnected before the upload was confirmed', { code: 'closed' }))
+      }))
+      timer = setTimeout(() => {
+        fail(new WsError('the server did not confirm the envelope upload', { code: 'receipt_timeout' }))
+      }, RECEIPT_TIMEOUT_MS)
+    })
+
+    try {
+      const [serverTimestamp] = await Promise.all([
+        receipt,
+        this.sender.uploadEnvelopes(envelopes),
+      ])
+      return serverTimestamp
+    } finally {
+      if (timer !== null) clearTimeout(timer)
+      for (const detach of detachListeners) detach()
+    }
   }
 
   ackEnvelopes(envelopeIds: string[]): Promise<void> {
@@ -328,7 +382,15 @@ export class WsClient extends TypedEmitter<WsClientEvents> {
   }
 
   private handleServerError(error: fh.ErrorFrame): void {
-    this.emit('error', { code: error.code, message: error.message, fatal: error.fatal })
+    // A backend regression must not leak SQLx internals through client logs or
+    // error consumers, even if it accidentally puts details in the message.
+    const message = error.code === 'internal' ? 'internal server error' : error.message
+    this.emit('error', {
+      code: error.code,
+      message,
+      fatal: error.fatal,
+      reference: error.reference?.trim() || null,
+    })
 
     if (!error.fatal) {
       return
@@ -337,19 +399,19 @@ export class WsClient extends TypedEmitter<WsClientEvents> {
     if (error.code === 'flood') {
       const wasConnected = this.connected
       this.sender.reset()
-      this.rejectPendingHandshake(new WsError(error.message, { code: 'flood' }))
+      this.rejectPendingHandshake(new WsError(message, { code: 'flood' }))
       this.discardSocket()
-      if (wasConnected) this.emit('disconnected', { reason: error.message, final: false })
+      if (wasConnected) this.emit('disconnected', { reason: message, final: false })
       this.reconnector.schedule()
       return
     }
     // The server closes the connection after a fatal error; stopping here keeps
     // the client from reconnecting to an endpoint that just refused it.
     this.fatal = true
-    this.emit('fatal', { code: error.code, message: error.message })
+    this.emit('fatal', { code: error.code, message })
     this.sender.reset()
     this.reconnector.cancel()
-    this.rejectPendingHandshake(new WsError(`${error.code}: ${error.message}`, { code: 'fatal' }))
+    this.rejectPendingHandshake(new WsError(`${error.code}: ${message}`, { code: 'fatal' }))
     this.discardSocket()
   }
 }

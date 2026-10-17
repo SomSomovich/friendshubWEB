@@ -12,6 +12,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { canPublish, getChannel } from '../api/channels'
+import { listConversations } from '../api/conversations'
+import { ApiError } from '../api/errors'
+import { resolveAvatarUrl } from '../api/avatars'
 import { createChannelPost, deleteChannelPost, editChannelPost, getPostDiscussion, listChannelPosts, listPinnedPosts, pinChannelPost, unpinChannelPost, type ChannelPost } from '../api/channel_posts'
 import { ConversationProfileModal } from '../components/profile/ConversationProfileModal'
 import { ScreenHeader } from '../components/layout/ScreenHeader'
@@ -30,8 +33,10 @@ import { channelFeedKey, EMPTY_CHANNEL_POSTS, useChannelPostsStore } from '../st
 import type { ConversationRecord } from '../storage/db'
 import type { Account } from '../types'
 import { describeCause } from '../utils/errors'
+import { ShieldAlert } from 'lucide-react'
+import { EmptyState } from '../components/ui/EmptyState'
 
-export function ChannelScreen({ account, conversation, avatarUrl }: { account: Account; conversation: ConversationRecord; avatarUrl: string | null }) {
+export function ChannelScreen({ account, conversation }: { account: Account; conversation: ConversationRecord }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const fail = useActionReporter('channel-posts')
@@ -42,12 +47,24 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
   const refreshVersion = useChannelPostsStore((state) => state.refreshVersions[account.id] ?? 0)
   const load = useCallback(async (current: Account) => {
     const snapshot = useChannelPostsStore.getState().feeds[channelFeedKey(current.id, channelId)] ?? EMPTY_CHANNEL_POSTS
-    const [posts, pinned, publish, detail] = await Promise.all([listChannelPosts(current, channelId), listPinnedPosts(current, channelId), canPublish(current, channelId), getChannel(current, channelId)])
-    return { posts, pinned, publish, detail, snapshot }
+    const [posts, pinned, publish, detail, conversations] = await Promise.all([
+      listChannelPosts(current, channelId), listPinnedPosts(current, channelId), canPublish(current, channelId),
+      getChannel(current, channelId), listConversations(current),
+    ])
+    const membership = conversations.find((entry) => entry.id === channelId)
+    if (membership === undefined) {
+      throw new ApiError({ status: 404, code: 'not_found', message: 'channel is not in the current account list', details: null })
+    }
+    return { posts, pinned, publish, detail: { ...detail, avatarUrl: membership.avatarUrl }, snapshot }
   }, [channelId])
-  const resource = useAccountResource(account, load, `${channelId}:${metadataVersion}:${refreshVersion}`)
+  const resource = useAccountResource(account, load, `${channelId}:${metadataVersion}:${refreshVersion}`, {
+    staleWhileRevalidate: false,
+    clearCacheOnNotFound: true,
+  })
   const cached = useChannelPostsStore((state) => state.feeds[channelFeedKey(account.id, channelId)] ?? EMPTY_CHANNEL_POSTS)
-  const posts = [...new Map([...(resource.data?.posts ?? []), ...cached].map((post) => [post.id, post])).values()].sort((a, b) => b.id.localeCompare(a.id))
+  const posts = resource.data === null
+    ? []
+    : [...new Map([...resource.data.posts, ...cached].map((post) => [post.id, post])).values()].sort((a, b) => b.id.localeCompare(a.id))
   const names = useSenderNames(account, posts.filter((post) => post.authorType === 'account').map((post) => post.authorId), 200)
   const [older, setOlder] = useState<{ before: string; done: boolean } | null>(null)
   const [pageError, setPageError] = useState<string | null>(null)
@@ -61,11 +78,12 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
   const [editing, setEditing] = useState<ChannelPost | null>(null)
   const [deleting, setDeleting] = useState<ChannelPost | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [accessRevoked, setAccessRevoked] = useState(false)
   const [pollComposerOpen, setPollComposerOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const canPost = resource.data?.publish === true
-  const title = resource.data?.detail.title ?? conversation.title ?? t('chatList.unknownPeer')
+  const title = resource.data?.detail.title ?? t('conversation.channel')
 
   const newestId = posts[0]?.id
   useEffect(() => {
@@ -83,7 +101,25 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
     return () => window.removeEventListener('focus', onFocus)
   }, [reload])
 
+  useEffect(() => {
+    if (!resource.notFound && !accessRevoked) return
+    useChannelPostsStore.getState().clearConversation(account.id, channelId)
+    void requireAccountStore(account.id).getState().actions.loadConversations()
+  }, [account.id, accessRevoked, channelId, resource.notFound])
+
   useEffect(() => () => { pendingFiles.current.forEach(releasePending) }, [])
+
+  if (resource.notFound || accessRevoked) {
+    return <div className="flex min-h-0 flex-1 flex-col bg-bg">
+      <EmptyState icon={ShieldAlert} title={t('conversation.privateUnavailable')}
+        action={<Button variant="secondary" onClick={() => { void navigate(ROUTES.app, { replace: true }) }}>{t('chat.back')}</Button>} />
+    </div>
+  }
+  if (resource.data === null) {
+    return <div className="flex min-h-0 flex-1 flex-col bg-bg p-4">
+      {resource.error === null ? <PanelSkeleton /> : <PanelError message={resource.error} onRetry={resource.reload} />}
+    </div>
+  }
 
   async function mutate(work: () => Promise<void>, rethrow = false): Promise<void> {
     if (lock.current) {
@@ -197,6 +233,7 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
           onStop: polls.stop,
           onRemove: polls.remove,
         }} />)}
+        {polls.hasOlder ? <Button className="self-center" variant="secondary" size="sm" loading={polls.loadingOlder} onClick={() => { void polls.loadOlder() }}>{t('polls.older')}</Button> : null}
         {posts.map((post) => <ChannelPostCard
           key={post.id}
           account={account}
@@ -246,7 +283,9 @@ export function ChannelScreen({ account, conversation, avatarUrl }: { account: A
         replaceFiles(pendingFiles.current.filter((entry) => entry.id !== id))
       }} progress={progress} error={uploadError} onSend={() => { void sendFiles() }}
       onClose={() => { if (!lock.current) clearFiles() }} />
-    <ConversationProfileModal open={profileOpen} account={account} conversation={conversation} avatarUrl={avatarUrl} onClose={() => setProfileOpen(false)}
+    <ConversationProfileModal open={profileOpen} account={account} conversation={conversation}
+      avatarUrl={resource.data.detail.avatarUrl === undefined ? null : resolveAvatarUrl(resource.data.detail.avatarUrl)}
+      onAccessRevoked={() => { setAccessRevoked(true); setProfileOpen(false) }} onClose={() => setProfileOpen(false)}
       onOpenSettings={() => { void navigate(conversationSettingsPath(channelId)) }} onLeft={() => { void navigate(ROUTES.app) }} />
     <CreatePollDialog open={pollComposerOpen} onClose={() => setPollComposerOpen(false)} onCreate={async (metadata, settings) => {
       const created = await polls.create(metadata, settings)

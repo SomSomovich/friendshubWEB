@@ -15,6 +15,8 @@ export type ChunkPlan = {
 
 export type AttachmentUpload = {
   chunkIndex: number
+  /** Exact sealed byte length the presigned PUT accepts. */
+  sizeBytes: number
   /** Presigned PUT URL; valid for 15 minutes. */
   url: string
 }

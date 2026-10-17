@@ -41,6 +41,7 @@ export type BoundLoginResult = LoginResult & { deviceNumber: number }
 export type PersistSessionResult = Account | TotpRequiredResult
 
 const PENDING_DEVICE_KEY = 'fh.pendingDevice'
+const MAX_DEVICE_NUMBER = 0xffff_ffff
 type PendingDevice = { account: Account; device: DeviceRegistration; previousDeviceNumber: number }
 let passwordInFlight: { fhNumber: string; password: string } | null = null
 let totpInFlight: { token: string; work: Promise<BoundSession> } | null = null
@@ -51,13 +52,18 @@ function deviceNumberSettingKey(fhNumber: string): string {
 }
 
 function validDeviceNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1 && value <= MAX_DEVICE_NUMBER
 }
 
 /** The fallback is only for starting a new login, never for an existing challenge. */
 export async function rememberedDeviceNumber(fhNumber: string): Promise<number> {
-  const stored = await getSetting(deviceNumberSettingKey(fhNumber))
+  const key = deviceNumberSettingKey(fhNumber)
+  const stored = await getSetting(key)
   const parsed = stored === null ? Number.NaN : Number(stored)
+  if (parsed > MAX_DEVICE_NUMBER) {
+    await setSetting(key, '1')
+    return 1
+  }
   return validDeviceNumber(parsed) ? parsed : 1
 }
 

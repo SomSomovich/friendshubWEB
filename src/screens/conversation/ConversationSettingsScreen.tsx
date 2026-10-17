@@ -1,8 +1,10 @@
-import { Settings2 } from 'lucide-react'
+import { Settings2, ShieldAlert } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useStore } from 'zustand'
 import { GROUP_PERM, hasPermission, type GroupPermission } from '../../api/groups'
+import { resolveAvatarUrl } from '../../api/avatars'
 import { ChannelBotsPanel } from '../../components/conversation/ChannelBotsPanel'
 import { ChannelDiscussionPanel } from '../../components/conversation/ChannelDiscussionPanel'
 import { ChannelMembersPanel } from '../../components/conversation/ChannelMembersPanel'
@@ -19,6 +21,7 @@ import { isConversationStaff, useConversationMembers } from '../../hooks/useConv
 import { useActiveAccount } from '../../hooks/useActiveAccount'
 import { useConversation } from '../../hooks/useConversation'
 import { useConversationDetails } from '../../hooks/useConversationDetails'
+import { useOwnedGroups } from '../../hooks/useOwnedGroups'
 import { GroupMetadataPanel } from '../../components/conversation/GroupMetadataPanel'
 import { ConversationOwnershipPanel } from '../../components/conversation/ConversationOwnershipPanel'
 import { PanelError } from '../../components/settings/PanelError'
@@ -65,8 +68,11 @@ function SettingsView({ account, conversationId }: { account: Account; conversat
   const members = useConversationMembers(account, conversationId, kind)
   const labels = useMemberLabels(account, members.members)
   const metadata = useConversationDetails(account, conversationId, kind)
+  const [avatarAccessRevoked, setAvatarAccessRevoked] = useState(false)
+  const isOwner = members.self?.role === 'owner' && metadata.data?.ownerAccountId === account.id
+  const linkedGroups = useOwnedGroups(account, conversations, kind === 'channel' && isOwner)
 
-  const title = metadata.data?.title ?? conversation?.title ?? t('chatList.unknownPeer')
+  const title = metadata.data?.title ?? (kind === 'channel' ? t('conversation.channel') : t('conversation.group'))
   const back = () => {
     void navigate(chatPath(conversationId))
   }
@@ -83,6 +89,10 @@ function SettingsView({ account, conversationId }: { account: Account; conversat
       backMode="always"
     />
   )
+
+  useEffect(() => {
+    if (metadata.notFound || avatarAccessRevoked) void store.getState().actions.loadConversations()
+  }, [avatarAccessRevoked, metadata.notFound, store])
 
   if (view.loading || members.loading || (kind !== null && metadata.data === null && metadata.error === null)) {
     return (
@@ -111,6 +121,14 @@ function SettingsView({ account, conversationId }: { account: Account; conversat
         />
       </div>
     )
+  }
+
+  if (metadata.notFound || avatarAccessRevoked) {
+    return <div className="flex min-h-0 flex-1 flex-col bg-bg text-fg">
+      {header}
+      <EmptyState icon={ShieldAlert} title={t('conversation.privateUnavailable')}
+        action={<Button variant="secondary" onClick={back}>{t('conversation.settings.backToChat')}</Button>} />
+    </div>
   }
 
   if (metadata.error !== null) {
@@ -147,10 +165,8 @@ function SettingsView({ account, conversationId }: { account: Account; conversat
     )
   }
 
-  const isOwner = self.role === 'owner' && detail?.ownerAccountId === account.id
   /** A group bit, with the owner's implicit "all of them" folded in. */
   const can = (bit: GroupPermission): boolean => isOwner || hasPermission(self.permissions, bit)
-  const groups = conversations.filter((entry) => entry.kind === 'group')
   const presentBotIds = members.members
     .filter((member) => member.actorType === 'bot')
     .map((member) => member.id)
@@ -172,8 +188,9 @@ function SettingsView({ account, conversationId }: { account: Account; conversat
                     conversationId={conversationId}
                     kind="group"
                     title={title}
-                    avatarUrl={view.avatarUrl}
-                    onChanged={view.refresh}
+                    avatarUrl={detail?.avatarUrl === undefined ? null : resolveAvatarUrl(detail.avatarUrl)}
+                    onAccessRevoked={() => setAvatarAccessRevoked(true)}
+                    onChanged={() => { view.refresh(); metadata.reload() }}
                   />
                   <ConversationHandlePanel
                     account={account}
@@ -205,8 +222,9 @@ function SettingsView({ account, conversationId }: { account: Account; conversat
                 conversationId={conversationId}
                 kind="channel"
                 title={title}
-                avatarUrl={view.avatarUrl}
-                onChanged={view.refresh}
+                avatarUrl={detail?.avatarUrl === undefined ? null : resolveAvatarUrl(detail.avatarUrl)}
+                onAccessRevoked={() => setAvatarAccessRevoked(true)}
+                onChanged={() => { view.refresh(); metadata.reload() }}
               />
 
               {isOwner ? (
@@ -227,7 +245,8 @@ function SettingsView({ account, conversationId }: { account: Account; conversat
                   <ChannelDiscussionPanel
                     account={account}
                     conversationId={conversationId}
-                    groups={groups}
+                    groups={linkedGroups.groups}
+                    groupsLoading={linkedGroups.loading}
                     current={detail !== null && 'linkedGroupConversationId' in detail ? detail.linkedGroupConversationId : null}
                     onSaved={() => metadata.reload()}
                   />

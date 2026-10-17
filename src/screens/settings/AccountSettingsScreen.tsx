@@ -117,7 +117,7 @@ function FhNumberCard({ account }: { account: Account }) {
 
   return (
     <SettingsCard title={t('settings.account.fhNumber')} description={t('settings.account.fhNumberHint')}>
-      <SettingsRow label={account.fhNumber}>
+      <SettingsRow label={<span className="fh-selectable">{account.fhNumber}</span>}>
         <Button
           variant="secondary"
           size="sm"

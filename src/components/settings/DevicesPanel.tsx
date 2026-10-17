@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listOwnDevices, revokeDevice, type OwnDevice } from '../../api/devices'
 import { forgetAccount } from '../../auth/session'
+import { useAccountResource } from '../../hooks/useAccountResource'
 import { useActionReporter } from '../../hooks/useActionReporter'
 import { useToast } from '../../hooks/useToast'
 import type { Account } from '../../types'
 import { formatFullTimestamp } from '../../utils/chatTime'
-import { describeCause } from '../../utils/errors'
 import { nowSeconds } from '../../utils/time'
 import { Button } from '../ui/Button'
 import { PanelError } from './PanelError'
@@ -33,34 +33,10 @@ export function DevicesPanel({ account }: { account: Account }) {
   const toast = useToast()
   const fail = useActionReporter('devices')
 
-  const [devices, setDevices] = useState<OwnDevice[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const resource = useAccountResource(account, listOwnDevices)
+  const devices = resource.data
   const [busyId, setBusyId] = useState<string | null>(null)
   const [pending, setPending] = useState<OwnDevice | null>(null)
-  const [revision, setRevision] = useState(0)
-
-  // One read path: the first load and every refresh after a revocation both come
-  // through here, so the list cannot end up showing two different truths.
-  useEffect(() => {
-    let cancelled = false
-
-    void listOwnDevices(account)
-      .then((loaded) => {
-        if (!cancelled) {
-          setDevices(loaded)
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setLoadError(describeCause(error))
-          fail(error)
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [account, revision, fail])
 
   const mine = devices?.find((device) => device.deviceNumber === account.deviceNumber) ?? null
   // Not knowing our own device is not a licence to revoke the others: the rule
@@ -81,7 +57,7 @@ export function DevicesPanel({ account }: { account: Account }) {
         await forgetAccount(account)
         return
       }
-      setRevision((value) => value + 1)
+      resource.replace((resource.data ?? []).filter((entry) => entry.id !== device.id))
       toast.notify({ kind: 'success', message: t('settings.security.deviceRevoked') })
     } catch (error) {
       fail(error)
@@ -92,17 +68,10 @@ export function DevicesPanel({ account }: { account: Account }) {
 
   return (
     <SettingsCard title={t('settings.security.devices')} description={t('settings.security.devicesHint')}>
-      {loadError !== null ? (
-        <PanelError
-          message={loadError}
-          onRetry={() => {
-            setLoadError(null)
-            setDevices(null)
-            setRevision((value) => value + 1)
-          }}
-        />
-      ) : devices === null ? (
-        <PanelSkeleton />
+      {devices === null ? resource.error !== null ? (
+        <PanelError message={resource.error} onRetry={resource.reload} />
+      ) : <PanelSkeleton /> : resource.error !== null ? (
+        <PanelError message={resource.error} onRetry={resource.reload} />
       ) : (
         <ul className="flex flex-col gap-2">
           {devices.map((device) => {

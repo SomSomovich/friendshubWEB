@@ -36,6 +36,7 @@ export function searchGlobal(
 ): Promise<SearchResult[]> {
   return get<{ results: SearchResult[] }>('/search', {
     account,
+    cache: 'no-store',
     query: { q: query, scope, limit },
   }).then((response) => response.results)
 }

@@ -17,6 +17,7 @@ import { Input } from '../components/ui/Input'
 import { useActionReporter } from '../hooks/useActionReporter'
 import { useActiveAccount } from '../hooks/useActiveAccount'
 import { useHandleAvailability } from '../hooks/useHandleAvailability'
+import { useOwnedGroups } from '../hooks/useOwnedGroups'
 import { useToast } from '../hooks/useToast'
 import { ROUTES, chatPath } from '../router/paths'
 import { requireAccountStore } from '../state/accountRegistry'
@@ -56,7 +57,8 @@ function ChannelWizard({ account }: { account: Account }) {
 
   const store = requireAccountStore(account.id)
   const conversations = useStore(store, (state) => state.conversations)
-  const groups = conversations.filter((entry) => entry.kind === 'group')
+  const ownedGroups = useOwnedGroups(account, conversations)
+  const groups = ownedGroups.groups
 
   const [step, setStep] = useState(0)
   const [info, setInfo] = useState<InfoValues>({
@@ -91,7 +93,7 @@ function ChannelWizard({ account }: { account: Account }) {
     discussion.kind === 'none'
       ? true
       : discussion.kind === 'existing'
-        ? discussion.conversationId !== ''
+        ? !ownedGroups.loading && groups.some((group) => group.id === discussion.conversationId)
         : discussion.title.trim().length > 0 &&
           (discussion.handle.trim().length === 0 || allowed(groupHandleCheck))
 
@@ -239,7 +241,9 @@ function ChannelWizard({ account }: { account: Account }) {
           ) : null}
 
           {discussion.kind === 'existing' ? (
-            groups.length === 0 ? (
+            ownedGroups.loading ? (
+              <p role="status" className="text-sm text-fg-muted">{t('common.loading')}</p>
+            ) : groups.length === 0 ? (
               <EmptyState icon={Megaphone} title={t('createChannel.noGroups')} />
             ) : (
               <ul className="flex flex-col gap-1">
@@ -328,7 +332,7 @@ async function linkDiscussion(
 
 function discussionSummary(
   discussion: Discussion,
-  groups: { id: string; title: string | null }[],
+  groups: { id: string; title: string }[],
   t: TFunction,
 ): string {
   switch (discussion.kind) {

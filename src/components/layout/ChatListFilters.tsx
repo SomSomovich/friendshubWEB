@@ -11,7 +11,7 @@ import { cn } from '../../utils/cn'
  * filters there are and which one is showing. Each tab carries its unread count,
  * which is the only number in the sidebar that means anything.
  */
-export type BuiltInChatListFilter = 'all' | 'direct' | 'group' | 'channel' | 'saved'
+export type BuiltInChatListFilter = 'all' | 'direct' | 'group' | 'channel' | 'saved' | 'archived'
 export type ChatListFilter = BuiltInChatListFilter | `folder:${string}`
 
 export type ChatFolderTab = { id: string; name: string; unread: number }
@@ -22,6 +22,7 @@ const FILTERS: ReadonlyArray<{ id: BuiltInChatListFilter; labelKey: ParseKeys }>
   { id: 'group', labelKey: 'chatList.filters.group' },
   { id: 'channel', labelKey: 'chatList.filters.channel' },
   { id: 'saved', labelKey: 'chatList.filters.saved' },
+  { id: 'archived', labelKey: 'chatList.filters.archived' },
 ]
 
 export type ChatListFiltersProps = {
@@ -32,9 +33,10 @@ export type ChatListFiltersProps = {
   folders: ChatFolderTab[]
   onCreateFolder: () => void
   onEditFolder: (folderId: string) => void
+  hasArchived: boolean
 }
 
-export function ChatListFilters({ value, onChange, unread, folders, onCreateFolder, onEditFolder }: ChatListFiltersProps) {
+export function ChatListFilters({ value, onChange, unread, folders, onCreateFolder, onEditFolder, hasArchived }: ChatListFiltersProps) {
   const { t } = useTranslation()
   const tabsRef = useRef<HTMLDivElement>(null)
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -86,7 +88,7 @@ export function ChatListFilters({ value, onChange, unread, folders, onCreateFold
         aria-label={t('chatList.filtersLabel')}
         className="no-scrollbar flex min-w-0 flex-1 gap-1 overflow-x-auto"
       >
-      {FILTERS.map((entry) => {
+      {FILTERS.filter((entry) => entry.id !== 'archived' || hasArchived || value === 'archived').map((entry) => {
         const isActive = entry.id === value
         const count = unread[entry.id]
         return (

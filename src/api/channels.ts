@@ -9,6 +9,8 @@ export type ChannelCreated = {
   linkedGroupConversationId: string | null
   isPublic: boolean
   createdAt: number
+  /** Versioned API-origin path, when the channel has a picture. */
+  avatarUrl?: string | null
 }
 
 /** Channels admit accounts and bots; every member-shaped row says which. */
@@ -148,18 +150,18 @@ export type ChannelDetail = ChannelCreated & {
 export type PublicChannel = Omit<ChannelDetail, 'isPublic' | 'linkedGroupConversationId'>
 export type ChannelByHandle = {
   conversationId: string; title: string; description: string | null
-  memberCount: number; alreadyMember: boolean
+  memberCount: number; alreadyMember: boolean; avatarUrl?: string | null
 }
 export type ChannelAnalytics = { posts: { postId: string; views: number }[] }
 
 export function getChannel(account: AccountAuth, channelId: string): Promise<ChannelDetail> {
-  return get(`/channels/${encodeURIComponent(channelId)}`, { account })
+  return get(`/channels/${encodeURIComponent(channelId)}`, { account, cache: 'no-store' })
 }
 export function listPublicChannels(account: AccountAuth, limit = 50): Promise<PublicChannel[]> {
   return get('/channels/public', { account, query: { limit } })
 }
 export function getChannelByHandle(account: AccountAuth, handle: string): Promise<ChannelByHandle> {
-  return get(`/channels/by-handle/${encodeURIComponent(handle)}`, { account })
+  return get(`/channels/by-handle/${encodeURIComponent(handle)}`, { account, cache: 'no-store' })
 }
 export function deleteChannel(account: AccountAuth, channelId: string): Promise<void> {
   return del(`/channels/${encodeURIComponent(channelId)}`, undefined, { account })

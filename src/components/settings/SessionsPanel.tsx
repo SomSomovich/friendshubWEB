@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { listSessions, revokeAllSessions, revokeSession, type SessionInfo } from '../../api/sessions'
 import { forgetAccount } from '../../auth/session'
+import { useAccountResource } from '../../hooks/useAccountResource'
 import { useActionReporter } from '../../hooks/useActionReporter'
 import { useToast } from '../../hooks/useToast'
 import type { Account } from '../../types'
 import { formatFullTimestamp } from '../../utils/chatTime'
-import { describeCause } from '../../utils/errors'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { PanelError } from './PanelError'
@@ -19,34 +19,10 @@ export function SessionsPanel({ account }: { account: Account }) {
   const toast = useToast()
   const fail = useActionReporter('sessions')
 
-  const [sessions, setSessions] = useState<SessionInfo[] | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const resource = useAccountResource(account, listSessions)
+  const sessions = resource.data
   const [busyId, setBusyId] = useState<string | null>(null)
   const [confirmAll, setConfirmAll] = useState(false)
-  const [revision, setRevision] = useState(0)
-
-  // One read path: the first load and every refresh after an action both come
-  // through here, so the two can never disagree about what is on screen.
-  useEffect(() => {
-    let cancelled = false
-
-    void listSessions(account)
-      .then((loaded) => {
-        if (!cancelled) {
-          setSessions(loaded)
-        }
-      })
-      .catch((error: unknown) => {
-        if (!cancelled) {
-          setLoadError(describeCause(error))
-          fail(error)
-        }
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [account, revision, fail])
 
   async function revoke(session: SessionInfo): Promise<void> {
     setBusyId(session.id)
@@ -58,7 +34,7 @@ export function SessionsPanel({ account }: { account: Account }) {
         await forgetAccount(account)
         return
       }
-      setRevision((value) => value + 1)
+      resource.replace((resource.data ?? []).filter((entry) => entry.id !== session.id))
       toast.notify({ kind: 'success', message: t('settings.security.sessionRevoked') })
     } catch (error) {
       fail(error)
@@ -82,17 +58,10 @@ export function SessionsPanel({ account }: { account: Account }) {
 
   return (
     <SettingsCard title={t('settings.security.sessions')} description={t('settings.security.sessionsHint')}>
-      {loadError !== null ? (
-        <PanelError
-          message={loadError}
-          onRetry={() => {
-            setLoadError(null)
-            setSessions(null)
-            setRevision((value) => value + 1)
-          }}
-        />
-      ) : sessions === null ? (
-        <PanelSkeleton />
+      {sessions === null ? resource.error !== null ? (
+        <PanelError message={resource.error} onRetry={resource.reload} />
+      ) : <PanelSkeleton /> : resource.error !== null ? (
+        <PanelError message={resource.error} onRetry={resource.reload} />
       ) : (
         <ul className="flex flex-col gap-2">
           {sessions.map((session) => (

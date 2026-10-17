@@ -5,17 +5,21 @@ import { useLongPress } from '../../hooks/useLongPress'
 import { useUiStore } from '../../state/uiStore'
 import { formatChatTimestamp } from '../../utils/chatTime'
 import { cn } from '../../utils/cn'
+import type { Account } from '../../types'
 import { Avatar } from '../ui/Avatar'
+import { ConversationAvatar } from '../ui/ConversationAvatar'
 import { Badge } from '../ui/Badge'
 
 export type ChatListRowProps = {
+  account: Account
   row: ChatListRowData
   active: boolean
   onOpen: () => void
   onContextMenu: (x: number, y: number) => void
+  onAvatarNotFound?: () => void
 }
 
-export function ChatListRow({ row, active, onOpen, onContextMenu }: ChatListRowProps) {
+export function ChatListRow({ account, row, active, onOpen, onContextMenu, onAvatarNotFound }: ChatListRowProps) {
   const { t, i18n } = useTranslation()
   const longPress = useLongPress(onContextMenu)
   const openProfile = useUiStore((state) => state.openProfile)
@@ -24,7 +28,7 @@ export function ChatListRow({ row, active, onOpen, onContextMenu }: ChatListRowP
     row.at === null ? null : formatChatTimestamp(row.at, i18n.language, t('chatList.yesterday'))
 
   const badge =
-    row.unread > 0 ? (
+    row.unread > 0 && row.conversation.archivedAt === null ? (
       <Badge
         count={row.unread}
         label={t('chatList.unread', { count: row.unread })}
@@ -62,7 +66,7 @@ export function ChatListRow({ row, active, onOpen, onContextMenu }: ChatListRowP
         )}
       >
         {peerAccountId === null ? (
-          <Avatar name={row.title} src={row.avatarUrl} size="md" />
+          <ConversationAvatar account={account} name={row.title} src={row.avatarUrl} size="md" onNotFound={onAvatarNotFound} />
         ) : (
           <button
             type="button"

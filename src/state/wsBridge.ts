@@ -82,8 +82,9 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
       pushToast('error', cause instanceof Error ? cause.message : String(cause))
     })
   })
-  const detachHistoryError = client.on('error', (error) => {
+  const detachError = client.on('error', (error) => {
     if (error.message.includes('history_request:')) useHistorySyncStore.getState().fail(account.id, error.message)
+    if (error.code === 'internal') pushInternalWsError(error.reference)
   })
   const detachReceipt = client.on('receipt', ({ envelopeIds, serverTimestamps }) => {
     void store
@@ -155,6 +156,8 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
       direction: 'from_bot',
       text: event.text,
       replyToId: event.replyToMessageId,
+      replyMarkup: event.replyMarkup,
+      isDeleted: false,
       createdAt: event.createdAt,
     })
   })
@@ -174,8 +177,8 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
   })
 
   const detachFatal = client.on('fatal', ({ code }) => {
-    // Per the API, every fatal error except flood requires a fresh login.
-    if (code !== 'flood') {
+    // Internal dispatch failures do not invalidate the account session.
+    if (code !== 'flood' && code !== 'internal') {
       void reportSessionExpired(account)
     }
   })
@@ -245,7 +248,7 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
     clearInterval(prekeyTimer)
     detachDelivery()
     detachHistoryRequest()
-    detachHistoryError()
+    detachError()
     clearHistoryTransfers(account.id)
     detachReceipt()
     detachPresence()
@@ -292,6 +295,36 @@ function pushToast(kind: ToastKind, message: string): void {
   useToastStore.getState().push({ kind, message })
 }
 
+/** Never show server internals for dispatch failures; keep the reference handy for support. */
+function pushInternalWsError(reference: string | null): void {
+  const cleanReference = reference?.trim() || null
+  const message = cleanReference === null
+    ? i18n.t('errors.wsInternal')
+    : `${i18n.t('errors.wsInternal')} ${i18n.t('errors.supportReference', { reference: cleanReference })}`
+
+  useToastStore.getState().push({
+    kind: 'error',
+    message,
+    timeoutMs: 20_000,
+    ...(cleanReference === null ? {} : {
+      actionLabel: i18n.t('errors.copyReference'),
+      onAction: () => {
+        const clipboard = navigator.clipboard
+        if (clipboard === undefined) {
+          pushToast('error', i18n.t('common.copyFailed'))
+          return
+        }
+        void clipboard.writeText(cleanReference)
+          .then(() => pushToast('success', i18n.t('common.copied')))
+          .catch((error: unknown) => {
+            console.error('[ws] the support reference could not be copied', error)
+            pushToast('error', i18n.t('common.copyFailed'))
+          })
+      },
+    }),
+  })
+}
+
 /**
  * Announces a message from somebody else that is not already on screen.
  *
@@ -317,6 +350,9 @@ async function announceMessage(
     .getState()
     .conversations.find((entry) => entry.id === envelope.conversationId)
   if (conversation === undefined) {
+    return
+  }
+  if (conversation.archivedAt !== null) {
     return
   }
 

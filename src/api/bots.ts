@@ -36,6 +36,9 @@ export type BotMessage = {
   direction: 'to_bot' | 'from_bot'
   text: string
   replyToId: string | null
+  /** Opaque JSON markup; currently the API defines inline keyboards. */
+  replyMarkup: string | null
+  isDeleted: boolean
   createdAt: number
 }
 
@@ -93,3 +96,14 @@ export function rotateBotToken(account: AccountAuth, botId: string): Promise<{ t
 export function deleteBot(account: AccountAuth, botId: string): Promise<void> {
   return del(`/bots/${encodeURIComponent(botId)}`, undefined, { account })
 }
+
+export {
+  answerBotCallbackQuery,
+  getBotUpdates,
+  pollBotUpdates,
+  type AnswerBotCallbackQueryInput,
+  type BotApiCallbackUpdateData,
+  type BotApiMessageUpdateData,
+  type BotApiUpdate,
+  type BotUpdatesResponse,
+} from './botApi'

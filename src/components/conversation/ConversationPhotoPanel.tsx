@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import {
   deleteChannelAvatar,
   deleteGroupAvatar,
-  invalidateConversationAvatar,
   uploadChannelAvatar,
   uploadGroupAvatar,
 } from '../../api/avatars'
@@ -13,7 +12,7 @@ import { useToast } from '../../hooks/useToast'
 import { requireAccountStore } from '../../state/accountRegistry'
 import type { Account } from '../../types'
 import { fileToWebp, isImageFile } from '../../utils/image'
-import { Avatar } from '../ui/Avatar'
+import { ConversationAvatar } from '../ui/ConversationAvatar'
 import { Button } from '../ui/Button'
 import { SettingsCard } from '../settings/Section'
 
@@ -23,6 +22,7 @@ export type ConversationPhotoPanelProps = {
   kind: 'group' | 'channel'
   title: string
   avatarUrl: string | null
+  onAccessRevoked?: () => void
   /** The conversation record was re-read, so the list and header can follow. */
   onChanged: () => void
 }
@@ -40,6 +40,7 @@ export function ConversationPhotoPanel({
   kind,
   title,
   avatarUrl,
+  onAccessRevoked,
   onChanged,
 }: ConversationPhotoPanelProps) {
   const { t } = useTranslation()
@@ -96,7 +97,6 @@ export function ConversationPhotoPanel({
    * the rows beside this screen that there is one now.
    */
   async function after(): Promise<void> {
-    invalidateConversationAvatar(conversationId)
     await requireAccountStore(account.id).getState().actions.loadConversations()
     onChanged()
   }
@@ -104,7 +104,11 @@ export function ConversationPhotoPanel({
   return (
     <SettingsCard title={t('conversation.photo.title')}>
       <div className="flex items-center gap-3">
-        <Avatar name={title} src={avatarUrl} size="xl" />
+        <ConversationAvatar account={account} name={title} src={avatarUrl} size="xl" onNotFound={() => {
+          onAccessRevoked?.()
+          void requireAccountStore(account.id).getState().actions.loadConversations()
+          if (onAccessRevoked === undefined) onChanged()
+        }} />
 
         <div className="flex flex-col gap-2">
           <Button

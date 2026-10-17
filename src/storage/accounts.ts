@@ -43,7 +43,9 @@ const ACCOUNT_SCOPED_STORES = [
   'messages',
   'attachments',
   'pinned',
+  'local_pinned',
   'devices_cache',
+  'media_cache',
 ] as const
 
 /**
@@ -59,6 +61,17 @@ async function drainAccountRows(
 ): Promise<void> {
   for await (const cursor of store) {
     if (cursor.value.accountId === accountId) {
+      await cursor.delete()
+    }
+  }
+}
+
+async function drainAccountResourceCache(
+  store: AsyncIterable<{ value: { key: string }; delete: () => Promise<void> }>,
+  accountId: string,
+): Promise<void> {
+  for await (const cursor of store) {
+    if (cursor.value.key.startsWith(`resource-cache:${accountId}:`)) {
       await cursor.delete()
     }
   }
@@ -80,18 +93,19 @@ export async function purgeAccount(accountId: string): Promise<void> {
   await withCryptoLock(accountId, async () => {
     const database = await openDatabase()
     const transaction = database.transaction(
-      ['accounts', 'crypto_state', ...ACCOUNT_SCOPED_STORES],
+      ['accounts', 'crypto_state', 'settings', ...ACCOUNT_SCOPED_STORES],
       'readwrite',
     )
 
     await transaction.objectStore('accounts').delete(accountId)
     await transaction.objectStore('crypto_state').delete(accountId)
 
-    await Promise.all(
-      ACCOUNT_SCOPED_STORES.map((storeName) =>
+    await Promise.all([
+      ...ACCOUNT_SCOPED_STORES.map((storeName) =>
         drainAccountRows(transaction.objectStore(storeName), accountId),
       ),
-    )
+      drainAccountResourceCache(transaction.objectStore('settings'), accountId),
+    ])
 
     await transaction.done
   })

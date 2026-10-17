@@ -20,6 +20,8 @@ export type PublicGroup = {
   memberCount: number
   handle: string | null
   handleNormalized: string | null
+  /** Versioned API-origin path, when the group has a picture. */
+  avatarUrl?: string | null
 }
 
 export type GroupRole = 'owner' | 'admin' | 'member'
@@ -29,7 +31,10 @@ export type GroupMember = {
   role: GroupRole
   /** Bitmask of `PERM_*` flags; meaningless for the owner row. */
   permissions: number
+  /** Per-member notification preference. */
   mutedUntil: number | null
+  /** Administrative restriction on sending, independent of notification settings. */
+  moderatorMutedUntil: number | null
   joinedAt: number
   groupTag: string | null
 }
@@ -108,6 +113,7 @@ export type GroupByHandle = {
   description: string | null
   memberCount: number
   alreadyMember: boolean
+  avatarUrl?: string | null
 }
 
 export type CreateGroupInput = {
@@ -147,7 +153,7 @@ export function joinGroup(account: AccountAuth, conversationId: string): Promise
 }
 
 export function getGroupByHandle(account: AccountAuth, handle: string): Promise<GroupByHandle> {
-  return get<GroupByHandle>(`/groups/by-handle/${encodeURIComponent(handle)}`, { account })
+  return get<GroupByHandle>(`/groups/by-handle/${encodeURIComponent(handle)}`, { account, cache: 'no-store' })
 }
 
 export function listGroupMembers(
@@ -277,7 +283,7 @@ export function joinByInvite(account: AccountAuth, token: string): Promise<strin
 export type GroupDetail = PublicGroup & { isPublic: boolean }
 
 export function getGroup(account: AccountAuth, conversationId: string): Promise<GroupDetail> {
-  return get(`/groups/${encodeURIComponent(conversationId)}`, { account })
+  return get(`/groups/${encodeURIComponent(conversationId)}`, { account, cache: 'no-store' })
 }
 
 export function updateGroup(account: AccountAuth, conversationId: string,

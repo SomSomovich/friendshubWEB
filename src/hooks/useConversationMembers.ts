@@ -27,7 +27,10 @@ export type ConversationMember = {
   role: MemberRole
   /** Group admins only; the owner holds every bit regardless of this number. */
   permissions: number
+  /** Per-member notification preference. */
   mutedUntil: number | null
+  /** Group-only administrative restriction on sending. */
+  moderatorMutedUntil: number | null
   joinedAt: number
   /** A tag scoped to this group; channels and other conversations have none. */
   groupTag: string | null
@@ -85,6 +88,7 @@ export function useConversationMembers(
               role: row.role,
               permissions: row.permissions,
               mutedUntil: row.mutedUntil,
+              moderatorMutedUntil: row.moderatorMutedUntil ?? null,
               joinedAt: row.joinedAt,
               groupTag: row.groupTag ?? null,
             })),
@@ -96,6 +100,7 @@ export function useConversationMembers(
               role: row.role,
               permissions: 0,
               mutedUntil: null,
+              moderatorMutedUntil: null,
               joinedAt: row.joinedAt,
               groupTag: null,
             })),

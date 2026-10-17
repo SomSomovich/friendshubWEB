@@ -48,15 +48,21 @@ export function isValidPollDraft(
     (pollType !== 'quiz' || optionIds.includes(correctOptionId ?? ''))
 }
 
-/** PollUpdated carries a complete replacement for the user-proposed options. */
+/** Applies a complete revisioned aggregate snapshot and its deleted option ids. */
 export function applyPollAggregate(item: PollItem, event: PollAggregateEvent): PollItem {
+  const deletedOptionIds = [...new Set(event.deletedOptionIds)]
+  const deleted = new Set(deletedOptionIds)
+  const correctOptionId = event.correctOptionId
   return {
     ...item,
-    counts: event.counts,
+    revision: event.revision,
+    counts: event.counts.filter((count) => !deleted.has(count.optionId)),
     totalVoters: event.totalVoters,
     closedAt: event.closedAt,
-    correctOptionId: event.correctOptionId,
-    extraOptions: event.extraOptions,
+    correctOptionId: correctOptionId !== null && deleted.has(correctOptionId) ? null : correctOptionId,
+    extraOptions: event.extraOptions.filter((option) => !deleted.has(option.optionId)),
+    deletedOptionIds,
+    myVotes: item.myVotes.filter((optionId) => !deleted.has(optionId)),
   }
 }
 

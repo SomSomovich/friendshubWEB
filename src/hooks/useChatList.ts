@@ -12,7 +12,7 @@ import {
 } from '../state/conversationIdentity'
 import type { ConversationRecord } from '../storage/db'
 import { countIncomingAfter, getMessages } from '../storage/messages'
-import { listPinned } from '../storage/pinned'
+import { listVisiblePinned } from '../storage/pinned'
 import { getAttachment } from '../storage/attachments'
 import { loadHiddenConversations, loadPeerCache, loadReadState } from '../storage/read_state'
 import type { Account } from '../types'
@@ -66,6 +66,7 @@ export function useChatList(account: Account): ChatListState {
   }, [store])
 
   const [rows, setRows] = useState<ChatListRowData[]>([])
+  const [rowsAccountId, setRowsAccountId] = useState(account.id)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
@@ -106,6 +107,7 @@ export function useChatList(account: Account): ChatListState {
         )
 
         if (!cancelled) {
+          setRowsAccountId(account.id)
           setRows(assembled.filter((row) => !isHidden(row, hidden)))
           setError(null)
         }
@@ -130,7 +132,8 @@ export function useChatList(account: Account): ChatListState {
     setReloadToken((value) => value + 1)
   }, [])
 
-  return { rows: sortRows(rows), loading, error, reload }
+  const belongsToAccount = rowsAccountId === account.id
+  return { rows: belongsToAccount ? sortRows(rows) : [], loading: loading || !belongsToAccount, error: belongsToAccount ? error : null, reload }
 }
 
 /**
@@ -166,7 +169,7 @@ async function assembleRow(
   const [lastPage, unread, pinned] = await Promise.all([
     getMessages(account.id, conversation.id, { limit: 1 }),
     countIncomingAfter(account.id, conversation.id, context.readState[conversation.id] ?? 0),
-    listPinned(account.id, conversation.id),
+    listVisiblePinned(account.id, conversation.id),
   ])
 
   const last = lastPage.at(0)

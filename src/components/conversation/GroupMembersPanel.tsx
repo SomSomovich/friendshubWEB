@@ -211,7 +211,7 @@ export function GroupMembersPanel({
     <SettingsCard title={t('conversation.members.title')} description={t('conversation.management.membersHint')}>
       <ul className="flex flex-col gap-0.5">
         {members.map((member) => {
-          const muted = member.mutedUntil !== null && member.mutedUntil > nowSeconds()
+          const muted = member.moderatorMutedUntil !== null && member.moderatorMutedUntil > nowSeconds()
           // The owner and the acting member are never moderation targets.
           const actionable = member.role !== 'owner' && member.id !== account.id && (canManageRoles || canMute)
           const tagEditable = canChangeTags && member.actorType === 'account'
@@ -409,7 +409,7 @@ export function GroupMembersPanel({
 
       <MuteDialog
         open={muting !== null}
-        muted={muting !== null && muting.mutedUntil !== null && muting.mutedUntil > nowSeconds()}
+        muted={muting !== null && muting.moderatorMutedUntil !== null && muting.moderatorMutedUntil > nowSeconds()}
         title={muting === null ? '' : labelOf(muting)}
         onClose={() => {
           setMuting(null)

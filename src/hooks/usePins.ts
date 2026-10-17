@@ -3,7 +3,7 @@ import { useStore } from 'zustand'
 import { requireAccountStore } from '../state/accountRegistry'
 import type { MessageRecord } from '../storage/db'
 import { getMessageByMessageId } from '../storage/messages'
-import { listPinned } from '../storage/pinned'
+import { listVisiblePinned } from '../storage/pinned'
 import { loadPinnedBannerHidden, setPinnedBannerHidden } from '../storage/read_state'
 import { refreshPins } from '../state/pins'
 import type { Account } from '../types'
@@ -55,7 +55,7 @@ export function usePins(account: Account, conversationId: string): PinnedMessage
       }
 
       const [records, preferences] = await Promise.all([
-        listPinned(account.id, conversationId),
+        listVisiblePinned(account.id, conversationId),
         loadPinnedBannerHidden(account.id),
       ])
       const messages = await Promise.all(

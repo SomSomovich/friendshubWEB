@@ -5400,6 +5400,7 @@ export const fh = $root.fh = (() => {
          * @property {string|null} [code] ErrorFrame code
          * @property {string|null} [message] ErrorFrame message
          * @property {boolean|null} [fatal] ErrorFrame fatal
+         * @property {string|null} [reference] ErrorFrame reference
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -5456,6 +5457,14 @@ export const fh = $root.fh = (() => {
         ErrorFrame.prototype.fatal = false;
 
         /**
+         * ErrorFrame reference.
+         * @member {string} reference
+         * @memberof fh.ErrorFrame
+         * @instance
+         */
+        ErrorFrame.prototype.reference = "";
+
+        /**
          * Creates a new ErrorFrame instance using the specified properties.
          * @function create
          * @memberof fh.ErrorFrame
@@ -5493,6 +5502,8 @@ export const fh = $root.fh = (() => {
                 writer.uint32(/* id 2, wireType 2 =*/18).string(message.message);
             if (message.fatal != null && $Object.hasOwnProperty.call(message, "fatal") && message.fatal !== false)
                 writer.uint32(/* id 3, wireType 0 =*/24).bool(message.fatal);
+            if (message.reference != null && $Object.hasOwnProperty.call(message, "reference") && message.reference !== "")
+                writer.uint32(/* id 4, wireType 2 =*/34).string(message.reference);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -5577,6 +5588,15 @@ export const fh = $root.fh = (() => {
                             delete message.fatal;
                         continue;
                     }
+                case 4: {
+                        if (wireType !== 2)
+                            break;
+                        if ((value = reader.stringVerify()).length)
+                            message.reference = value;
+                        else
+                            delete message.reference;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -5634,6 +5654,9 @@ export const fh = $root.fh = (() => {
             if (message.fatal != null && $Object.hasOwnProperty.call(message, "fatal"))
                 if (typeof message.fatal !== "boolean")
                     return "fatal: boolean expected";
+            if (message.reference != null && $Object.hasOwnProperty.call(message, "reference"))
+                if (!$util.isString(message.reference))
+                    return "reference: string expected";
             return null;
         };
 
@@ -5664,6 +5687,9 @@ export const fh = $root.fh = (() => {
             if (object.fatal != null)
                 if (object.fatal)
                     message.fatal = $Boolean(object.fatal);
+            if (object.reference != null)
+                if (typeof object.reference !== "string" || object.reference.length)
+                    message.reference = $String(object.reference);
             return message;
         };
 
@@ -5688,6 +5714,7 @@ export const fh = $root.fh = (() => {
                 object.code = "";
                 object.message = "";
                 object.fatal = false;
+                object.reference = "";
             }
             if (message.code != null && $Object.hasOwnProperty.call(message, "code"))
                 object.code = message.code;
@@ -5695,6 +5722,8 @@ export const fh = $root.fh = (() => {
                 object.message = message.message;
             if (message.fatal != null && $Object.hasOwnProperty.call(message, "fatal"))
                 object.fatal = message.fatal;
+            if (message.reference != null && $Object.hasOwnProperty.call(message, "reference"))
+                object.reference = message.reference;
             return object;
         };
 
@@ -12972,6 +13001,8 @@ export const fh = $root.fh = (() => {
          * @property {number|Long|null} [closedAt] PollUpdated closedAt
          * @property {string|null} [correctOptionId] PollUpdated correctOptionId
          * @property {Array.<fh.PollExtraOption.$Properties>|null} [extraOptions] PollUpdated extraOptions
+         * @property {Array.<string>|null} [deletedOptionIds] PollUpdated deletedOptionIds
+         * @property {number|Long|null} [revision] PollUpdated revision
          * @property {Array.<Uint8Array>} [$unknowns] Unknown fields preserved while decoding when enabled
          */
 
@@ -12999,6 +13030,7 @@ export const fh = $root.fh = (() => {
         const PollUpdated = function (properties) {
             this.counts = [];
             this.extraOptions = [];
+            this.deletedOptionIds = [];
             if (properties)
                 for (let keys = $Object.keys(properties), i = 0; i < keys.length; ++i)
                     if (properties[keys[i]] != null && keys[i] !== "__proto__")
@@ -13060,6 +13092,22 @@ export const fh = $root.fh = (() => {
          * @instance
          */
         PollUpdated.prototype.extraOptions = $util.emptyArray;
+
+        /**
+         * PollUpdated deletedOptionIds.
+         * @member {Array.<string>} deletedOptionIds
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.deletedOptionIds = $util.emptyArray;
+
+        /**
+         * PollUpdated revision.
+         * @member {number|Long} revision
+         * @memberof fh.PollUpdated
+         * @instance
+         */
+        PollUpdated.prototype.revision = $util.Long ? $util.Long.fromBits(0,0,false) : 0;
 
         // OneOf field names bound to virtual getters and setters
         let $oneOfFields;
@@ -13124,6 +13172,11 @@ export const fh = $root.fh = (() => {
             if (message.extraOptions != null && message.extraOptions.length)
                 for (let i = 0; i < message.extraOptions.length; ++i)
                     $root.fh.PollExtraOption.encode(message.extraOptions[i], writer.uint32(/* id 7, wireType 2 =*/58).fork(), _depth + 1).ldelim();
+            if (message.deletedOptionIds != null && message.deletedOptionIds.length)
+                for (let i = 0; i < message.deletedOptionIds.length; ++i)
+                    writer.uint32(/* id 8, wireType 2 =*/66).string(message.deletedOptionIds[i]);
+            if (message.revision != null && $Object.hasOwnProperty.call(message, "revision") && (typeof message.revision === "object" ? message.revision.low || message.revision.high : message.revision !== 0))
+                writer.uint32(/* id 9, wireType 0 =*/72).int64(message.revision);
             if (message.$unknowns != null && $Object.hasOwnProperty.call(message, "$unknowns"))
                 for (let i = 0; i < message.$unknowns.length; ++i)
                     writer.raw(message.$unknowns[i]);
@@ -13238,6 +13291,23 @@ export const fh = $root.fh = (() => {
                         message.extraOptions.push($root.fh.PollExtraOption.decode(reader, reader.uint32(), $undefined, _depth + 1));
                         continue;
                     }
+                case 8: {
+                        if (wireType !== 2)
+                            break;
+                        if (!(message.deletedOptionIds && message.deletedOptionIds.length))
+                            message.deletedOptionIds = [];
+                        message.deletedOptionIds.push(reader.stringVerify());
+                        continue;
+                    }
+                case 9: {
+                        if (wireType !== 0)
+                            break;
+                        if (typeof (value = reader.int64()) === "object" ? value.low || value.high : value !== 0)
+                            message.revision = value;
+                        else
+                            delete message.revision;
+                        continue;
+                    }
                 }
                 reader.skipType(wireType, _depth, tag);
                 if (!reader.discardUnknown) {
@@ -13324,6 +13394,16 @@ export const fh = $root.fh = (() => {
                         return "extraOptions." + error;
                 }
             }
+            if (message.deletedOptionIds != null && $Object.hasOwnProperty.call(message, "deletedOptionIds")) {
+                if (!$Array.isArray(message.deletedOptionIds))
+                    return "deletedOptionIds: array expected";
+                for (let i = 0; i < message.deletedOptionIds.length; ++i)
+                    if (!$util.isString(message.deletedOptionIds[i]))
+                        return "deletedOptionIds: string[] expected";
+            }
+            if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                if (!$util.isInteger(message.revision) && !(message.revision && $util.isInteger(message.revision.low) && $util.isInteger(message.revision.high)))
+                    return "revision: integer|Long expected";
             return null;
         };
 
@@ -13395,6 +13475,23 @@ export const fh = $root.fh = (() => {
                     message.extraOptions[i] = $root.fh.PollExtraOption.fromObject(object.extraOptions[i], _depth + 1);
                 }
             }
+            if (object.deletedOptionIds) {
+                if (!$Array.isArray(object.deletedOptionIds))
+                    throw $TypeError(".fh.PollUpdated.deletedOptionIds: array expected");
+                message.deletedOptionIds = $Array(object.deletedOptionIds.length);
+                for (let i = 0; i < object.deletedOptionIds.length; ++i)
+                    message.deletedOptionIds[i] = $String(object.deletedOptionIds[i]);
+            }
+            if (object.revision != null)
+                if (typeof object.revision === "object" ? object.revision.low || object.revision.high : $Number(object.revision) !== 0)
+                    if ($util.Long)
+                        message.revision = $util.Long.fromValue(object.revision, false);
+                    else if (typeof object.revision === "string")
+                        message.revision = $parseInt(object.revision, 10);
+                    else if (typeof object.revision === "number")
+                        message.revision = object.revision;
+                    else if (typeof object.revision === "object")
+                        message.revision = new $util.LongBits(object.revision.low >>> 0, object.revision.high >>> 0).toNumber();
             return message;
         };
 
@@ -13418,6 +13515,7 @@ export const fh = $root.fh = (() => {
             if (options.arrays || options.defaults) {
                 object.counts = [];
                 object.extraOptions = [];
+                object.deletedOptionIds = [];
             }
             if (options.defaults) {
                 object.pollId = "";
@@ -13433,6 +13531,11 @@ export const fh = $root.fh = (() => {
                     object.totalVoters = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
                 } else
                     object.totalVoters = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
+                if ($util.Long) {
+                    let long = new $util.Long(0, 0, false);
+                    object.revision = options.longs === $String ? long.toString() : options.longs === $Number ? long.toNumber() : typeof $BigInt !== "undefined" && options.longs === $BigInt ? long.toBigInt() : long;
+                } else
+                    object.revision = options.longs === $String ? "0" : typeof $BigInt !== "undefined" && options.longs === $BigInt ? $BigInt("0") : 0;
             }
             if (message.pollId != null && $Object.hasOwnProperty.call(message, "pollId"))
                 object.pollId = message.pollId;
@@ -13464,6 +13567,18 @@ export const fh = $root.fh = (() => {
                 for (let j = 0; j < message.extraOptions.length; ++j)
                     object.extraOptions[j] = $root.fh.PollExtraOption.toObject(message.extraOptions[j], options, _depth + 1);
             }
+            if (message.deletedOptionIds && message.deletedOptionIds.length) {
+                object.deletedOptionIds = $Array(message.deletedOptionIds.length);
+                for (let j = 0; j < message.deletedOptionIds.length; ++j)
+                    object.deletedOptionIds[j] = message.deletedOptionIds[j];
+            }
+            if (message.revision != null && $Object.hasOwnProperty.call(message, "revision"))
+                if (typeof $BigInt !== "undefined" && options.longs === $BigInt)
+                    object.revision = typeof message.revision === "number" ? $BigInt(message.revision) : $util.Long.fromBits(message.revision.low >>> 0, message.revision.high >>> 0, false).toBigInt();
+                else if (typeof message.revision === "number")
+                    object.revision = options.longs === $String ? $String(message.revision) : message.revision;
+                else
+                    object.revision = options.longs === $String ? $util.Long.prototype.toString.call(message.revision) : options.longs === $Number ? new $util.LongBits(message.revision.low >>> 0, message.revision.high >>> 0).toNumber() : message.revision;
             return object;
         };
 

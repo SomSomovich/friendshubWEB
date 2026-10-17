@@ -84,19 +84,9 @@ export function invalidateAvatar(accountId: string): void {
   versions.set(accountId, Date.now())
 }
 
-/**
- * Public URL for a conversation's picture — group or channel, no authentication.
- *
- * Built like an account's and versioned the same way: the browser caches the 404
- * of a group with no picture, so replacing one has to change the URL.
- */
-export function conversationAvatarUrl(conversationId: string): string {
-  const base = `${API_BASE_URL.replace(/\/+$/, '')}/conversations/${encodeURIComponent(conversationId)}/avatar`
-  const version = versions.get(conversationId)
-  return version === undefined ? base : `${base}?v=${version}`
-}
-
-/** See `invalidateAvatar`; conversations are cached under their own id. */
-export function invalidateConversationAvatar(conversationId: string): void {
-  versions.set(conversationId, Date.now())
+/** Resolves an avatar path supplied by an API response, preserving its version query. */
+export function resolveAvatarUrl(avatarUrl: string | null | undefined): string | null {
+  if (avatarUrl === null || avatarUrl === undefined || avatarUrl.length === 0) return null
+  if (/^https?:\/\//i.test(avatarUrl)) return avatarUrl
+  return `${API_BASE_URL.replace(/\/+$/, '')}${avatarUrl.startsWith('/') ? avatarUrl : `/${avatarUrl}`}`
 }

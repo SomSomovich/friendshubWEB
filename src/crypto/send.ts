@@ -108,7 +108,10 @@ export async function sendMessage(
   )
   envelopes.push(...(await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, target.conversationId, envelopeOptions)))
 
-  await uploadBatch(envelopes)
+  const serverTimestamp = await uploadBatch(envelopes)
+  if (serverTimestamp === null) {
+    throw new Error('[crypto] the message was not confirmed because no envelope was uploaded')
+  }
   await persistSnapshot(account.id)
 
   const message = buildLocalMessageRecord(account, {
@@ -117,6 +120,7 @@ export async function sendMessage(
     envelopeId: envelopes.at(0)?.envelopeId ?? uuidV7(),
     draft,
     createdAt,
+    serverTimestamp,
   })
   return { messageId, envelopes, message }
 }
@@ -173,7 +177,10 @@ export async function sendGroupMessage(
   }
   envelopes.push(...(await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, conversationId, envelopeOptions)))
 
-  await uploadBatch(envelopes)
+  const serverTimestamp = await uploadBatch(envelopes)
+  if (serverTimestamp === null) {
+    throw new Error('[crypto] the message was not confirmed because no envelope was uploaded')
+  }
   await persistSnapshot(account.id)
 
   const message = buildLocalMessageRecord(account, {
@@ -182,6 +189,7 @@ export async function sendGroupMessage(
     envelopeId: envelopes.at(0)?.envelopeId ?? uuidV7(),
     draft,
     createdAt,
+    serverTimestamp,
   })
   return { messageId, envelopes, message }
 }
@@ -213,8 +221,9 @@ export async function sendToSaved(
   const payloadHex = encodePayload(buildMessagePayload(messageId, draft, createdAt))
 
   const envelopes = await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, saved)
+  let serverTimestamp: number | null = null
   if (envelopes.length > 0) {
-    await uploadBatch(envelopes)
+    serverTimestamp = await uploadBatch(envelopes)
   }
 
   const message = buildLocalMessageRecord(account, {
@@ -223,6 +232,7 @@ export async function sendToSaved(
     envelopeId: envelopes.at(0)?.envelopeId ?? uuidV7(),
     draft,
     createdAt,
+    ...(serverTimestamp === null ? {} : { serverTimestamp }),
   })
   await saveMessage(message)
   await persistSnapshot(account.id)
@@ -236,8 +246,10 @@ export type LocalRecordInput = {
   envelopeId: string
   draft: MessageDraft
   createdAt: number
-  /** `sending` for a message queued offline; `sent` once it is on its way. */
+  /** `sending` for a message queued offline; a live send requires its receipt first. */
   status?: MessageStatus
+  /** The server's receipt stamp, when an upload was accepted. */
+  serverTimestamp?: number
 }
 
 /**
@@ -264,7 +276,7 @@ export function buildLocalMessageRecord(
     plaintext: input.draft.text,
     decryptedAt: input.createdAt,
     clientTimestamp: input.createdAt,
-    serverTimestamp: input.createdAt,
+    serverTimestamp: input.serverTimestamp ?? input.createdAt,
     attachments: input.draft.attachmentIds ?? [],
     replyTo: input.draft.replyTo ?? null,
     forwardFrom: input.draft.forwardFrom ?? null,
@@ -332,9 +344,9 @@ export async function ownDeviceCopies(
  * is skipped: the server has nothing to acknowledge, and the call would only
  * cost a round trip.
  */
-async function uploadBatch(envelopes: Envelope[]): Promise<void> {
+async function uploadBatch(envelopes: Envelope[]): Promise<number | null> {
   if (envelopes.length === 0) {
-    return
+    return null
   }
-  await requireActiveClient().uploadEnvelopes(envelopes)
+  return requireActiveClient().uploadEnvelopesAndWaitForReceipt(envelopes)
 }

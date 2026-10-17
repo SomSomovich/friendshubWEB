@@ -1,5 +1,6 @@
 import { BarChart3, CalendarClock, Camera, FileText, Image as ImageIcon, LoaderCircle, Mic, Paperclip, Send, SwitchCamera, Trash2, Video, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useVoiceRecorder } from '../../hooks/useVoiceRecorder'
 import { useVideoCircleRecorder } from '../../hooks/useVideoCircleRecorder'
@@ -174,7 +175,7 @@ export function MessageComposer({
   }
 
   function startScheduleHold(event: PointerEvent<HTMLButtonElement>): void {
-    if (!canSchedule || event.button !== 0) return
+    if (!canSchedule || event.button !== 0 || event.pointerType !== 'touch') return
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
@@ -406,14 +407,21 @@ export function MessageComposer({
       )}
 
       <div className="flex items-end gap-1 p-2">
-        <span className={cn(
-          'overflow-hidden rounded-full bg-black',
-          recording && recordMode === 'video'
-            ? 'relative size-10 shrink-0'
-            : 'pointer-events-none fixed left-[-10000px] size-px opacity-0',
-        )}>
-          <video ref={circlePreviewRef} autoPlay muted playsInline className="size-full rounded-full object-cover" />
-        </span>
+        {typeof document === 'undefined' ? null : createPortal(
+          <div
+            aria-hidden
+            className={cn(
+              'pointer-events-none fixed left-[-10000px] top-0 size-px overflow-hidden opacity-0',
+              recording && recordMode === 'video' &&
+                'left-0 z-[60] flex size-full items-center justify-center bg-black/45 opacity-100',
+            )}
+          >
+            <div className="h-[min(72vw,20rem)] w-[min(72vw,20rem)] overflow-hidden rounded-full border-4 border-fg bg-black shadow-2xl">
+              <video ref={circlePreviewRef} autoPlay muted playsInline className="size-full rounded-full object-cover" />
+            </div>
+          </div>,
+          document.body,
+        )}
 
         {recording ? (
           <button
@@ -527,6 +535,13 @@ export function MessageComposer({
             onPointerDown={startScheduleHold}
             onPointerUp={endScheduleHold}
             onPointerCancel={endScheduleHold}
+            onContextMenu={(event) => {
+              event.preventDefault()
+              if (!canSchedule) return
+              scheduleMenuOpenedRef.current = true
+              suppressClickRef.current = false
+              setScheduleMenuPoint({ x: event.clientX, y: event.clientY })
+            }}
             onClick={() => {
               if (suppressClickRef.current) {
                 suppressClickRef.current = false

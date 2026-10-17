@@ -209,8 +209,18 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
     actions: {
       async loadConversations() {
         // The stored list first — it is what the chat list can render without a
-        // round trip — then the server's answer replaces it.
-        set({ conversations: await readConversations(account.id), loadingConversations: true })
+        // round trip — then the server's answer replaces it. Private groups and
+        // channels are deliberately omitted until this session confirms current
+        // membership; an IndexedDB row can outlive that membership.
+        const cached = await readConversations(account.id)
+        if (get().conversations.length === 0) {
+          set({
+            conversations: cached.filter((conversation) => conversation.kind === 'direct' || conversation.kind === 'saved'),
+            loadingConversations: true,
+          })
+        } else {
+          set({ loadingConversations: true })
+        }
 
         try {
           const fetched = await listConversations(account)
@@ -218,7 +228,12 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
           await saveConversations(records)
           set({ conversations: records, loadingConversations: false, error: null })
         } catch (error) {
-          set({ loadingConversations: false, error: describe(error) })
+          // A failed membership sync cannot validate cached private rows.
+          set({
+            conversations: get().conversations.filter((conversation) => conversation.kind === 'direct' || conversation.kind === 'saved'),
+            loadingConversations: false,
+            error: describe(error),
+          })
         }
       },
 
@@ -392,9 +407,14 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
           )
           if (sendAt !== undefined) {
             // The server keeps scheduled envelopes out of conversation history
-            // until delivery. Do not create a local bubble that implies the
-            // recipient can already read the message.
+            // until delivery, so retain the sender's encrypted-send result
+            // locally with an explicit scheduled state for this device.
+            const scheduled = { ...record, status: 'scheduled' as const, scheduledAt: sendAt }
+            await saveMessage(scheduled)
             set({ sending: false, scheduledVersion: get().scheduledVersion + 1 })
+            if (get().activeConversationId === activeConversationId) {
+              set({ messages: mergeById([scheduled], get().messages), messagesVersion: get().messagesVersion + 1 })
+            }
             return
           }
           await saveMessage(record)

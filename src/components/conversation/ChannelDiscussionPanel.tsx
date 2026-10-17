@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next'
 import { setLinkedGroup } from '../../api/channels'
 import { useActionReporter } from '../../hooks/useActionReporter'
 import { useToast } from '../../hooks/useToast'
-import type { ConversationRecord } from '../../storage/db'
 import type { Account } from '../../types'
 import { SettingsCard, SettingsChoice } from '../settings/Section'
 
@@ -11,7 +10,8 @@ export type ChannelDiscussionPanelProps = {
   account: Account
   conversationId: string
   /** The groups this account is in, which are the only ones the server accepts. */
-  groups: ConversationRecord[]
+  groups: { id: string; title: string }[]
+  groupsLoading?: boolean
   /** The link this device last set; `null` means none was set from here. */
   current: string | null
   onSaved: (groupId: string | null) => void
@@ -32,6 +32,7 @@ export function ChannelDiscussionPanel({
   account,
   conversationId,
   groups,
+  groupsLoading = false,
   current,
   onSaved,
 }: ChannelDiscussionPanelProps) {
@@ -61,7 +62,7 @@ export function ChannelDiscussionPanel({
       <SettingsChoice
         label={t('conversation.channelSettings.discussion.title')}
         value={current ?? NONE}
-        disabled={busy}
+        disabled={busy || groupsLoading}
         options={[
           { value: NONE, label: t('conversation.channelSettings.discussion.none') },
           ...groups.map((group) => ({
@@ -74,7 +75,9 @@ export function ChannelDiscussionPanel({
         }}
       />
 
-      {groups.length === 0 ? (
+      {groupsLoading ? (
+        <p role="status" className="text-xs text-fg-muted">{t('common.loading')}</p>
+      ) : groups.length === 0 ? (
         <p className="text-xs text-pretty text-fg-muted">{t('conversation.channelSettings.discussion.noGroups')}</p>
       ) : null}
       <p className="text-xs text-pretty text-fg-muted">{t('conversation.channelSettings.discussion.note')}</p>

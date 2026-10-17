@@ -1,4 +1,6 @@
 import { Download, FileText, Loader2, TriangleAlert } from 'lucide-react'
+import { useState } from 'react'
+import { cn } from '../../utils/cn'
 import { useTranslation } from 'react-i18next'
 import { displayName, formatBytes } from '../../attachments/display'
 import type { AttachmentMime } from '../../attachments/mime'
@@ -82,16 +84,7 @@ export function AttachmentView({ accountId, attachmentId, onOpen }: AttachmentVi
     if (mime.videoCircle) {
       return <VideoCirclePlayer src={url} />
     }
-    return (
-      <video
-        src={url}
-        controls
-        // Metadata only: enough for a first frame and a duration without
-        // pulling the whole file down for a message nobody has played.
-        preload="metadata"
-        className="max-h-72 max-w-full rounded-lg bg-black"
-      />
-    )
+    return <VideoAttachment src={url} />
   }
 
   if (mime.family === 'audio') {
@@ -115,5 +108,38 @@ export function AttachmentView({ accountId, attachmentId, onOpen }: AttachmentVi
       </span>
       <Download className="size-4 shrink-0 text-fg-muted" aria-hidden />
     </a>
+  )
+}
+
+function VideoAttachment({ src }: { src: string }) {
+  const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const { t } = useTranslation()
+
+  return (
+    <div className="relative inline-flex min-h-32 min-w-48 max-w-full items-center justify-center overflow-hidden rounded-lg bg-bg-hover">
+      <video
+        src={src}
+        controls
+        // Metadata only: enough for a first frame and a duration without
+        // pulling the whole file down for a message nobody has played.
+        preload="metadata"
+        onLoadedData={() => setReady(true)}
+        onCanPlay={() => setReady(true)}
+        onError={() => setFailed(true)}
+        className={cn('max-h-72 max-w-full rounded-lg transition-opacity duration-150', ready ? 'opacity-100' : 'opacity-0')}
+      />
+      {!ready && !failed ? (
+        <span role="status" className="absolute inset-0 flex items-center justify-center text-fg-muted">
+          <Loader2 className="size-5 animate-spin" aria-hidden />
+        </span>
+      ) : null}
+      {failed ? (
+        <span role="alert" className="absolute inset-0 flex items-center justify-center gap-2 text-xs text-fg-muted">
+          <TriangleAlert className="size-4" aria-hidden />
+          {t('chat.attach.unavailable')}
+        </span>
+      ) : null}
+    </div>
   )
 }

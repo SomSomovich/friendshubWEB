@@ -26,7 +26,7 @@ export function BackupCodes({ codes }: BackupCodesProps) {
 
       <ul className="grid grid-cols-2 gap-1.5 font-mono text-xs text-fg">
         {codes.map((code) => (
-          <li key={code} className="rounded-md bg-bg px-2 py-1.5 tracking-wide">
+          <li key={code} className="fh-selectable rounded-md bg-bg px-2 py-1.5 tracking-wide">
             {code}
           </li>
         ))}

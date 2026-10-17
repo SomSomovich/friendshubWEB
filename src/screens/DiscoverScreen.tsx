@@ -4,12 +4,12 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { getChannelByHandle, listPublicChannels, subscribeChannel } from '../api/channels'
 import { getGroupByHandle, joinGroup, listPublicGroups } from '../api/groups'
-import { conversationAvatarUrl } from '../api/avatars'
+import { resolveAvatarUrl } from '../api/avatars'
 import { ScreenHeader } from '../components/layout/ScreenHeader'
 import { PanelError } from '../components/settings/PanelError'
 import { PanelSkeleton } from '../components/settings/PanelSkeleton'
 import { SettingsChoice } from '../components/settings/Section'
-import { Avatar } from '../components/ui/Avatar'
+import { ConversationAvatar } from '../components/ui/ConversationAvatar'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Input } from '../components/ui/Input'
@@ -21,7 +21,7 @@ import { requireAccountStore } from '../state/accountRegistry'
 import type { Account } from '../types'
 import { normalizeHandle, validateHandle } from '../utils/handle'
 
-type Entry = { conversationId: string; title: string; description: string | null; memberCount: number }
+type Entry = { conversationId: string; title: string; description: string | null; memberCount: number; avatarUrl?: string | null }
 export function DiscoverScreen() {
   const account = useActiveAccount()
   const [kind, setKind] = useState<'group' | 'channel'>('group')
@@ -46,6 +46,7 @@ function Directory({ account, kind }: { account: Account; kind: 'group' | 'chann
   const resource = useAccountResource(account, load, kind)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<Entry[] | null>(null)
+  const [inaccessibleIds, setInaccessibleIds] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
   const [lookupError, setLookupError] = useState<string | null>(null)
@@ -55,6 +56,8 @@ function Directory({ account, kind }: { account: Account; kind: 'group' | 'chann
     event.preventDefault()
     if (submitting.current || !eligible) return
     submitting.current = true
+    setFound(null)
+    setInaccessibleIds(new Set())
     setBusy(true)
     setLookupError(null)
     try {
@@ -79,14 +82,14 @@ function Directory({ account, kind }: { account: Account; kind: 'group' | 'chann
     } catch (cause) { fail(cause) }
     finally { submitting.current = false; setBusy(false) }
   }
-  const entries = found ?? resource.data
+  const entries = (found ?? resource.data)?.filter((entry) => !inaccessibleIds.has(entry.conversationId)) ?? null
   return <>
     <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { void lookup(event) }}>
       <div className="min-w-40 flex-1"><Input label={t('discover.handle')} value={query} disabled={busy} maxLength={33}
         placeholder="@example" onChange={(event) => setQuery(event.target.value)} autoComplete="off" spellCheck={false} /></div>
       <Button type="submit" size="sm" loading={busy} disabled={!eligible}>{t('discover.find')}</Button>
       {found !== null ? <Button variant="secondary" size="sm" disabled={busy}
-        onClick={() => { setFound(null); setLookupError(null); setQuery('') }}>{t('discover.all')}</Button> : null}
+        onClick={() => { setFound(null); setInaccessibleIds(new Set()); setLookupError(null); setQuery('') }}>{t('discover.all')}</Button> : null}
     </form>
     {lookupError ? <p role="alert" className="text-sm text-fg-muted">{lookupError}</p>
       : found === null && resource.error !== null ? <PanelError message={resource.error} onRetry={resource.reload} />
@@ -94,7 +97,8 @@ function Directory({ account, kind }: { account: Account; kind: 'group' | 'chann
           ? <EmptyState icon={Compass} title={t('discover.empty')} />
           : <ul className="flex flex-col gap-2">{entries.map((entry) => (
             <li key={entry.conversationId} className="flex items-center gap-3 rounded-xl border border-border bg-bg-elevated p-3">
-              <Avatar name={entry.title} src={conversationAvatarUrl(entry.conversationId)} size="md" />
+              <ConversationAvatar account={account} name={entry.title} src={resolveAvatarUrl(entry.avatarUrl)} size="md"
+                onNotFound={() => setInaccessibleIds((current) => new Set(current).add(entry.conversationId))} />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="truncate text-sm font-medium text-fg">{entry.title}</p>
                 {entry.description ? <p className="line-clamp-2 text-xs text-fg-muted break-words">{entry.description}</p> : null}
