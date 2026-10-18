@@ -4,35 +4,43 @@ import type { ConversationRecord } from '../storage/db'
 import type { Account } from '../types'
 
 export type OwnedGroupOption = { id: string; title: string }
+type OwnedGroupState = {
+  account: Account
+  enabled: boolean
+  idsKey: string
+  groups: OwnedGroupOption[]
+  loading: boolean
+}
 
 /** Resolves group ownership from fresh metadata before offering a channel link. */
 export function useOwnedGroups(account: Account, conversations: ConversationRecord[], enabled = true) {
-  const [groups, setGroups] = useState<OwnedGroupOption[]>([])
-  const [loading, setLoading] = useState(false)
   const ids = conversations.filter((entry) => entry.kind === 'group').map((entry) => entry.id)
   const idsKey = ids.join('|')
+  const [state, setState] = useState<OwnedGroupState>(() => ({ account, enabled, idsKey, groups: [], loading: enabled }))
+  const matchesCurrentRequest = state.account === account && state.enabled === enabled && state.idsKey === idsKey
+
+  if (!matchesCurrentRequest) {
+    setState({ account, enabled, idsKey, groups: [], loading: enabled })
+  }
 
   useEffect(() => {
     let cancelled = false
-    if (!enabled) {
-      setGroups([])
-      setLoading(false)
-      return () => { cancelled = true }
-    }
+    if (!enabled) return () => { cancelled = true }
 
-    setGroups([])
-    setLoading(true)
     void loadOwnedGroups(account, ids).then((owned) => {
-      if (!cancelled) setGroups(owned)
+      if (!cancelled) setState((current) => current.account === account && current.enabled && current.idsKey === idsKey ? { ...current, groups: owned } : current)
     }).finally(() => {
-      if (!cancelled) setLoading(false)
+      if (!cancelled) setState((current) => current.account === account && current.enabled && current.idsKey === idsKey ? { ...current, loading: false } : current)
     })
     return () => { cancelled = true }
   // idsKey covers group-list membership while avoiding a dependency on every row object.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account, enabled, idsKey])
 
-  return { groups, loading }
+  return {
+    groups: matchesCurrentRequest ? state.groups : [],
+    loading: matchesCurrentRequest ? state.loading : enabled,
+  }
 }
 
 async function loadOwnedGroups(account: Account, ids: string[]): Promise<OwnedGroupOption[]> {

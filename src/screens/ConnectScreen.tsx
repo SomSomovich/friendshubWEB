@@ -46,7 +46,6 @@ export function ConnectScreen() {
       return
     }
     let cancelled = false
-    setError(null)
 
     void connectAccount(account, (next) => {
       if (!cancelled) {
@@ -129,6 +128,7 @@ export function ConnectScreen() {
             <div className="flex gap-2">
               <Button
                 onClick={() => {
+                  setError(null)
                   setAttempt((value) => value + 1)
                 }}
                 className="flex-1"

@@ -78,6 +78,8 @@ export function MessageComposer({
   const circlePreviewRef = useRef<HTMLVideoElement>(null)
   const voice = useVoiceRecorder()
   const videoCircle = useVideoCircleRecorder(circlePreviewRef)
+  const cancelVoice = voice.cancel
+  const cancelVideoCircle = videoCircle.cancel
   /** The active press owns the mode and gestures even if state changes mid-press. */
   const dragRef = useRef<{
     x: number
@@ -143,9 +145,9 @@ export function MessageComposer({
       clearRecordHold(gesture)
       dragRef.current = null
     }
-    voice.cancel()
-    videoCircle.cancel()
-  }, [videoCircle.cancel, voice.cancel])
+    cancelVoice()
+    cancelVideoCircle()
+  }, [cancelVideoCircle, cancelVoice])
 
   async function submit(): Promise<void> {
     const submittedRevision = draftRevisionRef.current

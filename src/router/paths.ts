@@ -18,6 +18,7 @@ export const ROUTES = {
   profile: '/app/profile',
   calls: '/app/calls',
   discover: '/app/discover',
+  dating: '/app/dating',
 } as const
 
 /**

@@ -69,6 +69,7 @@ async function drainAccountRows(
 }
 
 const ACCOUNT_SETTING_PREFIXES = [
+  'calls:finished-incoming',
   'outbox',
   'read_state',
   'conversation_peers',

@@ -24,10 +24,11 @@ export type ChannelPostCardProps = {
   onEdit: () => void
   onTogglePin: () => void
   onDelete: () => void
+  onStaleAccess: () => void
 }
 
 /** A channel post is a message in a broadcast feed, with the chat's interaction model. */
-export function ChannelPostCard({ account, post, authorName, canManage, discussionEnabled, onDiscussion, onEdit, onTogglePin, onDelete }: ChannelPostCardProps) {
+export function ChannelPostCard({ account, post, authorName, canManage, discussionEnabled, onDiscussion, onEdit, onTogglePin, onDelete, onStaleAccess }: ChannelPostCardProps) {
   const { t, i18n } = useTranslation()
   const fail = useActionReporter('channel-reactions')
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
@@ -110,7 +111,10 @@ export function ChannelPostCard({ account, post, authorName, canManage, discussi
       if (current === emoji) await removePostReaction(account, post.id)
       else await addPostReaction(account, post.id, emoji)
       resource.reload()
-    } catch (cause) { fail(cause) }
+    } catch (cause) {
+      if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404)) onStaleAccess()
+      fail(cause)
+    }
     finally { lock.current = false; setBusy(false) }
   }
 

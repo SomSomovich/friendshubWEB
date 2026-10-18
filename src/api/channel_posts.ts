@@ -61,6 +61,7 @@ export function createChannelPost(
   account: AccountAuth,
   channelId: string,
   input: CreatePostInput,
+  idempotencyKey: string,
 ): Promise<ChannelPost> {
   return post<ChannelPost>(
     `/channels/${encodeURIComponent(channelId)}/posts`,
@@ -70,7 +71,7 @@ export function createChannelPost(
       reply_to_post_id: input.replyToPostId,
       forward_from: input.forwardFrom,
     },
-    { account },
+    { account, headers: { 'Idempotency-Key': idempotencyKey } },
   )
 }
 

@@ -12,21 +12,25 @@ import { useActiveAccount } from './useActiveAccount'
  */
 export function usePushRegistration(): void {
   const account = useActiveAccount()
+  const accountId = account?.id ?? null
+  const sessionToken = account?.sessionToken ?? null
+  const deviceNumber = account?.deviceNumber ?? null
   const registeredRef = useRef<string | null>(null)
   const inFlightRef = useRef(new Set<string>())
   const retryAttempts = useRef(new Map<string, number>())
 
   useEffect(() => {
-    if (account === null) {
+    if (accountId === null || sessionToken === null || deviceNumber === null) {
       return
     }
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
       return
     }
 
+    const registrationAccount = { id: accountId, sessionToken, deviceNumber }
     let cancelled = false
     let retryTimer: ReturnType<typeof setTimeout> | null = null
-    const registrationKey = `${account.id}:${account.sessionToken}`
+    const registrationKey = `${accountId}:${sessionToken}:${deviceNumber}`
     const scheduleRetry = (): void => {
       if (cancelled || retryTimer !== null || !navigator.onLine) return
       const attempt = retryAttempts.current.get(registrationKey) ?? 0
@@ -40,7 +44,7 @@ export function usePushRegistration(): void {
     const register = (): void => {
       if (registeredRef.current === registrationKey || inFlightRef.current.has(registrationKey)) return
       inFlightRef.current.add(registrationKey)
-      void ensurePushRegistered(account)
+      void ensurePushRegistered(registrationAccount)
         .then((outcome) => {
           if (cancelled) return
           if (outcome.kind === 'subscribed' || outcome.kind === 'unsupported' ||
@@ -75,5 +79,5 @@ export function usePushRegistration(): void {
       if (retryTimer !== null) clearTimeout(retryTimer)
       window.removeEventListener('online', onOnline)
     }
-  }, [account])
+  }, [accountId, deviceNumber, sessionToken])
 }

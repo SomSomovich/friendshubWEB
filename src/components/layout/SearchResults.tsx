@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { avatarImageUrl, resolveAvatarUrl } from '../../api/avatars'
@@ -46,13 +46,13 @@ export function SearchResults({ account, query, knownConversationIds }: SearchRe
   const navigate = useNavigate()
   const fail = useActionReporter('search')
   const openProfile = useUiStore((state) => state.openProfile)
-  const [inaccessibleIds, setInaccessibleIds] = useState<Set<string>>(() => new Set())
-
   const { results, searching, needle } = useGlobalSearch(account, query)
-
-  useEffect(() => {
-    setInaccessibleIds(new Set())
-  }, [account.id, needle])
+  const searchKey = JSON.stringify([account.id, needle])
+  const [inaccessibleState, setInaccessibleState] = useState(() => ({ key: searchKey, ids: new Set<string>() }))
+  if (inaccessibleState.key !== searchKey) {
+    setInaccessibleState({ key: searchKey, ids: new Set() })
+  }
+  const inaccessibleIds = inaccessibleState.key === searchKey ? inaccessibleState.ids : new Set<string>()
 
   /** Opens a group or channel, joining it first when this account is not in it. */
   async function openConversation(entityId: string, kind: 'group' | 'channel'): Promise<void> {
@@ -160,7 +160,10 @@ export function SearchResults({ account, query, knownConversationIds }: SearchRe
                   <ResultRow
                     account={account}
                     result={result}
-                    onAvatarNotFound={() => setInaccessibleIds((current) => new Set(current).add(result.entityId))}
+                    onAvatarNotFound={() => setInaccessibleState((current) => ({
+                      key: searchKey,
+                      ids: new Set(current.key === searchKey ? current.ids : []).add(result.entityId),
+                    }))}
                     onChoose={() => {
                       choose(result)
                     }}

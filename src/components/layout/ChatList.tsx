@@ -36,6 +36,8 @@ export type ChatListProps = {
   query: string
 }
 
+const EMPTY_INACCESSIBLE_CONVERSATION_IDS = new Set<string>()
+
 export function ChatList({ account, query }: ChatListProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -51,7 +53,13 @@ export function ChatList({ account, query }: ChatListProps) {
   const [folderDialogTarget, setFolderDialogTarget] = useState<string | 'create' | null>(null)
   const [menu, setMenu] = useState<{ row: ChatListRowData; x: number; y: number } | null>(null)
   const [muteTarget, setMuteTarget] = useState<ChatListRowData | null>(null)
-  const [inaccessibleConversationIds, setInaccessibleConversationIds] = useState<Set<string>>(() => new Set())
+  const [inaccessibleState, setInaccessibleState] = useState(() => ({ accountId: account.id, ids: new Set<string>() }))
+  if (inaccessibleState.accountId !== account.id) {
+    setInaccessibleState({ accountId: account.id, ids: new Set() })
+  }
+  const inaccessibleConversationIds = inaccessibleState.accountId === account.id
+    ? inaccessibleState.ids
+    : EMPTY_INACCESSIBLE_CONVERSATION_IDS
 
   const hasArchived = rows.some((row) => row.conversation.archivedAt !== null)
   const effectiveFilter = filter === 'archived' && !hasArchived
@@ -86,10 +94,6 @@ export function ChatList({ account, query }: ChatListProps) {
     return () => { cancelled = true }
   }, [account, foldersVersion, t, toast])
 
-  useEffect(() => {
-    setInaccessibleConversationIds(new Set())
-  }, [account.id])
-
   function refreshConversations(): void {
     void requireAccountStore(account.id)
       .getState()
@@ -97,14 +101,18 @@ export function ChatList({ account, query }: ChatListProps) {
   }
 
   function refreshAfterAvatarNotFound(conversationId: string): void {
-    setInaccessibleConversationIds((current) => new Set(current).add(conversationId))
+    setInaccessibleState((current) => ({
+      accountId: account.id,
+      ids: new Set(current.accountId === account.id ? current.ids : []).add(conversationId),
+    }))
     void requireAccountStore(account.id).getState().actions.loadConversations().then(() => {
       // The server list is authoritative for membership. If it still contains
       // this row, only the old avatar URL was stale; otherwise the row has gone.
-      setInaccessibleConversationIds((current) => {
-        const next = new Set(current)
-        next.delete(conversationId)
-        return next
+      setInaccessibleState((current) => {
+        if (current.accountId !== account.id) return current
+        const ids = new Set(current.ids)
+        ids.delete(conversationId)
+        return { accountId: account.id, ids }
       })
     }).catch((cause: unknown) => {
       console.warn('[chat list] could not confirm conversation access after an avatar 404', cause)

@@ -64,6 +64,7 @@ const CreateChannelScreen = lazyScreen('CreateChannelScreen', () =>
   import('../screens/CreateChannelScreen'),
 )
 const DiscoverScreen = lazyScreen('DiscoverScreen', () => import('../screens/DiscoverScreen'))
+const DatingSearchScreen = lazyScreen('DatingSearchScreen', () => import('../screens/DatingSearchScreen'))
 const CallHistoryScreen = lazyScreen('CallHistoryScreen', () => import('../screens/CallHistoryScreen'))
 const BotChatScreen = lazyScreen('BotChatScreen', () => import('../screens/BotChatScreen'))
 const ConversationSettingsScreen = lazyScreen('ConversationSettingsScreen', () =>
@@ -124,6 +125,7 @@ export const router = createBrowserRouter([
             ),
           },
           { path: 'discover', element: lazyElement(DiscoverScreen) },
+          { path: 'dating', element: lazyElement(DatingSearchScreen) },
           { path: 'calls', element: lazyElement(CallHistoryScreen) },
           { path: 'settings', element: <SettingsScreen /> },
           { path: 'settings/account', element: lazyElement(AccountSettingsScreen) },

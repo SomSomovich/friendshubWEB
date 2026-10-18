@@ -41,7 +41,7 @@ export type EnvelopeApplyContext = {
    * has its own store. `payload` is `null` when a peer sent something this
    * client cannot read, and the call layer decides what to do about that.
    */
-  onCallSignal: (envelope: Envelope, payload: CallPayload | null) => void
+  onCallSignal: (envelope: Envelope, payload: CallPayload | null) => void | Promise<void>
   /** Acknowledges the envelope; called after the message is stored. */
   ack: (envelopeId: string) => Promise<void>
 }
@@ -106,7 +106,7 @@ export async function applyReceivedEnvelope(
         // WebRTC signalling is not conversation state: the call layer owns it,
         // and it is reached through the context rather than imported, so this
         // module stays free of the peer connection and its store.
-        context.onCallSignal(envelope, received.payload)
+        await context.onCallSignal(envelope, received.payload)
         break
       case 'attachment_key':
         await setAttachmentKey(

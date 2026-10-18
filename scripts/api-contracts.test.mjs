@@ -12,9 +12,9 @@ async function loadSource(path, respond = () => ({})) {
   async function module(url) {
     if (cache.has(url.href)) return cache.get(url.href)
     if (url.pathname.endsWith('/api/client.ts')) {
-      const exports = Object.fromEntries(['get', 'post', 'put', 'patch', 'del'].map((method) => [method,
+      const exports = { API_BASE_URL: 'https://api.example.test/api/v1', ...Object.fromEntries(['get', 'post', 'put', 'patch', 'del'].map((method) => [method,
         async (...args) => { calls.push(JSON.parse(JSON.stringify({ method, args }))); return respond(method, args) },
-      ]))
+      ])) }
       const stub = new SyntheticModule(Object.keys(exports), function () {
         for (const [name, value] of Object.entries(exports)) this.setExport(name, value)
       }, { context })
@@ -121,6 +121,54 @@ test('group bans remove with the ban endpoint, list banned accounts and unban by
   assert.equal(calls[3].method, 'del')
 })
 
+test('dating profile endpoints use the documented paths and snake_case update body', async () => {
+  const { api, calls } = await loadSource('api/discover')
+  const profile = {
+    displayName: 'Alice', city: 'Yekaterinburg', birthYear: 1995, gender: 'female',
+    lookingFor: 'friendship', bio: null, interests: ['music'], isListed: true,
+  }
+  await api.getDiscoverProfile(account)
+  await api.saveDiscoverProfile(account, profile)
+  await api.hideDiscoverProfile(account)
+  assert.deepEqual(calls.map(({ method, args }) => [method, args[0]]), [
+    ['get', '/discover/profile'], ['put', '/discover/profile'], ['del', '/discover/profile'],
+  ])
+  assert.deepEqual(calls[1].args[1], {
+    display_name: 'Alice', city: 'Yekaterinburg', birth_year: 1995, gender: 'female',
+    looking_for: 'friendship', bio: null, interests: ['music'], is_listed: true,
+  })
+  assert.deepEqual(calls[1].args[2], { account })
+  assert.deepEqual(calls[2].args[2], { account })
+})
+
+test('dating search maps filters and sends the composite cursor together', async () => {
+  const { api, calls } = await loadSource('api/discover')
+  const filters = {
+    city: 'Yekaterinburg', gender: 'female', lookingFor: 'friendship',
+    minAge: 20, maxAge: 35, interests: ['music', 'hiking'], query: 'Alice',
+  }
+  const cursor = { before: 1792281600, beforeAccountId: 'last-account' }
+  await api.listDiscoverProfiles(account, filters, cursor, 20)
+  assert.deepEqual(calls[0], {
+    method: 'get',
+    args: ['/discover', {
+      account,
+      query: {
+        city: 'Yekaterinburg', gender: 'female', looking_for: 'friendship',
+        min_age: 20, max_age: 35, interests: 'music,hiking', q: 'Alice', limit: 20,
+        before: 1792281600, before_account_id: 'last-account',
+      },
+    }],
+  })
+})
+
+test('dating profile detail encodes account IDs in the path', async () => {
+  const { api, calls } = await loadSource('api/discover')
+  await api.getDiscoverProfileDetails(account, 'account/id with space')
+  assert.equal(calls[0].args[0], '/discover/account%2Fid%20with%20space')
+  assert.deepEqual(calls[0].args[1], { account })
+})
+
 test('poll endpoints preserve settings, encrypted metadata and optional pagination', async () => {
   const { api, calls } = await loadSource('api/polls')
   const input = {
@@ -131,17 +179,17 @@ test('poll endpoints preserve settings, encrypted metadata and optional paginati
   await api.listPolls(account, 'conversation/id', { before: 0, limit: 25 })
   await api.listPolls(account, 'conversation/id')
   await api.getPoll(account, 'poll/id')
-  await api.votePoll(account, 'poll/id', ['a1'])
-  await api.stopPoll(account, 'poll/id')
-  await api.deletePoll(account, 'poll/id')
-  await api.addPollOption(account, 'poll/id', 'new-id', 'BAUG')
-  await api.deletePollOption(account, 'poll/id', 'new/id')
+  await api.votePoll(account, 'conversation/id', 'poll/id', ['a1'])
+  await api.stopPoll(account, 'conversation/id', 'poll/id')
+  await api.deletePoll(account, 'conversation/id', 'poll/id')
+  await api.addPollOption(account, 'conversation/id', 'poll/id', 'new-id', 'BAUG')
+  await api.deletePollOption(account, 'conversation/id', 'poll/id', 'new/id')
   assert.deepEqual(calls[0], {
     method: 'post',
     args: ['/conversations/conversation%2Fid/polls', {
       poll_type: 'quiz', allows_multiple: false, allows_revoting: true, allows_user_options: true,
       open_period_seconds: 3600, encrypted_meta: 'AQID', option_ids: ['a1', 'b2'], correct_option_id: 'a1',
-    }, { account }],
+    }, { account, retryOnRateLimit: false }],
   })
   assert.deepEqual(calls[1].args[1].query, { before: 0, limit: 25 })
   assert.deepEqual(calls[2].args[1].query, {})

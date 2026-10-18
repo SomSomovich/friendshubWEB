@@ -29,8 +29,10 @@ export const DATABASE_NAME = 'friendshub'
  *     conversation so a reload never consumes the sender-key ratchet again.
  * 5 — decrypted base poll metadata is cached by ciphertext identity for the
  *     same reason: poll list responses contain the ciphertext, not its title.
+ * 6 — channel poll recovery gets a compound index over conversation and poll id,
+ *     so it no longer scans every cached message in the channel.
  */
-export const DATABASE_VERSION = 5
+export const DATABASE_VERSION = 6
 
 /** The account record is keyed by its own id, so it needs no prefix. */
 export type ConversationRecord = Conversation & { accountId: string }
@@ -109,6 +111,7 @@ export interface FriendsHubDB extends DBSchema {
     indexes: {
       byConversation: [string, string, number]
       byConversationServer: [string, string, number]
+      byConversationPoll: [string, string, string]
       /**
        * The logical id, so an edit or a reaction that arrives for a message
        * outside the open window can still be applied. Envelope ids cannot do
@@ -250,6 +253,14 @@ async function upgradeSchema(
     database.createObjectStore('poll_metadata', {
       keyPath: ['accountId', 'conversationId', 'pollId'],
     })
+  }
+
+  if (oldVersion < 6) {
+    transaction.objectStore('messages').createIndex('byConversationPoll', [
+      'accountId',
+      'conversationId',
+      'pollData.pollId',
+    ])
   }
 
   // Later versions add `if (oldVersion < N) { ... }` branches here, and never

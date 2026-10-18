@@ -2,7 +2,7 @@ import { X } from 'lucide-react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createPortal } from 'react-dom'
-import { useModalLayer } from '../ui/Modal'
+import { useModalLayer } from '../ui/useModalLayer'
 
 export function AvatarViewer({ open, src, label, onClose }: { open: boolean; src: string | null; label: string; onClose: () => void }) {
   const { t } = useTranslation()

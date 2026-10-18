@@ -452,7 +452,7 @@ export function useConversationPolls(
       },
       extraTexts: Object.fromEntries(Object.entries(view.extraTexts).filter(([id]) => id !== optionId)),
     })))
-  }, [account])
+  }, [account, conversationId])
 
   const stop = useCallback(async (pollId: string) => {
     await stopPoll(account, conversationId, pollId)
@@ -460,13 +460,13 @@ export function useConversationPolls(
       ...view,
       item: { ...view.item, closedAt: nowSeconds() },
     } : view))
-  }, [account])
+  }, [account, conversationId])
 
   const remove = useCallback(async (pollId: string) => {
     await deletePoll(account, conversationId, pollId)
     deletedPollIds.current.add(pollId)
     updatePollViews(pollsRef, setPolls, (current) => current.filter((poll) => poll.item.id !== pollId))
-  }, [account])
+  }, [account, conversationId])
 
   return {
     polls: enabled ? polls : [],

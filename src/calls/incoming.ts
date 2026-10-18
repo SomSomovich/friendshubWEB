@@ -31,38 +31,37 @@ export function handleCallSignal(
   account: Account,
   envelope: Envelope,
   payload: CallPayload | null,
-): void {
+): Promise<void> {
   if (payload === null) {
     console.warn('[calls] a call envelope carried no readable payload')
-    return
+    return Promise.resolve()
   }
 
   switch (payload.kind) {
     case 'offer':
-      onOffer(account, envelope, payload)
-      return
+      return onOffer(account, envelope, payload)
     case 'answer':
       onAnswer(payload)
-      return
+      return Promise.resolve()
     case 'ice':
       onIce(payload)
-      return
+      return Promise.resolve()
     case 'hangup':
       onHangup(payload)
-      return
+      return Promise.resolve()
     case 'reject':
       onReject(payload)
-      return
+      return Promise.resolve()
   }
 }
 
-function onOffer(account: Account, envelope: Envelope, payload: CallPayload): void {
+async function onOffer(account: Account, envelope: Envelope, payload: CallPayload): Promise<void> {
   const sdp = payload.sdp
   if (sdp === null || sdp.length === 0) {
     console.warn('[calls] an offer arrived without an SDP')
     return
   }
-  if (hasFinishedIncomingCall(account.id, payload.call_id)) return
+  if (await hasFinishedIncomingCall(account.id, payload.call_id)) return
 
   const busy = activeCall()
   if (busy !== null) {

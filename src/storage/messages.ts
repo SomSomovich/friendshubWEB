@@ -133,16 +133,18 @@ export async function getPollMessageCopies(
   conversationId: string,
 ): Promise<MessageRecord[]> {
   const database = await openDatabase()
-  const index = database.transaction('messages').store.index('byConversation')
-  const lower: [string, string] = [accountId, conversationId]
-  const upper: [string, string, number] = [accountId, conversationId, Number.MAX_SAFE_INTEGER]
+  const index = database.transaction('messages').store.index('byConversationPoll')
   const records: MessageRecord[] = []
-  let cursor = await index.openCursor(IDBKeyRange.bound(lower, upper), 'prev')
+  let cursor = await index.openCursor(IDBKeyRange.lowerBound([accountId, conversationId]))
   while (cursor !== null) {
-    if (cursor.value.pollData !== undefined) records.push(cursor.value)
+    const [cursorAccountId, cursorConversationId] = cursor.key as [string, string, string]
+    if (cursorAccountId !== accountId || cursorConversationId !== conversationId) break
+    records.push(cursor.value)
     cursor = await cursor.continue()
   }
-  return records
+  return records.sort((left, right) =>
+    right.clientTimestamp - left.clientTimestamp || right.envelopeId.localeCompare(left.envelopeId),
+  )
 }
 
 /**

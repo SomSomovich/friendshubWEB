@@ -22,6 +22,7 @@ import { useStore } from 'zustand'
 import { addContact, removeContact } from '../api/contacts'
 import { resolveAvatarUrl } from '../api/avatars'
 import { muteConversation, unmuteConversation } from '../api/conversations'
+import { ApiError } from '../api/errors'
 import { pinMessage as pinOnServer, unpinMessage as unpinOnServer } from '../api/pins'
 import { startCall } from '../calls/manager'
 import { listScheduled } from '../api/scheduled'
@@ -61,6 +62,7 @@ import { describeCause } from '../utils/errors'
 import { ROUTES, conversationSettingsPath } from '../router/paths'
 import { requireAccountStore } from '../state/accountRegistry'
 import { applyDelete, applyEdit, applyReaction } from '../state/messageMutations'
+import { refreshPins } from '../state/pins'
 import { usePendingVoiceStore } from '../state/pendingVoiceStore'
 import { clearConversationHistory, deleteConversationLocally } from '../storage/conversations'
 import { getPinScopes, pinMessage, pinMessageLocally, unpinMessage, unpinMessageLocally } from '../storage/pinned'
@@ -116,24 +118,26 @@ function GroupMembershipGate({ account, conversationId, conversationView }: { ac
   const navigate = useNavigate()
   const store = requireAccountStore(account.id)
   const detail = useConversationDetails(account, conversationId, 'group')
+  const detailNotFound = detail.notFound
+  const reloadDetail = detail.reload
   const [revoked, setRevoked] = useState(false)
 
   useEffect(() => {
-    if (detail.notFound) void store.getState().actions.loadConversations()
-  }, [detail.notFound, store])
+    if (detailNotFound) void store.getState().actions.loadConversations()
+  }, [detailNotFound, store])
 
   useEffect(() => {
-    const refresh = () => detail.reload()
+    const refresh = () => reloadDetail()
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
-  }, [detail.reload])
+  }, [reloadDetail])
 
   const leaveUnavailable = () => {
     setRevoked(true)
     void store.getState().actions.loadConversations()
   }
 
-  if (revoked || detail.notFound) {
+  if (revoked || detailNotFound) {
     return <div className="flex min-h-0 flex-1 flex-col bg-bg">
       <EmptyState icon={ShieldAlert} title={t('conversation.privateUnavailable')}
         action={<Button variant="secondary" onClick={() => { void navigate(ROUTES.app, { replace: true }) }}>{t('chat.back')}</Button>} />
@@ -141,7 +145,7 @@ function GroupMembershipGate({ account, conversationId, conversationView }: { ac
   }
   if (detail.data === null) {
     return <div className="flex min-h-0 flex-1 flex-col bg-bg p-4">
-      {detail.error === null ? <PanelSkeleton /> : <PanelError message={detail.error} onRetry={detail.reload} />}
+      {detail.error === null ? <PanelSkeleton /> : <PanelError message={detail.error} onRetry={reloadDetail} />}
     </div>
   }
 
@@ -858,6 +862,45 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
     }
   }
 
+  function leaveUnavailableConversation(): void {
+    if (onAccessRevoked !== undefined) {
+      onAccessRevoked()
+    } else {
+      void navigate(ROUTES.app, { replace: true })
+    }
+  }
+
+  async function refreshAfterStalePin(): Promise<void> {
+    await store.getState().actions.loadConversations()
+    const current = store.getState()
+    if (current.error !== null) return
+    if (!current.conversations.some((entry) => entry.id === conversationId)) {
+      leaveUnavailableConversation()
+      return
+    }
+    try {
+      await refreshPins(account, conversationId)
+      await pins.refresh()
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 404) {
+        leaveUnavailableConversation()
+      } else {
+        console.warn('[chat] pins could not be refreshed after a stale action', cause)
+      }
+    }
+  }
+
+  function reportPinFailure(cause: unknown): void {
+    report(cause, 'chat.actionFailed')
+    if (cause instanceof ApiError && cause.status === 404) {
+      setPinTarget(null)
+      setPendingUnpin(null)
+      void refreshAfterStalePin().catch((refreshError: unknown) => {
+        console.warn('[chat] conversation access could not be refreshed after a stale pin', refreshError)
+      })
+    }
+  }
+
   async function togglePinScope(scope: 'local' | 'global'): Promise<void> {
     const target = pinTarget
     if (target === null) return
@@ -889,7 +932,7 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
         message: wasPinned ? t('chat.pinned.removed') : t('chat.pinned.added'),
       })
     } catch (cause) {
-      report(cause, 'chat.actionFailed')
+      reportPinFailure(cause)
     } finally {
       setBusy(false)
     }
@@ -916,7 +959,7 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
       setPendingUnpin(null)
       toast.notify({ kind: 'success', message: t('chat.pinned.removed') })
     } catch (cause) {
-      report(cause, 'chat.actionFailed')
+      reportPinFailure(cause)
     } finally {
       setBusy(false)
     }

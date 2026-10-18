@@ -54,6 +54,7 @@ test('poll aggregate and deletion frames decode their IDs, counts and optional c
     pollId: id, conversationId: id,
     counts: [{ optionId: 'option-1', count: 7 }, { optionId: 'option-2', count: 2 }],
     totalVoters: 8, closedAt: 1234, correctOptionId: 'option-1',
+    deletedOptionIds: [], revision: 0,
     extraOptions: [{
       optionId: 'option-3', encryptedMeta: 'AQID', proposedByAccountId: id,
       proposedByDeviceNumber: 7, createdAt: 1200,

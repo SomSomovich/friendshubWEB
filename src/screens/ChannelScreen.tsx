@@ -8,14 +8,14 @@ import { CreatePollDialog } from '../components/chat/CreatePollDialog'
 import { PollCard } from '../components/chat/PollCard'
 import { fileToWebp, MESSAGE_IMAGE } from '../utils/image'
 import { ChannelPostCard } from '../components/conversation/ChannelPostCard'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { canPublish, getChannel } from '../api/channels'
 import { listConversations } from '../api/conversations'
 import { ApiError } from '../api/errors'
 import { resolveAvatarUrl } from '../api/avatars'
-import { createChannelPost, deleteChannelPost, editChannelPost, getChannelPost, getPostDiscussion, listChannelPosts, listPinnedPosts, pinChannelPost, unpinChannelPost, type ChannelPost } from '../api/channel_posts'
+import { createChannelPost, deleteChannelPost, editChannelPost, getChannelPost, getPostDiscussion, listChannelPosts, listPinnedPosts, pinChannelPost, unpinChannelPost, type ChannelPost, type CreatePostInput } from '../api/channel_posts'
 import { ConversationProfileModal } from '../components/profile/ConversationProfileModal'
 import { ScreenHeader } from '../components/layout/ScreenHeader'
 import { Button } from '../components/ui/Button'
@@ -36,6 +36,26 @@ import type { Account } from '../types'
 import { describeCause } from '../utils/errors'
 import { ShieldAlert } from 'lucide-react'
 import { EmptyState } from '../components/ui/EmptyState'
+
+type PendingPostSubmission = { body: string; idempotencyKey: string }
+
+function getIdempotencyKey(
+  pending: { current: PendingPostSubmission | null },
+  input: CreatePostInput,
+): string {
+  const body = JSON.stringify(input)
+  if (pending.current?.body === body) return pending.current.idempotencyKey
+  const idempotencyKey = crypto.randomUUID()
+  pending.current = { body, idempotencyKey }
+  return idempotencyKey
+}
+
+function clearIdempotencyKey(
+  pending: { current: PendingPostSubmission | null },
+  idempotencyKey: string,
+): void {
+  if (pending.current?.idempotencyKey === idempotencyKey) pending.current = null
+}
 
 export function ChannelScreen({ account, conversation }: { account: Account; conversation: ConversationRecord }) {
   const { t } = useTranslation()
@@ -65,9 +85,9 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
     clearCacheOnNotFound: true,
   })
   const cached = useChannelPostsStore((state) => state.feeds[channelFeedKey(account.id, channelId)] ?? EMPTY_CHANNEL_POSTS)
-  const posts = resource.data === null
+  const posts = useMemo(() => resource.data === null
     ? []
-    : [...new Map([...resource.data.posts, ...cached].map((post) => [post.id, post])).values()].sort((a, b) => b.id.localeCompare(a.id))
+    : [...new Map([...resource.data.posts, ...cached].map((post) => [post.id, post])).values()].sort((a, b) => b.id.localeCompare(a.id)), [cached, resource.data])
   const names = useSenderNames(account, posts.filter((post) => post.authorType === 'account').map((post) => post.authorId), 200)
   const [older, setOlder] = useState<{ before: string; done: boolean } | null>(null)
   const [pageError, setPageError] = useState<string | null>(null)
@@ -78,12 +98,14 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
   const [caption, setCaption] = useState('')
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [value, setValue] = useState('')
+  const textPostSubmission = useRef<PendingPostSubmission | null>(null)
+  const attachmentPostSubmission = useRef<PendingPostSubmission | null>(null)
   const [editing, setEditing] = useState<ChannelPost | null>(null)
   const [deleting, setDeleting] = useState<ChannelPost | null>(null)
   const [profileOpen, setProfileOpen] = useState(false)
   const [accessRevoked, setAccessRevoked] = useState(false)
   const [pollComposerOpen, setPollComposerOpen] = useState(false)
-  const [pendingPinnedPostId, setPendingPinnedPostId] = useState<string | null>(null)
+  const pendingPinnedPostId = useRef<string | null>(null)
   const pinnedPostRequest = useRef(false)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
@@ -121,12 +143,13 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
   }, [account.id, accessRevoked, channelId, resource.notFound])
 
   useEffect(() => {
-    if (pendingPinnedPostId === null) return
-    const element = document.getElementById(`channel-post-${pendingPinnedPostId}`)
+    const postId = pendingPinnedPostId.current
+    if (postId === null) return
+    const element = document.getElementById(`channel-post-${postId}`)
     if (!element) return
     element.scrollIntoView({ behavior: 'smooth', block: 'center' })
-    setPendingPinnedPostId(null)
-  }, [pendingPinnedPostId, posts])
+    pendingPinnedPostId.current = null
+  }, [posts])
 
   useEffect(() => () => { pendingFiles.current.forEach(releasePending) }, [])
 
@@ -142,13 +165,31 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
     </div>
   }
 
+  function refreshAfterStaleChannelAction(): void {
+    resource.reload()
+    const store = requireAccountStore(account.id)
+    void store.getState().actions.loadConversations().then(() => {
+      if (!store.getState().conversations.some((entry) => entry.id === channelId)) {
+        setAccessRevoked(true)
+      }
+    }).catch((cause: unknown) => {
+      console.warn('[channel] access could not be refreshed after a stale action', cause)
+    })
+  }
+
   async function mutate(work: () => Promise<void>, rethrow = false): Promise<void> {
     if (lock.current) {
       if (rethrow) throw new Error(t('chat.actionFailed'))
       return
     }
     lock.current = true; setBusy(true)
-    try { await work() } catch (cause) { fail(cause); if (rethrow) throw cause }
+    try { await work() } catch (cause) {
+      fail(cause)
+      if (cause instanceof ApiError && (cause.status === 403 || cause.status === 404)) {
+        refreshAfterStaleChannelAction()
+      }
+      if (rethrow) throw cause
+    }
     finally { lock.current = false; setBusy(false) }
   }
   async function openPinnedPost(post: ChannelPost): Promise<void> {
@@ -161,8 +202,8 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
     pinnedPostRequest.current = true
     try {
       const detail = await getChannelPost(account, post.id)
+      pendingPinnedPostId.current = post.id
       useChannelPostsStore.getState().merge(account.id, channelId, [detail], true)
-      setPendingPinnedPostId(post.id)
     } catch (cause) {
       fail(cause)
     } finally {
@@ -180,7 +221,10 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
         await editChannelPost(account, editing.id, text)
         useChannelPostsStore.getState().merge(account.id, channelId, [{ ...editing, text, editedAt: Math.floor(Date.now() / 1000) }], true)
       } else {
-        const post = await createChannelPost(account, channelId, { text, attachmentIds: [], replyToPostId: null, forwardFrom: null })
+        const input: CreatePostInput = { text, attachmentIds: [], replyToPostId: null, forwardFrom: null }
+        const idempotencyKey = getIdempotencyKey(textPostSubmission, input)
+        const post = await createChannelPost(account, channelId, input, idempotencyKey)
+        clearIdempotencyKey(textPostSubmission, idempotencyKey)
         useChannelPostsStore.getState().merge(account.id, channelId, [post], true)
       }
       if (!editing) setValue('')
@@ -189,10 +233,12 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
     }, true)
   }
   function replaceFiles(next: PendingAttachment[]): void {
+    attachmentPostSubmission.current = null
     pendingFiles.current = next
     setFiles(next)
   }
   function clearFiles(): void {
+    attachmentPostSubmission.current = null
     pendingFiles.current.forEach(releasePending)
     replaceFiles([]); uploads.current.clear(); setCaption(''); setUploadError(null); setProgress(null)
   }
@@ -228,7 +274,10 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
           }
           attachmentIds.push(id)
         }
-        const post = await createChannelPost(account, channelId, { text, attachmentIds, replyToPostId: null, forwardFrom: null })
+        const input: CreatePostInput = { text, attachmentIds, replyToPostId: null, forwardFrom: null }
+        const idempotencyKey = getIdempotencyKey(attachmentPostSubmission, input)
+        const post = await createChannelPost(account, channelId, input, idempotencyKey)
+        clearIdempotencyKey(attachmentPostSubmission, idempotencyKey)
         useChannelPostsStore.getState().merge(account.id, channelId, [post], true)
         requireAccountStore(account.id).setState((state) => ({ messagesVersion: state.messagesVersion + 1 }))
         clearFiles()
@@ -288,6 +337,7 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
             }
           }) }}
           onEdit={() => setEditing(post)}
+          onStaleAccess={refreshAfterStaleChannelAction}
           onTogglePin={() => { void mutate(async () => {
             if (post.pinnedAt) await unpinChannelPost(account, post.id); else await pinChannelPost(account, post.id)
             useChannelPostsStore.getState().merge(account.id, channelId, [{ ...post, pinnedAt: post.pinnedAt ? null : Math.floor(Date.now() / 1000) }], true)
@@ -301,7 +351,10 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
       </div>
     </div>
     {canPost || editing ? <MessageComposer key={editing?.id ?? 'new-message'}
-      initialDraft={value} onDraftChange={editing ? undefined : setValue}
+      initialDraft={value} onDraftChange={editing ? undefined : (next) => {
+        if (next !== value) textPostSubmission.current = null
+        setValue(next)
+      }}
       editing={editing ? { envelopeId: editing.id, text: editing.text } : null}
       onCancelEdit={() => setEditing(null)} onSubmitEdit={submit} onSend={submit}
       onPickFile={addFile} onVoiceRecorded={(blob, name) => {
@@ -314,7 +367,10 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
         }
       }} disabled={busy || resource.data === null} focusToken={0} onTyping={() => {}}
       onCreatePoll={canPost ? () => setPollComposerOpen(true) : undefined} /> : null}
-    <AttachmentComposer open={files.length > 0} attachments={files} caption={caption} onCaptionChange={setCaption}
+    <AttachmentComposer open={files.length > 0} attachments={files} caption={caption} onCaptionChange={(next) => {
+      if (next !== caption) attachmentPostSubmission.current = null
+      setCaption(next)
+    }}
       onToggleCompress={(id, compress) => replaceFiles(pendingFiles.current.map((file) => file.id === id ? { ...file, compress } : file))}
       onRemove={(id) => {
         const file = pendingFiles.current.find((entry) => entry.id === id)
