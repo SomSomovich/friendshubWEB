@@ -68,6 +68,7 @@ export type ActiveCall = {
 
 export type CallInit = {
   account: Account
+  callId?: string
   peerAccountId: string
   peerName: string | null
   conversationId: string | null
@@ -78,6 +79,21 @@ export type CallInit = {
 }
 
 let current: ActiveCall | null = null
+const finishedIncomingCalls = new Map<string, number>()
+const FINISHED_CALL_RETENTION_MS = 24 * 60 * 60_000
+const MAX_FINISHED_CALLS = 512
+
+function incomingCallKey(accountId: string, callId: string): string {
+  return `${accountId}:${callId}`
+}
+
+export function hasFinishedIncomingCall(accountId: string, callId: string): boolean {
+  const cutoff = Date.now() - FINISHED_CALL_RETENTION_MS
+  for (const [key, finishedAt] of finishedIncomingCalls) {
+    if (finishedAt < cutoff) finishedIncomingCalls.delete(key)
+  }
+  return finishedIncomingCalls.has(incomingCallKey(accountId, callId))
+}
 
 /** The call in progress, for the modules that drive it. */
 export function activeCall(): ActiveCall | null {
@@ -87,9 +103,9 @@ export function activeCall(): ActiveCall | null {
 export function beginCall(init: CallInit): ActiveCall {
   const call: ActiveCall = {
     account: init.account,
-    // v7, like every other identifier this client mints: the contract asks for
-    // it and the ordering it carries costs nothing.
-    callId: uuidV7(),
+    // Outgoing calls mint a v7 ID; incoming calls retain the caller's ID so
+    // both sides address the same signalling exchange.
+    callId: init.callId ?? uuidV7(),
     peerAccountId: init.peerAccountId,
     peerName: init.peerName,
     conversationId: init.conversationId,
@@ -187,6 +203,14 @@ export function finish(call: ActiveCall, status: CallStatus | null): void {
     return
   }
   current = null
+  if (call.direction === 'incoming') {
+    finishedIncomingCalls.set(incomingCallKey(call.account.id, call.callId), Date.now())
+    while (finishedIncomingCalls.size > MAX_FINISHED_CALLS) {
+      const oldest = finishedIncomingCalls.keys().next().value
+      if (oldest === undefined) break
+      finishedIncomingCalls.delete(oldest)
+    }
+  }
 
   stopRing(call)
   clearAnswerTimeout(call)

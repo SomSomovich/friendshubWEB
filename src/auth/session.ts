@@ -10,7 +10,7 @@ import {
 } from '../api/auth'
 import { registerThisDevice, revokeRegisteredDevice, uploadInitialPrekeys, type DeviceRegistration } from '../crypto/account'
 import { persistSnapshot, restoreSnapshot } from '../crypto/snapshot'
-import { destroyAccountStore, getAccountStore } from '../state/accountRegistry'
+import { destroyAccountStore, refreshAccountStore } from '../state/accountRegistry'
 import { usePendingVoiceStore } from '../state/pendingVoiceStore'
 import { DEVICE_LABEL, connectedAccountId, disconnectConnection } from '../state/connection'
 import { useUiStore } from '../state/uiStore'
@@ -297,7 +297,7 @@ async function finishSession(fhNumber: string, session: BoundSession): Promise<P
   await saveAccount(account)
   await setSetting(deviceNumberSettingKey(fhNumber), String(account.deviceNumber))
   sessionStorage.removeItem(PENDING_DEVICE_KEY)
-  getAccountStore(account)
+  refreshAccountStore(account)
   useUiStore.getState().setActiveAccount(account.id)
   return account
 }

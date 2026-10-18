@@ -14,6 +14,7 @@ import { playNotificationSound } from '../utils/notificationSound'
 
 export type IncomingNotice = {
   accountId: string
+  conversationId: string
   /** The conversation's name, as a person reads it. */
   title: string
   body: string
@@ -34,10 +35,9 @@ export async function announceIncoming(notice: IncomingNotice): Promise<void> {
     return
   }
 
-  if (!prefs.enabled) {
-    return
+  if (prefs.enabled) {
+    playNotificationSound(prefs.sound)
   }
-  playNotificationSound(prefs.sound)
 
   // Only when the tab is in the background: a system banner for a message the
   // reader is already looking at is noise.
@@ -51,7 +51,7 @@ export async function announceIncoming(notice: IncomingNotice): Promise<void> {
       icon: '/pwa-icons/pwa-192x192.png',
       // One notification per conversation, replaced rather than stacked: ten
       // banners from one busy group is not a notification, it is a flood.
-      tag: notice.accountId,
+      tag: `${notice.accountId}:${notice.conversationId}`,
     })
     notification.onclick = () => {
       window.focus()

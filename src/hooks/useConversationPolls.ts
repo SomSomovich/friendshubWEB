@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
@@ -11,6 +12,7 @@ import {
   addPollOption,
   deletePoll,
   deletePollOption,
+  getPoll,
   listPolls,
   stopPoll,
   votePoll,
@@ -21,12 +23,14 @@ import { createConversationPoll, decryptPollMetadata, encryptPollOption, type Cr
 import { runReceiveWork } from '../crypto/receiveQueue'
 import type { MessageRecord } from '../storage/db'
 import type { Account } from '../types'
-import { getActiveClientOrNull } from '../ws/activeClient'
+import { getActiveClientOrNull, subscribeActiveClient } from '../ws/activeClient'
 import { describeCause } from '../utils/errors'
 import { applyPollAggregate, parsePollMetadata, parsePollOptionText } from '../utils/polls'
 import { uuidV7 } from '../utils/uuid'
 import { nowSeconds } from '../utils/time'
 import type { HistoryCursor } from '../api/pagination'
+import { getPollOptionText, savePollOptionText } from '../storage/pollOptionTexts'
+import { getPollMetadata, savePollMetadata } from '../storage/pollMetadata'
 
 export type PollView = {
   item: PollItem
@@ -77,9 +81,12 @@ export function useConversationPolls(
   const [error, setError] = useState<string | null>(null)
   const pollsRef = useRef(polls)
   const latestRevision = useRef(new Map<string, number>())
+  const deletedPollIds = useRef(new Set<string>())
+  const voteGenerations = useRef(new Map<string, number>())
   const fallbackMessages = useRef(messages)
   const mounted = useRef(true)
   const loadingOlderRef = useRef(false)
+  const client = useSyncExternalStore(subscribeActiveClient, getActiveClientOrNull, getActiveClientOrNull)
 
   useEffect(() => { fallbackMessages.current = messages }, [messages])
   useEffect(() => {
@@ -100,12 +107,24 @@ export function useConversationPolls(
         item.correctOptionId != null && deleted.has(item.correctOptionId) ? null : item.correctOptionId,
     }
     let metadata = retainedMetadata ?? null
+    if (metadata === null) {
+      try {
+        metadata = await getPollMetadata(account.id, conversationId, currentItem.id, currentItem.encryptedMeta)
+      } catch (cause) {
+        console.warn('[polls] could not read cached poll metadata', cause)
+      }
+    }
     const envelopeCopy = fallbackMessages.current.find((message) => message.pollData?.pollId === currentItem.id)?.pollData
     if (metadata === null && envelopeCopy !== undefined) {
       metadata = {
         title: envelopeCopy.title,
         description: envelopeCopy.description,
         options: envelopeCopy.options,
+      }
+      try {
+        await savePollMetadata(account.id, conversationId, currentItem.id, currentItem.encryptedMeta, metadata)
+      } catch (cause) {
+        console.warn('[polls] could not cache poll data from the envelope', cause)
       }
     }
     if (metadata === null && typeof currentItem.creatorAccountId === 'string' && typeof currentItem.creatorDeviceNumber === 'number') {
@@ -116,6 +135,13 @@ export function useConversationPolls(
           currentItem.creatorDeviceNumber,
           currentItem.encryptedMeta,
         ))
+        if (metadata !== null) {
+          try {
+            await savePollMetadata(account.id, conversationId, currentItem.id, currentItem.encryptedMeta, metadata)
+          } catch (cause) {
+            console.warn('[polls] could not cache decrypted poll metadata', cause)
+          }
+        }
       } catch (cause) {
         console.warn('[polls] could not decrypt poll metadata', cause)
       }
@@ -124,7 +150,24 @@ export function useConversationPolls(
     const extraTexts: Record<string, string | null> = {}
     for (const option of currentItem.extraOptions) {
       extraTexts[option.optionId] = null
+      let cachedText: string | null = null
+      try {
+        cachedText = await getPollOptionText(
+          account.id,
+          conversationId,
+          currentItem.id,
+          option.optionId,
+          option.encryptedMeta,
+        )
+      } catch (cause) {
+        console.warn('[polls] could not read a cached proposed option', cause)
+      }
+      if (cachedText !== null) {
+        extraTexts[option.optionId] = cachedText
+        continue
+      }
       if (typeof option.proposedByAccountId !== 'string' || typeof option.proposedByDeviceNumber !== 'number') continue
+      let text: string | null
       try {
         const value = await decryptPollMetadata(
           account,
@@ -132,9 +175,18 @@ export function useConversationPolls(
           option.proposedByDeviceNumber,
           option.encryptedMeta,
         )
-        extraTexts[option.optionId] = parsePollOptionText(value)
+        text = parsePollOptionText(value)
       } catch (cause) {
         console.warn('[polls] could not decrypt a proposed option', cause)
+        continue
+      }
+      extraTexts[option.optionId] = text
+      if (text !== null) {
+        try {
+          await savePollOptionText(account.id, conversationId, currentItem.id, option.optionId, option.encryptedMeta, text)
+        } catch (cause) {
+          console.warn('[polls] could not cache a decrypted proposed option', cause)
+        }
       }
     }
     return {
@@ -144,13 +196,14 @@ export function useConversationPolls(
         : { ...metadata, options: metadata.options.filter((option) => !deleted.has(option.id)) },
       extraTexts,
     }
-  }, [account])
+  }, [account, conversationId])
 
   const applySnapshots = useCallback((snapshots: PollView[]) => {
     updatePollViews(pollsRef, setPolls, (current) => {
       const byId = new Map(current.map((poll) => [poll.item.id, poll]))
       for (const snapshot of snapshots) {
         const id = snapshot.item.id
+        if (deletedPollIds.current.has(id)) continue
         const currentPoll = byId.get(id)
         const currentRevision = Math.max(
           latestRevision.current.get(id) ?? -1,
@@ -182,6 +235,20 @@ export function useConversationPolls(
       return sortPollViews([...byId.values()])
     })
   }, [])
+
+  const applyVoteResult = useCallback((snapshot: PollView, generation: number) => {
+    const pollId = snapshot.item.id
+    if (voteGenerations.current.get(pollId) !== generation || deletedPollIds.current.has(pollId)) return
+    applySnapshots([snapshot])
+    updatePollViews(pollsRef, setPolls, (current) => current.map((poll) => {
+      if (poll.item.id !== pollId) return poll
+      const deleted = new Set([
+        ...(poll.item.deletedOptionIds ?? []),
+        ...(snapshot.item.deletedOptionIds ?? []),
+      ])
+      return { ...poll, item: { ...poll.item, myVotes: snapshot.item.myVotes.filter((id) => !deleted.has(id)) } }
+    }))
+  }, [applySnapshots])
 
   const fetchPolls = useCallback(async (before?: HistoryCursor): Promise<PollPage> => {
     if (!enabled) return { polls: [], cursor: null, hasOlder: false }
@@ -264,7 +331,6 @@ export function useConversationPolls(
 
   useEffect(() => {
     if (!enabled) return
-    const client = getActiveClientOrNull()
     if (client === null) return
     const detachUpdated = client.on('pollUpdated', (event) => {
       if (event.conversationId !== conversationId) return
@@ -287,17 +353,25 @@ export function useConversationPolls(
         existing.extraTexts[option.optionId] ?? null,
       ]))
       applySnapshots([{ ...existing, item: updated, extraTexts: visibleExtraTexts }])
-      void runReceiveWork(account.id, () => hydrate(updated, existing.metadata))
-        .then((next) => { if (mounted.current) applySnapshots([next]) })
+      void getPoll(account, event.pollId)
+        .then((snapshot) => {
+          if (snapshot.revision < event.revision) {
+            void reload()
+            return null
+          }
+          return runReceiveWork(account.id, () => hydrate(snapshot, existing.metadata))
+        })
+        .then((next) => { if (next !== null && mounted.current) applySnapshots([next]) })
         .catch((cause: unknown) => console.warn('[polls] could not apply an update', cause))
     })
     const detachDeleted = client.on('pollDeleted', (event) => {
       if (event.conversationId === conversationId) {
+        deletedPollIds.current.add(event.pollId)
         updatePollViews(pollsRef, setPolls, (current) => current.filter((poll) => poll.item.id !== event.pollId))
       }
     })
     return () => { detachUpdated(); detachDeleted() }
-  }, [account.id, applySnapshots, conversationId, enabled, hydrate, reload])
+  }, [account, account.id, applySnapshots, client, conversationId, enabled, hydrate, reload])
 
   useEffect(() => {
     const availableCopies = new Set(messages.flatMap((message) => message.pollData ? [message.pollData.pollId] : []))
@@ -315,6 +389,11 @@ export function useConversationPolls(
 
   const create = useCallback(async (metadata: PollMetadata, settings: PollDraftSettings): Promise<CreatedPoll> => {
     const created = await createConversationPoll(account, conversationId, metadata, settings)
+    try {
+      await savePollMetadata(account.id, conversationId, created.item.id, created.item.encryptedMeta, metadata)
+    } catch (cause) {
+      console.warn('[polls] could not cache locally authored poll metadata', cause)
+    }
     const view: PollView = { item: created.item, metadata, extraTexts: {} }
     applySnapshots([view])
     return created
@@ -322,15 +401,22 @@ export function useConversationPolls(
 
   const vote = useCallback(async (pollId: string, optionIds: string[]) => {
     const current = pollsRef.current.find((poll) => poll.item.id === pollId)
+    const generation = (voteGenerations.current.get(pollId) ?? 0) + 1
+    voteGenerations.current.set(pollId, generation)
     const item = await votePoll(account, conversationId, pollId, optionIds)
     const next = await runReceiveWork(account.id, () => hydrate(item, current?.metadata))
-    applySnapshots([next])
-  }, [account, applySnapshots, hydrate])
+    applyVoteResult(next, generation)
+  }, [account, applyVoteResult, conversationId, hydrate])
 
   const proposeOption = useCallback(async (pollId: string, text: string) => {
     const encryptedMeta = await encryptPollOption(account, conversationId, text)
     const optionId = uuidV7().replaceAll('-', '')
     await addPollOption(account, conversationId, pollId, optionId, encryptedMeta)
+    try {
+      await savePollOptionText(account.id, conversationId, pollId, optionId, encryptedMeta, text)
+    } catch (cause) {
+      console.warn('[polls] could not cache a locally proposed option', cause)
+    }
     updatePollViews(pollsRef, setPolls, (current) => current.map((view) => {
       if (view.item.id !== pollId) return view
       if (view.item.extraOptions?.some((option) => option.optionId === optionId)) return view
@@ -378,6 +464,7 @@ export function useConversationPolls(
 
   const remove = useCallback(async (pollId: string) => {
     await deletePoll(account, conversationId, pollId)
+    deletedPollIds.current.add(pollId)
     updatePollViews(pollsRef, setPolls, (current) => current.filter((poll) => poll.item.id !== pollId))
   }, [account])
 

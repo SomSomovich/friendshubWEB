@@ -11,15 +11,15 @@ export type PinnedBannerProps = {
   index: number
   onSelect: (index: number) => void
   onJump: (message: MessageRecord) => void
-  /** Hides the banner in this conversation; remembered locally. */
-  onHide: () => void
+  /** Opens a confirmation before removing the active pin. */
+  onUnpin: (message: MessageRecord) => void
 }
 
 /**
  * The strip under the header that cycles through pinned messages.
  *
- * Pinning is local, so this is the only place a pin is ever visible — without
- * the banner, pinned messages would be a setting with no effect.
+ * The banner cycles through pins from both scopes; the close control asks
+ * before removing the active message from its pin scopes.
  */
 export function PinnedBanner({
   pins,
@@ -27,7 +27,7 @@ export function PinnedBanner({
   index,
   onSelect,
   onJump,
-  onHide,
+  onUnpin,
 }: PinnedBannerProps) {
   const { t } = useTranslation()
   const current = pins[index]
@@ -86,9 +86,11 @@ export function PinnedBanner({
 
       <button
         type="button"
-        aria-label={t('chat.pinned.hide')}
-        title={t('chat.pinned.hide')}
-        onClick={onHide}
+        aria-label={t('chat.menu.unpin')}
+        title={t('chat.menu.unpin')}
+        onClick={() => {
+          onUnpin(current)
+        }}
         className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-muted hover:bg-bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
       >
         <X className="size-4" aria-hidden />

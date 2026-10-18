@@ -4,12 +4,11 @@ import { requireAccountStore } from '../state/accountRegistry'
 import type { MessageRecord } from '../storage/db'
 import { getMessageByMessageId } from '../storage/messages'
 import { listVisiblePinned } from '../storage/pinned'
-import { loadPinnedBannerHidden, setPinnedBannerHidden } from '../storage/read_state'
 import { refreshPins } from '../state/pins'
 import type { Account } from '../types'
 
 /**
- * The pinned messages of one conversation, and whether the banner is showing.
+ * The pinned messages of one conversation.
  *
  * Pins are their own store rather than a flag on the message window: a pin made
  * last week would fall out of the loaded page and vanish from the banner, which
@@ -19,12 +18,19 @@ import type { Account } from '../types'
 
 export type PinnedMessages = {
   pins: MessageRecord[]
-  /** Which pin the banner is showing. */
+  /** Which pin is on screen. */
   index: number
   setIndex: (index: number) => void
-  /** True once the user closed the banner in this conversation. */
-  hidden: boolean
-  hide: () => void
+  /** Reloads the pin list after a local or global pin operation. */
+  refresh: () => Promise<void>
+}
+
+async function readPinnedMessages(accountId: string, conversationId: string): Promise<MessageRecord[]> {
+  const records = await listVisiblePinned(accountId, conversationId)
+  const messages = await Promise.all(
+    records.map((record) => getMessageByMessageId(accountId, conversationId, record.messageId)),
+  )
+  return messages.filter((message): message is MessageRecord => message !== null)
 }
 
 export function usePins(account: Account, conversationId: string): PinnedMessages {
@@ -35,10 +41,17 @@ export function usePins(account: Account, conversationId: string): PinnedMessage
 
   const [pins, setPins] = useState<MessageRecord[]>([])
   const [index, setIndex] = useState(0)
-  const [hidden, setHidden] = useState(false)
 
   /** The conversation whose pins are already in the cache. */
   const syncedRef = useRef<string | null>(null)
+
+  const refresh = useCallback(async () => {
+    try {
+      setPins(await readPinnedMessages(account.id, conversationId))
+    } catch (error) {
+      console.warn('[pins] the local pin list could not be read', error)
+    }
+  }, [account.id, conversationId])
 
   // Reading the cache is what every render needs; asking the server is worth one
   // round trip per conversation, not one per message.
@@ -47,43 +60,28 @@ export function usePins(account: Account, conversationId: string): PinnedMessage
 
     void (async () => {
       if (syncedRef.current !== conversationId) {
-        syncedRef.current = conversationId
         await refreshPins(account, conversationId).catch((error: unknown) => {
           // The cache is still worth showing; the next open tries again.
           console.warn('[pins] the server list could not be read', error)
         })
+        syncedRef.current = conversationId
       }
 
-      const [records, preferences] = await Promise.all([
-        listVisiblePinned(account.id, conversationId),
-        loadPinnedBannerHidden(account.id),
-      ])
-      const messages = await Promise.all(
-        records.map((record) => getMessageByMessageId(account.id, conversationId, record.messageId)),
-      )
-
-      if (cancelled) {
-        return
+      const messages = await readPinnedMessages(account.id, conversationId)
+      if (!cancelled) {
+        setPins(messages)
       }
-      setPins(messages.filter((message): message is MessageRecord => message !== null))
-      setHidden(preferences[conversationId] !== undefined)
-    })()
+    })().catch((error: unknown) => {
+      console.warn('[pins] the local pin list could not be read', error)
+    })
 
     return () => {
       cancelled = true
     }
-  }, [account, conversationId, messagesVersion])
-
-  const hide = useCallback(() => {
-    setHidden(true)
-    setIndex(0)
-    void setPinnedBannerHidden(account.id, conversationId, true).catch((error: unknown) => {
-      console.warn('[chat] the banner preference could not be saved', error)
-    })
-  }, [account.id, conversationId])
+  }, [account, account.id, conversationId, messagesVersion])
 
   // A banner pointing past the end of a shorter list would render nothing at all.
   const safeIndex = pins.length === 0 ? 0 : Math.min(index, pins.length - 1)
 
-  return { pins, index: safeIndex, setIndex, hidden, hide }
+  return { pins, index: safeIndex, setIndex, refresh }
 }

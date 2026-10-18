@@ -56,6 +56,9 @@ export function statusFor(
   if (message.status === 'scheduled') {
     return 'scheduled'
   }
+  if (message.status === 'unconfirmed') {
+    return 'unconfirmed'
+  }
   if (
     message.senderAccountId === selfAccountId &&
     isMessageRead(message.serverTimestamp, readWatermark)

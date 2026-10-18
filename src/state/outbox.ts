@@ -1,5 +1,8 @@
 import { nowSeconds } from '../utils/time'
-import { getSetting, setSetting } from '../storage/settings'
+import { getSetting, updateSetting } from '../storage/settings'
+import { openDatabase, type MessageRecord } from '../storage/db'
+
+const activeFlushes = new Map<string, Promise<void>>()
 
 /**
  * Messages written while there was no connection to send them over.
@@ -17,6 +20,8 @@ export type OutboxItem = {
   plaintext: string
   /** When the message was written, which is what its payload will carry. */
   createdAt: number
+  /** Stable logical message id retained across uncertain upload retries. */
+  messageId?: string
   queuedAt: number
 }
 
@@ -26,6 +31,10 @@ function key(accountId: string): string {
 
 export async function listOutbox(accountId: string): Promise<OutboxItem[]> {
   const raw = await getSetting(key(accountId))
+  return parseOutbox(raw)
+}
+
+function parseOutbox(raw: string | null): OutboxItem[] {
   if (raw === null) {
     return []
   }
@@ -43,17 +52,67 @@ export async function listOutbox(accountId: string): Promise<OutboxItem[]> {
 }
 
 export async function enqueue(accountId: string, item: Omit<OutboxItem, 'queuedAt'>): Promise<void> {
-  const queue = await listOutbox(accountId)
-  queue.push({ ...item, queuedAt: nowSeconds() })
-  await setSetting(key(accountId), JSON.stringify(queue))
+  await updateSetting(key(accountId), (raw) => {
+    const queue = parseOutbox(raw)
+    queue.push({ ...item, queuedAt: nowSeconds() })
+    return JSON.stringify(queue)
+  })
+}
+
+/** Stores the offline placeholder and its queue entry in one IndexedDB commit. */
+export async function enqueueWithPlaceholder(
+  accountId: string,
+  item: Omit<OutboxItem, 'queuedAt'>,
+  placeholder: MessageRecord,
+): Promise<void> {
+  const database = await openDatabase()
+  const transaction = database.transaction(['messages', 'settings'], 'readwrite')
+  const settings = transaction.objectStore('settings')
+  const queueSettingKey = key(accountId)
+  const done = transaction.done
+  try {
+    const current = await settings.get(queueSettingKey)
+    const queue = parseOutbox(current?.value ?? null)
+    queue.push({ ...item, queuedAt: nowSeconds() })
+    await Promise.all([
+      transaction.objectStore('messages').put(placeholder),
+      settings.put({ key: queueSettingKey, value: JSON.stringify(queue) }),
+    ])
+    await done
+  } catch (error) {
+    await done.catch(() => {})
+    throw error
+  }
 }
 
 export async function removeFromOutbox(accountId: string, id: string): Promise<void> {
-  const queue = await listOutbox(accountId)
-  await setSetting(
-    key(accountId),
-    JSON.stringify(queue.filter((item) => item.id !== id)),
+  await updateSetting(key(accountId), (raw) =>
+    JSON.stringify(parseOutbox(raw).filter((item) => item.id !== id)),
   )
+}
+
+export async function setOutboxMessageId(accountId: string, id: string, messageId: string): Promise<void> {
+  await updateSetting(key(accountId), (raw) => JSON.stringify(
+    parseOutbox(raw).map((item) => item.id === id ? { ...item, messageId } : item),
+  ))
+}
+
+/** Deduplicates same-tab flushes and serializes them across browser tabs. */
+export function runOutboxFlush(accountId: string, work: () => Promise<void>): Promise<void> {
+  const existing = activeFlushes.get(accountId)
+  if (existing !== undefined) return existing
+
+  let flush: Promise<void>
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    flush = navigator.locks.request(`friendshub_outbox_${accountId}`, () => work())
+  } else {
+    flush = Promise.resolve().then(work)
+  }
+  const tracked = flush.finally(() => {
+    if (activeFlushes.get(accountId) === tracked) activeFlushes.delete(accountId)
+  })
+  activeFlushes.set(accountId, tracked)
+  return tracked
 }
 
 function isOutboxItem(value: unknown): value is OutboxItem {
@@ -66,6 +125,7 @@ function isOutboxItem(value: unknown): value is OutboxItem {
     typeof candidate.conversationId === 'string' &&
     typeof candidate.plaintext === 'string' &&
     typeof candidate.createdAt === 'number' &&
-    typeof candidate.queuedAt === 'number'
+    typeof candidate.queuedAt === 'number' &&
+    (candidate.messageId === undefined || typeof candidate.messageId === 'string')
   )
 }

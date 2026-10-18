@@ -25,6 +25,13 @@ export function getAccountStore(account: Account): StoreApi<AccountStore> {
   return store
 }
 
+/** Updates a signed-in account's credentials while retaining its existing history. */
+export function refreshAccountStore(account: Account): StoreApi<AccountStore> {
+  const store = getAccountStore(account)
+  store.getState().actions.refreshAccountContext(account)
+  return store
+}
+
 /**
  * The store for an account, when the caller knows one must exist — the bootstrap
  * creates one for every stored account, so a screen with an active account

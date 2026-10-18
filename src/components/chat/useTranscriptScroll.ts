@@ -215,6 +215,18 @@ export function useTranscriptScroll(
       const following = distanceFromBottom < BOTTOM_THRESHOLD_PX
       followingRef.current = following
 
+      // Keep the prepend anchor in step with the reader's actual position. The
+      // next page may finish long after this scroll event and must compensate
+      // from the viewport that existed immediately before it was inserted.
+      const previous = previousRef.current
+      if (previous !== null && previous.first === firstId && previous.last === lastId) {
+        previousRef.current = {
+          ...previous,
+          height: container.scrollHeight,
+          top: container.scrollTop,
+        }
+      }
+
       // Guarded so a scroll does not re-render the whole transcript per frame.
       if (jumpRef.current === following) {
         jumpRef.current = !following
@@ -225,7 +237,7 @@ export function useTranscriptScroll(
         requestOlder()
       }
     })
-  }, [scrollRef, requestOlder])
+  }, [scrollRef, requestOlder, firstId, lastId])
 
   return { handleScroll, showJump, scrollToBottom, registerNode, scrollToMessage }
 }

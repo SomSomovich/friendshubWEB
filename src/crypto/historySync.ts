@@ -15,6 +15,7 @@ import type { HistoryRequestEvent } from '../ws/events'
 import { pairwise } from './envelopes'
 import { assembleHistoryChunk, clearHistoryFragments, historyChunks, type HistoryChunk } from './historyProtocol'
 import { encodePayload, isRecord, parseKnownPayload, toDomainForward, toDomainReply, toWireForward, toWireReply } from './payloads'
+import { parsePollMetadata } from '../utils/polls'
 import { persistSnapshot } from './snapshot'
 
 export async function sendHistory(account: Account, request: HistoryRequestEvent, client: WsClient, runSerial: (work: () => Promise<void>) => Promise<void>): Promise<void> {
@@ -47,7 +48,7 @@ export async function sendHistory(account: Account, request: HistoryRequestEvent
       const page = await getHistoryMessagePage(account.id, conversationId, after)
       if (page.length === 0) break
       for (const message of page) {
-        if (message.plaintext === null || message.status === 'sending' || message.status === 'failed' || sentMessages.has(message.messageId)) continue
+        if (message.plaintext === null || message.status === 'sending' || message.status === 'unconfirmed' || message.status === 'failed' || sentMessages.has(message.messageId)) continue
         sentMessages.add(message.messageId)
         for (const attachmentId of message.attachments) {
           if (attachments.has(attachmentId)) continue
@@ -60,6 +61,15 @@ export async function sendHistory(account: Account, request: HistoryRequestEvent
           })
         }
         await sendItem(conversationId, 'message', message.messageId, {
+          ...(message.pollData === undefined ? {} : {
+            format_version: 2,
+            poll_data: {
+              poll_id: message.pollData.pollId,
+              title: message.pollData.title,
+              description: message.pollData.description,
+              options: message.pollData.options,
+            },
+          }),
           message: { kind: 'message', message_id: message.messageId, text: message.plaintext,
             reply_to: toWireReply(message.replyTo), forward_from: toWireForward(message.forwardFrom),
             attachment_ids: message.attachments, created_at: message.clientTimestamp },
@@ -86,6 +96,20 @@ export function clearHistoryTransfers(accountId: string): void {
 
 function timestamp(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function historyPollData(item: Record<string, unknown>): MessageRecord['pollData'] | undefined {
+  if (item['format_version'] === undefined) return undefined
+  if (item['format_version'] !== 2 || !isRecord(item['poll_data'])) throw new Error('invalid history format version')
+  const data = item['poll_data']
+  if (typeof data['poll_id'] !== 'string' || !isUuid(data['poll_id'])) throw new Error('invalid historical poll id')
+  const metadata = parsePollMetadata({
+    title: data['title'],
+    description: data['description'],
+    options: data['options'],
+  })
+  if (metadata === null) throw new Error('invalid historical poll metadata')
+  return { pollId: data['poll_id'], ...metadata }
 }
 
 /** Only an authenticated own-device SYNC envelope may import historical authors. */
@@ -140,6 +164,7 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
     !Array.isArray(item.reactions) || item.reactions.length > 5000 ||
     !payload.attachment_ids.every(isUuid)
   ) throw new Error('invalid history message')
+  const pollData = historyPollData(item)
   const reactions: Reaction[] = item.reactions.map((reaction: unknown) => {
     if (!isRecord(reaction) || typeof reaction.actor_id !== 'string' || !isUuid(reaction.actor_id) ||
       typeof reaction.emoji !== 'string' || [...reaction.emoji].length > 16 || !timestamp(reaction.created_at)) throw new Error('invalid history reaction')
@@ -161,6 +186,7 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
     decryptedAt: nowSeconds(), attachments: payload.attachment_ids, replyTo: toDomainReply(payload.reply_to),
     forwardFrom: toDomainForward(payload.forward_from), editedAt: item.edited_at as number | null,
     reactions, isPinned: false, status: 'sent' }
+  if (pollData !== undefined) message.pollData = pollData
   await saveMessage(message)
   finishItem()
   progress.touch(account.id, envelope.senderDeviceNumber, conversationId, 1)

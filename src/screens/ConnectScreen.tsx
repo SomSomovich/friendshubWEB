@@ -1,6 +1,6 @@
 import { Check, Loader2 } from 'lucide-react'
 import type { ParseKeys } from 'i18next'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { connectAccount, type ConnectStep } from '../auth/session'
@@ -40,20 +40,11 @@ export function ConnectScreen() {
    * so without it a link followed by a stranger ends on the conversation list.
    */
   const next = redirectTarget(location.state, ROUTES.app)
-  // Guards against React's development double-invocation running the whole
-  // device initialisation twice.
-  const startedRef = useRef(false)
-
   useEffect(() => {
     if (account === null) {
       void navigate(ROUTES.login, { replace: true })
       return
     }
-    if (startedRef.current) {
-      return
-    }
-    startedRef.current = true
-
     let cancelled = false
     setError(null)
 

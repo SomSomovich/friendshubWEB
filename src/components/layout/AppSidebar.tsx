@@ -78,7 +78,7 @@ export function AppSidebar() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col">
-        {account === null ? null : <ChatList account={account} query={query} />}
+        {account === null ? null : <ChatList key={account.id} account={account} query={query} />}
       </div>
 
       {/* Kept here as well as in Settings: the theme must be reachable before

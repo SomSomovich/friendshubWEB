@@ -1,7 +1,9 @@
 import { receiveHistoryChunk } from '../crypto/historySync'
+import { persistSnapshot } from '../crypto/snapshot'
 import { useHistorySyncStore } from './historySyncStore'
 import type { CallPayload, EditPayload, MessagePayload, PollPayload, ReactionPayload } from '../crypto/payloads'
-import { buildMessageRecord, handleEnvelope } from '../crypto/receive'
+import { buildMessageRecord, handleEnvelope, type ReceivedEnvelope } from '../crypto/receive'
+import { setAttachmentKey } from '../storage/attachments'
 import type { MessageRecord } from '../storage/db'
 import {
   deleteMessage,
@@ -44,13 +46,35 @@ export type EnvelopeApplyContext = {
   ack: (envelopeId: string) => Promise<void>
 }
 
+// A local commit can fail after decryption has advanced a ratchet. Keep the
+// decoded event until it has been committed and acknowledged so a redelivery in
+// this page retries storage instead of decrypting the same ciphertext again.
+const pendingReceived = new Map<string, ReceivedEnvelope>()
+
 export async function applyReceivedEnvelope(
   envelope: Envelope,
   context: EnvelopeApplyContext,
 ): Promise<void> {
-  try {
-    const received = await handleEnvelope(context.account, envelope)
+  const pendingKey = `${context.account.id}:${envelope.envelopeId}`
+  let received = pendingReceived.get(pendingKey)
+  if (received === undefined) {
+    try {
+      received = await handleEnvelope(context.account, envelope)
+      pendingReceived.set(pendingKey, received)
+    } catch (error) {
+      // A ciphertext the module cannot decrypt is terminal: retaining it would
+      // block this device's backlog forever. No application write has started.
+      if (envelope.envelopeType === 2 && envelope.senderAccountId === context.account.id) {
+        useHistorySyncStore.getState().fail(context.account.id, describe(error))
+      }
+      console.error('[state] could not decrypt an envelope', error)
+      context.setError(describe(error))
+      await acknowledge(envelope, context, pendingKey)
+      return
+    }
+  }
 
+  try {
     if (received.identityChanges.length > 0) {
       context.setIdentityChanges(received.identityChanges)
     }
@@ -70,10 +94,10 @@ export async function applyReceivedEnvelope(
         await storeIncoming(envelope, received.payload, context)
         break
       case 'edit':
-        await applyEdit(received.payload, envelope.conversationId, context)
+        await applyEdit(received.payload, envelope.senderAccountId, envelope.conversationId, context)
         break
       case 'delete':
-        await applyDelete(received.payload, envelope.conversationId, context)
+        await applyDelete(received.payload, envelope.senderAccountId, envelope.conversationId, context)
         break
       case 'reaction':
         await applyReaction(received.payload, envelope.senderAccountId, envelope.conversationId, context)
@@ -84,26 +108,42 @@ export async function applyReceivedEnvelope(
         // module stays free of the peer connection and its store.
         context.onCallSignal(envelope, received.payload)
         break
-      case 'sender_key':
       case 'attachment_key':
+        await setAttachmentKey(
+          context.account.id,
+          received.payload.attachment_id,
+          received.payload.key_hex,
+          received.payload.base_nonce_hex,
+          received.payload.conversation_id,
+        )
+        break
+      case 'sender_key':
       case 'ignored':
-        // Applied inside `handleEnvelope` (module state, attachment keys), or
-        // deliberately not understood.
+        // Applied inside `handleEnvelope`, or deliberately not understood.
         break
     }
+    // Commit the ratchet only after all local rows and attachment keys are
+    // durable. A failed write leaves the server delivery unacknowledged, and an
+    // in-page retry reuses the decoded payload above.
+    await persistSnapshot(context.account.id)
   } catch (error) {
-    // A pairwise envelope never becomes decryptable later, so the failure is
-    // recorded and the envelope is still acknowledged below — otherwise the
-    // server would replay it on every connect, forever.
     if (envelope.envelopeType === 2 && envelope.senderAccountId === context.account.id) useHistorySyncStore.getState().fail(context.account.id, describe(error))
-    console.error('[state] could not process an envelope', error)
+    console.error('[state] could not commit an envelope', error)
     context.setError(describe(error))
+    return
   }
 
+  await acknowledge(envelope, context, pendingKey)
+}
+
+async function acknowledge(
+  envelope: Envelope,
+  context: EnvelopeApplyContext,
+  pendingKey: string,
+): Promise<void> {
   try {
-    // Acknowledged only after the message is stored: a crash in between costs a
-    // redelivery rather than a lost message.
     await context.ack(envelope.envelopeId)
+    pendingReceived.delete(pendingKey)
   } catch (error) {
     console.error('[state] could not acknowledge an envelope', error)
   }
@@ -140,6 +180,9 @@ async function storeIncoming(
     envelope.clientTimestamp,
   )
 
+  const existing = await getMessageByMessageId(context.account.id, conversationId, record.messageId)
+  if (existing !== null) return
+
   await saveMessage(record)
   context.onMessageStored()
 
@@ -157,11 +200,12 @@ async function storeIncoming(
  */
 async function applyEdit(
   payload: EditPayload,
+  senderAccountId: string,
   conversationId: string | null,
   context: EnvelopeApplyContext,
 ): Promise<void> {
   const record = await findTarget(payload.target_message_id, conversationId, context)
-  if (record === null) {
+  if (record === null || record.senderAccountId !== senderAccountId) {
     return
   }
 
@@ -176,11 +220,12 @@ async function applyEdit(
 
 async function applyDelete(
   payload: { target_message_id: string },
+  senderAccountId: string,
   conversationId: string | null,
   context: EnvelopeApplyContext,
 ): Promise<void> {
   const record = await findTarget(payload.target_message_id, conversationId, context)
-  if (record === null) {
+  if (record === null || record.senderAccountId !== senderAccountId) {
     return
   }
 

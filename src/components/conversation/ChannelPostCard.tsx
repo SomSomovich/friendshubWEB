@@ -1,7 +1,8 @@
 import { MessageSquare, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { addPostReaction, listPostReactions, removePostReaction, type ChannelPost } from '../../api/channel_posts'
+import { addPostReaction, getChannelPost, listAllPostReactions, removePostReaction, type ChannelPost } from '../../api/channel_posts'
+import { ApiError } from '../../api/errors'
 import { useLongPress } from '../../hooks/useLongPress'
 import { useAccountResource } from '../../hooks/useAccountResource'
 import { useActionReporter } from '../../hooks/useActionReporter'
@@ -32,11 +33,74 @@ export function ChannelPostCard({ account, post, authorName, canManage, discussi
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
-  const load = useCallback((current: Account) => listPostReactions(current, post.id), [post.id])
+  const load = useCallback((current: Account) => listAllPostReactions(current, post.id), [post.id])
   const resource = useAccountResource(account, load, post.id)
   const reactionRows = resource.data ?? []
   const current = ownReaction(reactionRows, account.id)
   const longPress = useLongPress((x, y) => setMenu({ x, y }))
+  const postElement = useRef<HTMLElement | null>(null)
+  const viewRequested = useRef(false)
+  const viewInFlight = useRef(false)
+
+  useEffect(() => {
+    const element = postElement.current
+    if (element === null) return
+    let observer: IntersectionObserver | null = null
+    let disposed = false
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+    let retryAttempt = 0
+    const visibleInViewport = () => {
+      const rect = element.getBoundingClientRect()
+      return rect.bottom > 0 && rect.top < window.innerHeight && rect.right > 0 && rect.left < window.innerWidth
+    }
+    const requestView = () => {
+      if (disposed || viewRequested.current || viewInFlight.current || document.visibilityState !== 'visible' || !visibleInViewport()) return
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer)
+        retryTimer = null
+      }
+      viewInFlight.current = true
+      void getChannelPost(account, post.id)
+        .then(() => {
+          viewRequested.current = true
+          retryAttempt = 0
+        })
+        .catch((cause: unknown) => {
+          console.warn('[channel posts] could not register a post view', cause)
+          const transient = cause instanceof ApiError
+            ? cause.status === 0 || cause.status === 408 || cause.status === 429 || cause.status >= 500
+            : false
+          if (!transient || !navigator.onLine || disposed) return
+          const backoff = [1_000, 3_000, 10_000, 30_000][Math.min(retryAttempt, 3)] ?? 30_000
+          retryAttempt += 1
+          const delay = Math.max(backoff, cause instanceof ApiError ? cause.retryAfterMs ?? 0 : 0)
+          retryTimer = setTimeout(() => {
+            retryTimer = null
+            requestView()
+          }, Math.min(delay, 2_147_483_647))
+        })
+        .finally(() => { viewInFlight.current = false })
+    }
+    if (typeof IntersectionObserver === 'function') {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) requestView()
+      })
+      observer.observe(element)
+    } else {
+      requestView()
+    }
+    document.addEventListener('visibilitychange', requestView)
+    window.addEventListener('focus', requestView)
+    window.addEventListener('online', requestView)
+    return () => {
+      disposed = true
+      if (retryTimer !== null) clearTimeout(retryTimer)
+      observer?.disconnect()
+      document.removeEventListener('visibilitychange', requestView)
+      window.removeEventListener('focus', requestView)
+      window.removeEventListener('online', requestView)
+    }
+  }, [account, post.id])
 
   async function toggleReaction(emoji: string): Promise<void> {
     if (lock.current) return
@@ -66,7 +130,7 @@ export function ChannelPostCard({ account, post, authorName, canManage, discussi
   }))
 
   return (
-    <article id={`channel-post-${post.id}`} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY }) }} {...longPress}
+    <article ref={postElement} id={`channel-post-${post.id}`} onContextMenu={(event) => { event.preventDefault(); setMenu({ x: event.clientX, y: event.clientY }) }} {...longPress}
       className="mx-auto flex w-full max-w-xl min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-bg-elevated shadow-sm">
       <div className="flex min-w-0 flex-col gap-2 p-4">
         <div className="flex items-center justify-between gap-3 text-xs text-fg-muted">

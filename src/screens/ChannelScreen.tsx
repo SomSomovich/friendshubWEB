@@ -15,7 +15,7 @@ import { canPublish, getChannel } from '../api/channels'
 import { listConversations } from '../api/conversations'
 import { ApiError } from '../api/errors'
 import { resolveAvatarUrl } from '../api/avatars'
-import { createChannelPost, deleteChannelPost, editChannelPost, getPostDiscussion, listChannelPosts, listPinnedPosts, pinChannelPost, unpinChannelPost, type ChannelPost } from '../api/channel_posts'
+import { createChannelPost, deleteChannelPost, editChannelPost, getChannelPost, getPostDiscussion, listChannelPosts, listPinnedPosts, pinChannelPost, unpinChannelPost, type ChannelPost } from '../api/channel_posts'
 import { ConversationProfileModal } from '../components/profile/ConversationProfileModal'
 import { ScreenHeader } from '../components/layout/ScreenHeader'
 import { Button } from '../components/ui/Button'
@@ -30,7 +30,8 @@ import { useToast } from '../hooks/useToast'
 import { chatPath, conversationSettingsPath, ROUTES } from '../router/paths'
 import { requireAccountStore } from '../state/accountRegistry'
 import { channelFeedKey, EMPTY_CHANNEL_POSTS, useChannelPostsStore } from '../state/channelPostsStore'
-import type { ConversationRecord } from '../storage/db'
+import type { ConversationRecord, MessageRecord } from '../storage/db'
+import { getPollMessageCopies } from '../storage/messages'
 import type { Account } from '../types'
 import { describeCause } from '../utils/errors'
 import { ShieldAlert } from 'lucide-react'
@@ -42,8 +43,10 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
   const fail = useActionReporter('channel-posts')
   const toast = useToast()
   const channelId = conversation.id
-  const polls = useConversationPolls(account, channelId, true)
-  const metadataVersion = useStore(requireAccountStore(account.id), (state) => state.conversationVersions[channelId] ?? 0)
+  const accountStore = requireAccountStore(account.id)
+  const metadataVersion = useStore(accountStore, (state) => state.conversationVersions[channelId] ?? 0)
+  const [pollMessages, setPollMessages] = useState<MessageRecord[]>([])
+  const polls = useConversationPolls(account, channelId, true, pollMessages)
   const refreshVersion = useChannelPostsStore((state) => state.refreshVersions[account.id] ?? 0)
   const load = useCallback(async (current: Account) => {
     const snapshot = useChannelPostsStore.getState().feeds[channelFeedKey(current.id, channelId)] ?? EMPTY_CHANNEL_POSTS
@@ -80,10 +83,20 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
   const [profileOpen, setProfileOpen] = useState(false)
   const [accessRevoked, setAccessRevoked] = useState(false)
   const [pollComposerOpen, setPollComposerOpen] = useState(false)
+  const [pendingPinnedPostId, setPendingPinnedPostId] = useState<string | null>(null)
+  const pinnedPostRequest = useRef(false)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const canPost = resource.data?.publish === true
   const title = resource.data?.detail.title ?? t('conversation.channel')
+
+  useEffect(() => {
+    let cancelled = false
+    void getPollMessageCopies(account.id, channelId)
+      .then((messages) => { if (!cancelled) setPollMessages(messages) })
+      .catch((cause: unknown) => console.warn('[polls] cached channel message copies could not be loaded', cause))
+    return () => { cancelled = true }
+  }, [account.id, channelId])
 
   const newestId = posts[0]?.id
   useEffect(() => {
@@ -107,6 +120,14 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
     void requireAccountStore(account.id).getState().actions.loadConversations()
   }, [account.id, accessRevoked, channelId, resource.notFound])
 
+  useEffect(() => {
+    if (pendingPinnedPostId === null) return
+    const element = document.getElementById(`channel-post-${pendingPinnedPostId}`)
+    if (!element) return
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    setPendingPinnedPostId(null)
+  }, [pendingPinnedPostId, posts])
+
   useEffect(() => () => { pendingFiles.current.forEach(releasePending) }, [])
 
   if (resource.notFound || accessRevoked) {
@@ -129,6 +150,24 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
     lock.current = true; setBusy(true)
     try { await work() } catch (cause) { fail(cause); if (rethrow) throw cause }
     finally { lock.current = false; setBusy(false) }
+  }
+  async function openPinnedPost(post: ChannelPost): Promise<void> {
+    const element = document.getElementById(`channel-post-${post.id}`)
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      return
+    }
+    if (pinnedPostRequest.current) return
+    pinnedPostRequest.current = true
+    try {
+      const detail = await getChannelPost(account, post.id)
+      useChannelPostsStore.getState().merge(account.id, channelId, [detail], true)
+      setPendingPinnedPostId(post.id)
+    } catch (cause) {
+      fail(cause)
+    } finally {
+      pinnedPostRequest.current = false
+    }
   }
   async function submit(input: string): Promise<void> {
     const text = input.trim()
@@ -219,7 +258,7 @@ export function ChannelScreen({ account, conversation }: { account: Account; con
         {resource.data === null && !resource.error ? <PanelSkeleton /> : null}
         {pinned.length ? <div className="flex flex-col gap-1 rounded-xl border border-border p-3">
           <p className="text-xs font-medium text-fg-muted">{t('channelFeed.pinned')}</p>
-          {pinned.map((post) => <button key={post.id} className="truncate text-left text-sm text-accent" onClick={() => document.getElementById(`channel-post-${post.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>{post.text}</button>)}
+          {pinned.map((post) => <button key={post.id} className="truncate text-left text-sm text-accent" onClick={() => { void openPinnedPost(post) }}>{post.text}</button>)}
         </div> : null}
         {resource.data && posts.length === 0 && polls.polls.length === 0 && !polls.loading ? <p className="py-8 text-center text-sm text-fg-muted">{t('channelFeed.empty')}</p> : null}
         {polls.error ? <div role="alert" className="flex items-center justify-between gap-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-xs text-danger">

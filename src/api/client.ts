@@ -51,6 +51,8 @@ export type RequestOptions = {
   timeoutMs?: number
   /** Opt out of the shared one-time 429 retry for quota-limited mutations. */
   retryOnRateLimit?: boolean
+  /** Set false when this endpoint also uses 401 for a rejected confirmation secret. */
+  sessionExpiryOn401?: boolean
   /** Additional headers, e.g. a content type for a raw upload. */
   headers?: Record<string, string>
   /**
@@ -98,28 +100,46 @@ export async function request<T>(
 
   let attempt = 0
   for (;;) {
-    const response = await send(method, url, headers, payload, options.signal, options.cache, options.timeoutMs)
+    const pending = await send(method, url, headers, payload, options.signal, options.cache, options.timeoutMs)
 
-    const waitMs = response.status === 429 ? readRetryAfterMs(response) : null
-    if (waitMs !== null && attempt === 0 && options.retryOnRateLimit !== false) {
-      console.warn(`[api] rate limited on ${method} ${path}; retrying once in ${waitMs} ms`)
-      await delay(waitMs)
-      attempt += 1
-      continue
-    }
-
-    if (!response.ok) {
-      if (response.status === 401) {
-        // A session can be revoked from another device, and REST is often the
-        // first to notice — the socket may not be open, or may not have been
-        // told. The event carries the token so the handler can find the account
-        // without this module knowing anything about accounts.
-        announceSessionExpired(options.token ?? options.account?.sessionToken ?? null)
+    try {
+      const response = pending.response
+      const waitMs = response.status === 429 ? readRetryAfterMs(response) : null
+      if (waitMs !== null && attempt === 0 && options.retryOnRateLimit !== false) {
+        // The retry delay is not part of the attempt's response timeout.
+        pending.clearTimeout()
+        console.warn(`[api] rate limited on ${method} ${path}; retrying once in ${waitMs} ms`)
+        await delay(waitMs)
+        attempt += 1
+        continue
       }
-      throw await toApiError(response)
-    }
 
-    return await readBody<T>(response, options)
+      if (!response.ok) {
+        if (response.status === 401 && options.sessionExpiryOn401 !== false) {
+          // A session can be revoked from another device, and REST is often the
+          // first to notice — the socket may not be open, or may not have been
+          // told. The event carries the token so the handler can find the account
+          // without this module knowing anything about accounts.
+          announceSessionExpired(options.token ?? options.account?.sessionToken ?? null)
+        }
+        throw await toApiError(response)
+      }
+
+      return await readBody<T>(response, options)
+    } catch (error) {
+      if (pending.timeoutController.signal.aborted) {
+        throw new ApiError({
+          status: 0,
+          code: 'timeout',
+          message: `${method} ${url} timed out after ${pending.requestTimeoutMs} ms`,
+          details: null,
+          cause: error,
+        })
+      }
+      throw error
+    } finally {
+      pending.clearTimeout()
+    }
   }
 }
 
@@ -143,6 +163,13 @@ export function del<T>(path: string, body?: unknown, options?: RequestOptions): 
   return request<T>('DELETE', path, body, options)
 }
 
+type PendingResponse = {
+  response: Response
+  timeoutController: AbortController
+  requestTimeoutMs: number
+  clearTimeout: () => void
+}
+
 async function send(
   method: HttpMethod,
   url: string,
@@ -151,7 +178,7 @@ async function send(
   externalSignal: AbortSignal | undefined,
   cache: RequestCache | undefined,
   timeoutMs: number | undefined,
-): Promise<Response> {
+): Promise<PendingResponse> {
   const timeoutController = new AbortController()
   const requestTimeoutMs = timeoutMs ?? REQUEST_TIMEOUT_MS
   const timer = setTimeout(() => {
@@ -163,9 +190,18 @@ async function send(
       ? timeoutController.signal
       : AbortSignal.any([timeoutController.signal, externalSignal])
 
+  let timerCleared = false
+  const clearRequestTimer = (): void => {
+    if (timerCleared) return
+    timerCleared = true
+    clearTimeout(timer)
+  }
+
   try {
-    return await fetch(url, { method, headers, body, signal, ...(cache === undefined ? {} : { cache }) })
+    const response = await fetch(url, { method, headers, body, signal, ...(cache === undefined ? {} : { cache }) })
+    return { response, timeoutController, requestTimeoutMs, clearTimeout: clearRequestTimer }
   } catch (error) {
+    clearRequestTimer()
     const timedOut = timeoutController.signal.aborted
     throw new ApiError({
       status: 0,
@@ -176,8 +212,6 @@ async function send(
       details: null,
       cause: error,
     })
-  } finally {
-    clearTimeout(timer)
   }
 }
 

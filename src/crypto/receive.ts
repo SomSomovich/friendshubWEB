@@ -1,9 +1,8 @@
 import { parseHistoryChunk, type HistoryChunk } from './historyProtocol'
-import { setAttachmentKey } from '../storage/attachments'
 import type { MessageRecord } from '../storage/db'
 import type { Account, Envelope, MessageStatus } from '../types'
 import { hexToUtf8 } from '../utils/hex'
-import { nowSeconds } from '../utils/time'
+import { normalizeUnixTimestamp, nowSeconds } from '../utils/time'
 import {
   decrypt,
   groupDecrypt,
@@ -41,14 +40,12 @@ import {
   type PollPayload,
   type ReactionPayload,
 } from './payloads'
-import { persistSnapshot } from './snapshot'
 
 /**
  * The receive path: one envelope in, one decoded payload out.
  *
- * Nothing here touches the UI or the message store. The caller decides what an
- * edit or a call offer means for its own state — this layer only decrypts,
- * applies what the module owns (sender keys, attachment keys) and reports the rest.
+ * Nothing here touches UI or application storage. The caller applies the decoded
+ * event and persists the ratchet only after those writes succeed.
  */
 
 export type ReceivedEnvelope =
@@ -112,7 +109,7 @@ export function buildMessageRecord(
     envelopeType: envelope.envelopeType,
     plaintext: payload.kind === 'poll' ? payload.title : payload.text,
     decryptedAt: nowSeconds(),
-    clientTimestamp: envelope.clientTimestamp,
+    clientTimestamp: normalizeUnixTimestamp(envelope.clientTimestamp, serverTimestamp),
     serverTimestamp,
     attachments: payload.kind === 'poll' ? [] : payload.attachment_ids,
     replyTo: payload.kind === 'poll' ? null : toDomainReply(payload.reply_to),
@@ -151,8 +148,6 @@ async function route(account: Account, envelope: Envelope): Promise<RoutedResult
             envelope.ciphertext,
             envelope.isPrekeyMessage,
           )
-      await persistSnapshot(account.id)
-
       const payload = parseKnownPayload(parseJson(plaintextHex))
       if (payload !== null && (payload.kind === 'message' || payload.kind === 'poll')) {
         return { kind: 'message', envelope, payload }
@@ -169,8 +164,6 @@ async function route(account: Account, envelope: Envelope): Promise<RoutedResult
       // anyway, because an unacknowledged copy from before the upgrade can still
       // arrive, and it carries words somebody wrote.
       const plaintextHex = await decryptPairwise(account, envelope)
-      await persistSnapshot(account.id)
-
       const legacy = parseJson(plaintextHex)
       const history = parseHistoryChunk(legacy)
       if (history !== null) return { kind: 'history_sync', envelope, payload: history }
@@ -181,13 +174,13 @@ async function route(account: Account, envelope: Envelope): Promise<RoutedResult
     }
 
     case ENVELOPE_TYPE_SENDER_KEY: {
+      const distributionHex = hexToUtf8(await decryptPairwise(account, envelope))
       await processSenderKeyDistribution(
         account.id,
         envelope.senderAccountId,
         envelope.senderDeviceNumber,
-        envelope.ciphertext,
+        distributionHex,
       )
-      await persistSnapshot(account.id)
       return { kind: 'sender_key', envelope }
     }
 
@@ -195,8 +188,6 @@ async function route(account: Account, envelope: Envelope): Promise<RoutedResult
     case ENVELOPE_TYPE_DELETE:
     case ENVELOPE_TYPE_REACTION: {
       const payload = parseKnownPayload(parseJson(await decryptPairwise(account, envelope)))
-      await persistSnapshot(account.id)
-
       if (payload === null) {
         return { kind: 'ignored', envelope }
       }
@@ -216,18 +207,9 @@ async function route(account: Account, envelope: Envelope): Promise<RoutedResult
 
     case ENVELOPE_TYPE_ATTACHMENT_KEY: {
       const decoded = parseKnownPayload(parseJson(await decryptPairwise(account, envelope)))
-      await persistSnapshot(account.id)
-
       if (decoded === null || decoded.kind !== 'attachment_key') {
         return { kind: 'ignored', envelope }
       }
-      await setAttachmentKey(
-        account.id,
-        decoded.attachment_id,
-        decoded.key_hex,
-        decoded.base_nonce_hex,
-        decoded.conversation_id,
-      )
       return { kind: 'attachment_key', envelope, payload: decoded }
     }
 
@@ -237,7 +219,6 @@ async function route(account: Account, envelope: Envelope): Promise<RoutedResult
     case ENVELOPE_TYPE_CALL_HANGUP:
     case ENVELOPE_TYPE_CALL_REJECT: {
       const payload = parseCallPayload(parseJson(await decryptPairwise(account, envelope)))
-      await persistSnapshot(account.id)
       return { kind: 'call', envelope, payload }
     }
 

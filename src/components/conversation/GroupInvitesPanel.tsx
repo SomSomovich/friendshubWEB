@@ -1,5 +1,5 @@
 import { Copy, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { createInvite, listInvites, revokeInvite, type Invite, type InviteKind } from '../../api/groups'
 import { useActionReporter } from '../../hooks/useActionReporter'
@@ -26,18 +26,20 @@ export function GroupInvitesPanel({ account, conversationId }: GroupInvitesPanel
 
   const [invites, setInvites] = useState<Invite[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const mutationVersionRef = useRef(0)
 
   useEffect(() => {
     let cancelled = false
+    const mutationVersion = mutationVersionRef.current
     void listInvites(account, conversationId)
       .then((loaded) => {
-        if (!cancelled) {
+        if (!cancelled && mutationVersionRef.current === mutationVersion) {
           setInvites(loaded)
         }
       })
       .catch((error: unknown) => {
-        fail(error)
-        if (!cancelled) {
+        if (!cancelled && mutationVersionRef.current === mutationVersion) {
+          fail(error)
           setInvites([])
         }
       })
@@ -50,6 +52,7 @@ export function GroupInvitesPanel({ account, conversationId }: GroupInvitesPanel
     setBusy(true)
     try {
       const invite = await createInvite(account, conversationId, kind)
+      mutationVersionRef.current += 1
       setInvites((current) => [invite, ...(current ?? [])])
       toast.notify({ kind: 'success', message: t('conversation.invites.created') })
     } catch (error) {
@@ -63,6 +66,7 @@ export function GroupInvitesPanel({ account, conversationId }: GroupInvitesPanel
     setBusy(true)
     try {
       await revokeInvite(account, invite.id)
+      mutationVersionRef.current += 1
       setInvites((current) => (current ?? []).filter((entry) => entry.id !== invite.id))
       toast.notify({ kind: 'success', message: t('conversation.invites.revoked') })
     } catch (error) {

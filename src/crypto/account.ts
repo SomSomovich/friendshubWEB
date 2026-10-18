@@ -231,7 +231,7 @@ async function checkAndReplenish(account: Account): Promise<number> {
     return 0
   }
 
-  return uploadPrekeysInBatches(account, account.deviceNumber)
+  return uploadPrekeysInBatches(account, account.deviceNumber, true)
 }
 
 /**
@@ -267,13 +267,22 @@ export async function loadOrInitializeAccount(
   return device.deviceNumber
 }
 
-async function uploadPrekeysInBatches(account: Account, deviceNumber: number): Promise<number> {
+async function uploadPrekeysInBatches(
+  account: Account,
+  deviceNumber: number,
+  persistGeneratedKeys = false,
+): Promise<number> {
   const auth = { sessionToken: account.sessionToken, deviceNumber }
   let uploaded = 0
 
   while (uploaded < INITIAL_PREKEY_COUNT) {
     const size = Math.min(PREKEY_BATCH_SIZE, INITIAL_PREKEY_COUNT - uploaded)
     const prekeys = await generatePrekeys(account.id, size)
+    if (persistGeneratedKeys) {
+      // The server may publish these keys as soon as the upload succeeds, so
+      // their private halves must already survive a tab close or reload.
+      await persistSnapshot(account.id)
+    }
     // Generated before the retry loop, so a retry re-sends the same batch rather
     // than allocating keys that would then be stranded in the module.
     await retryTransport(() => uploadPrekeys(auth, prekeys))

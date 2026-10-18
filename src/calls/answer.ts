@@ -50,6 +50,9 @@ export async function acceptCall(): Promise<void> {
     stopStream(media)
     return
   }
+  media.getVideoTracks().forEach((track) => {
+    track.enabled = !call.cameraOff
+  })
   call.localStream = media
   publish(call)
 

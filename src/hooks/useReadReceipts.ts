@@ -24,7 +24,8 @@ export function useReadReceipts(
 ): void {
   const store = requireAccountStore(account.id)
 
-  // What everyone else has read, which is what the ticks are drawn from.
+  // What everyone else has read, which is what the ticks are drawn from. The
+  // store merges this snapshot monotonically with newer live markers.
   useEffect(() => {
     let cancelled = false
     void getConversationReads(account, conversationId)
@@ -103,6 +104,9 @@ export function useReadReceipts(
       // at the message it was counting.
       if (newestIncomingAt !== null) {
         void store.getState().actions.markRead(conversationId)
+        void markConversationRead(account, conversationId).catch((error: unknown) => {
+          console.warn('[read] the read marker could not be reported after returning', error)
+        })
       }
     }
 

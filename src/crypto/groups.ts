@@ -25,8 +25,8 @@ export async function resolveGroupMemberAccounts(
   return detail.members.filter((member) => member !== account.id)
 }
 
-/** Conversations whose sender key this session has already distributed. */
-const distributedConversations = new Set<string>()
+/** Recipient devices that received each local sender key during this session. */
+const distributedRecipientDevices = new Map<string, Set<string>>()
 
 /**
  * Makes sure every member holds this device's sender key for a conversation.
@@ -44,18 +44,36 @@ export async function ensureSenderKeyDistributed(
   conversationId: string,
   memberAccountIds?: string[],
 ): Promise<void> {
-  if (distributedConversations.has(conversationId)) {
+  const members = memberAccountIds ?? (await resolveGroupMemberAccounts(account, conversationId))
+  const senderKeyId = JSON.stringify([account.id, account.deviceNumber, conversationId])
+  const alreadyDistributed = distributedRecipientDevices.get(senderKeyId) ?? new Set<string>()
+  const recipients: Array<{ accountId: string; deviceNumber: number }> = []
+
+  for (const memberAccountId of members) {
+    for (const device of await resolvePeerDevices(account, memberAccountId)) {
+      const recipientKey = JSON.stringify([memberAccountId, device.deviceNumber])
+      if (!alreadyDistributed.has(recipientKey)) {
+        recipients.push({ accountId: memberAccountId, deviceNumber: device.deviceNumber })
+      }
+    }
+  }
+
+  if (recipients.length === 0) {
     return
   }
 
-  const members = memberAccountIds ?? (await resolveGroupMemberAccounts(account, conversationId))
   const distribution = await createSenderKeyDistribution(
     account.id,
     account.deviceNumber,
     conversationId,
   )
-  await distributeSenderKey(account, members, conversationId, distribution)
-  distributedConversations.add(conversationId)
+  await distributeSenderKey(account, recipients, conversationId, distribution)
+
+  const distributed = distributedRecipientDevices.get(senderKeyId) ?? new Set<string>()
+  for (const recipient of recipients) {
+    distributed.add(JSON.stringify([recipient.accountId, recipient.deviceNumber]))
+  }
+  distributedRecipientDevices.set(senderKeyId, distributed)
 }
 
 /**
@@ -68,33 +86,31 @@ export async function ensureSenderKeyDistributed(
  */
 async function distributeSenderKey(
   account: Account,
-  memberAccountIds: string[],
+  recipients: Array<{ accountId: string; deviceNumber: number }>,
   conversationId: string,
   distributionHex: string,
 ): Promise<void> {
   const envelopes: Envelope[] = []
 
-  for (const memberAccountId of memberAccountIds) {
-    for (const device of await resolvePeerDevices(account, memberAccountId)) {
-      const encrypted = await encryptForDevice(
-        account,
-        memberAccountId,
-        device.deviceNumber,
-        utf8ToHex(distributionHex),
-      )
-      envelopes.push(
-        buildEnvelope({
-          senderAccountId: account.id,
-          senderDeviceNumber: account.deviceNumber,
-          recipientAccountId: memberAccountId,
-          recipientDeviceNumber: device.deviceNumber,
-          envelopeType: ENVELOPE_TYPE_SENDER_KEY,
-          isPrekeyMessage: encrypted.isPrekeyMessage,
-          ciphertextHex: encrypted.ciphertextHex,
-          conversationId,
-        }),
-      )
-    }
+  for (const recipient of recipients) {
+    const encrypted = await encryptForDevice(
+      account,
+      recipient.accountId,
+      recipient.deviceNumber,
+      utf8ToHex(distributionHex),
+    )
+    envelopes.push(
+      buildEnvelope({
+        senderAccountId: account.id,
+        senderDeviceNumber: account.deviceNumber,
+        recipientAccountId: recipient.accountId,
+        recipientDeviceNumber: recipient.deviceNumber,
+        envelopeType: ENVELOPE_TYPE_SENDER_KEY,
+        isPrekeyMessage: encrypted.isPrekeyMessage,
+        ciphertextHex: encrypted.ciphertextHex,
+        conversationId,
+      }),
+    )
   }
 
   if (envelopes.length > 0) {

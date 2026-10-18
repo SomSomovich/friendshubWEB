@@ -47,6 +47,8 @@ function BotThread({ account, botId }: { account: Account; botId: string }) {
   const [handle, setHandle] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [value, setValue] = useState('')
+  const valueRef = useRef(value)
+  const draftRevisionRef = useRef(0)
   const [sending, setSending] = useState(false)
   const bottomRef = useRef<HTMLDivElement>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
@@ -131,10 +133,15 @@ function BotThread({ account, botId }: { account: Account; botId: string }) {
     }
 
     setSending(true)
+    const submittedValue = value
+    const submittedRevision = draftRevisionRef.current
     try {
       const sent = await sendBotMessage(account, botId, { text })
       store.getState().actions.appendBotMessage(botId, sent)
-      setValue('')
+      if (draftRevisionRef.current === submittedRevision && valueRef.current === submittedValue) {
+        valueRef.current = ''
+        setValue('')
+      }
     } catch (error) {
       fail(error)
     } finally {
@@ -178,6 +185,8 @@ function BotThread({ account, botId }: { account: Account; botId: string }) {
           value={value}
           disabled={loading}
           onChange={(event) => {
+            draftRevisionRef.current += 1
+            valueRef.current = event.target.value
             setValue(event.target.value)
           }}
           onKeyDown={(event) => {

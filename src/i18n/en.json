@@ -191,6 +191,7 @@
     "status": {
       "sending": "Sending",
       "scheduled": "Scheduled",
+      "unconfirmed": "Status not confirmed",
       "sent": "Sent",
       "delivered": "Delivered",
       "read": "Read",
@@ -214,12 +215,13 @@
       "removed": "Message unpinned",
       "chooseScope": "Where should this message be pinned?",
       "local": "Pin for me",
-      "global": "Pin globally",
+      "global": "Pin for everyone",
       "removeLocal": "Unpin for me",
       "removeGlobal": "Unpin globally",
+      "confirmUnpin": "Unpin this message?",
+      "confirmUnpinHint": "The message will be removed from this chat's pinned messages.",
       "previous": "Previous pinned message",
-      "next": "Next pinned message",
-      "hide": "Hide pinned messages"
+      "next": "Next pinned message"
     },
     "reactions": {
       "reactWith": "React with {{emoji}}",

@@ -23,8 +23,8 @@ export function ProfileScreen() {
   // re-renders this screen — and re-reads `/me`, which is where the custom
   // status comes from.
   const account = useActiveAccount()
-  const [me, setMe] = useState<MeResponse | null>(null)
-  const [profileFields, setProfileFields] = useState<ProfileField[]>([])
+  const [me, setMe] = useState<{ accountId: string; value: MeResponse } | null>(null)
+  const [profileFields, setProfileFields] = useState<{ accountId: string; value: ProfileField[] } | null>(null)
   const [avatarOpen, setAvatarOpen] = useState(false)
 
   useEffect(() => {
@@ -35,7 +35,7 @@ export function ProfileScreen() {
     void getMe(account)
       .then((loaded) => {
         if (!cancelled) {
-          setMe(loaded)
+          setMe({ accountId: account.id, value: loaded })
         }
       })
       .catch((error: unknown) => {
@@ -43,7 +43,7 @@ export function ProfileScreen() {
       })
     void getAccountProfile(account, account.id)
       .then((profile) => {
-        if (!cancelled) setProfileFields(profile.profileFields)
+        if (!cancelled) setProfileFields({ accountId: account.id, value: profile.profileFields })
       })
       .catch((error: unknown) => {
         console.warn('[profile] the public profile fields could not be read', error)
@@ -57,8 +57,10 @@ export function ProfileScreen() {
     return null
   }
 
-  const status = me?.customStatusText ?? null
-  const emoji = me?.customStatusEmoji ?? null
+  const currentMe = me?.accountId === account.id ? me.value : null
+  const currentProfileFields = profileFields?.accountId === account.id ? profileFields.value : []
+  const status = currentMe?.customStatusText ?? null
+  const emoji = currentMe?.customStatusEmoji ?? null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-bg text-fg">
@@ -120,9 +122,9 @@ export function ProfileScreen() {
             </div>
           </section>
 
-          {profileFields.length > 0 ? (
+          {currentProfileFields.length > 0 ? (
             <dl className="flex flex-col gap-2 rounded-xl border border-border bg-bg-elevated p-3">
-              {profileFields.map((field, index) => (
+              {currentProfileFields.map((field, index) => (
                 <div key={index} className="flex min-w-0 flex-col gap-0.5">
                   <dt className="text-xs text-fg-muted break-words">{field.label}</dt>
                   <dd className="text-sm text-fg whitespace-pre-wrap break-words">{field.value}</dd>

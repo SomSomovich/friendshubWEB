@@ -25,8 +25,12 @@ export const DATABASE_NAME = 'friendshub'
  *     `messageId`, so rows written before it have to be given one.
  * 3 — device-only pins and decrypted media cache were added without changing
  *     the server-owned global pin store or attachment metadata.
+ * 4 — decrypted text for immutable poll options is cached by account and
+ *     conversation so a reload never consumes the sender-key ratchet again.
+ * 5 — decrypted base poll metadata is cached by ciphertext identity for the
+ *     same reason: poll list responses contain the ciphertext, not its title.
  */
-export const DATABASE_VERSION = 3
+export const DATABASE_VERSION = 5
 
 /** The account record is keyed by its own id, so it needs no prefix. */
 export type ConversationRecord = Conversation & { accountId: string }
@@ -70,6 +74,21 @@ export type DevicesCacheRecord = {
   peerAccountId: string
   devices: CachedDevice[]
   cachedAt: number
+}
+export type PollOptionTextRecord = {
+  accountId: string
+  conversationId: string
+  pollId: string
+  optionId: string
+  encryptedMeta: string
+  text: string
+}
+export type PollMetadataRecord = {
+  accountId: string
+  conversationId: string
+  pollId: string
+  encryptedMeta: string
+  metadataJson: string
 }
 
 /**
@@ -116,9 +135,18 @@ export interface FriendsHubDB extends DBSchema {
     value: AttachmentRecord
     indexes: { byConversation: [string, string] }
   }
+  poll_option_texts: {
+    key: [string, string, string, string]
+    value: PollOptionTextRecord
+  }
+  poll_metadata: {
+    key: [string, string, string]
+    value: PollMetadataRecord
+  }
 }
 
 let databasePromise: Promise<IDBPDatabase<FriendsHubDB>> | null = null
+let databaseHandle: IDBPDatabase<FriendsHubDB> | null = null
 
 /**
  * The shared connection, opened once per page. Concurrent callers get the same
@@ -138,13 +166,20 @@ export function openDatabase(): Promise<IDBPDatabase<FriendsHubDB>> {
       },
       blocking() {
         console.warn('[storage] closing the database because another tab is upgrading it')
+        databaseHandle?.close()
+        databaseHandle = null
+        databasePromise = null
       },
       terminated() {
         // The browser killed the connection (crash or forced upgrade). Dropping
         // the cached handle lets the next call reopen it instead of failing
         // against a dead connection forever.
+        databaseHandle = null
         databasePromise = null
       },
+    }).then((database) => {
+      databaseHandle = database
+      return database
     })
   }
   return databasePromise
@@ -203,6 +238,18 @@ async function upgradeSchema(
     })
     mediaCache.createIndex('byAccessed', ['accountId', 'lastAccessedAt'])
     mediaCache.createIndex('byConversation', ['accountId', 'conversationId', 'attachmentId'])
+  }
+
+  if (oldVersion < 4) {
+    database.createObjectStore('poll_option_texts', {
+      keyPath: ['accountId', 'conversationId', 'pollId', 'optionId'],
+    })
+  }
+
+  if (oldVersion < 5) {
+    database.createObjectStore('poll_metadata', {
+      keyPath: ['accountId', 'conversationId', 'pollId'],
+    })
   }
 
   // Later versions add `if (oldVersion < N) { ... }` branches here, and never

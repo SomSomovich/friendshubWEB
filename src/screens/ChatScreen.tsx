@@ -24,6 +24,7 @@ import { resolveAvatarUrl } from '../api/avatars'
 import { muteConversation, unmuteConversation } from '../api/conversations'
 import { pinMessage as pinOnServer, unpinMessage as unpinOnServer } from '../api/pins'
 import { startCall } from '../calls/manager'
+import { listScheduled } from '../api/scheduled'
 import { preparePending, releasePending, type PendingAttachment } from '../attachments/prepare'
 import { AttachmentComposer } from '../components/chat/AttachmentComposer'
 import { AttachmentViewer } from '../components/chat/AttachmentViewer'
@@ -68,13 +69,12 @@ import type { MessageRecord } from '../storage/db'
 import {
   hideConversation,
   setHistoryCursor,
-  setPinnedBannerHidden,
 } from '../storage/read_state'
 import { getActiveClientOrNull } from '../ws/activeClient'
 import { useUiStore } from '../state/uiStore'
 import type { AttachmentMime } from '../attachments/mime'
 import { uploadAll, type UploadProgress } from '../attachments/send'
-import { nowSeconds } from '../utils/time'
+import { isMuteActive, nowSeconds } from '../utils/time'
 import { readWatermark } from '../utils/readReceipts'
 import { activeTypers } from '../utils/typing'
 import type { Account } from '../types'
@@ -203,12 +203,53 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
   const hasOlder = useStore(store, (state) => state.hasOlder)
   const scheduledVersion = useStore(store, (state) => state.scheduledVersion)
 
+  useEffect(() => {
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    const reconcile = async (): Promise<void> => {
+      const scheduled = store.getState().messages.filter(
+        (message) => message.status === 'scheduled' && message.scheduledAt !== undefined,
+      )
+      const nowMs = Date.now()
+      const due = scheduled.filter((message) => message.scheduledAt! * 1000 <= nowMs)
+      if (due.length > 0) {
+        try {
+          const active = new Set((await listScheduled(account)).map((item) => item.envelopeId))
+          if (cancelled) return
+          await Promise.all(due.filter((message) => !active.has(message.envelopeId)).map((message) =>
+            store.getState().actions.patchMessage(message.envelopeId, { status: 'unconfirmed' }).catch((error: unknown) => {
+              console.warn('[chat] a completed scheduled message could not be updated', error)
+            }),
+          ))
+        } catch (error) {
+          console.warn('[chat] scheduled messages could not be reconciled', error)
+        }
+      }
+      if (cancelled) return
+      const remaining = store.getState().messages.filter(
+        (message) => message.status === 'scheduled' && message.scheduledAt !== undefined,
+      )
+      if (remaining.length === 0) return
+      const nextAt = Math.min(...remaining.map((message) => message.scheduledAt! * 1000))
+      const delay = nextAt <= Date.now() ? 30_000 : Math.min(nextAt - Date.now(), 2_147_483_647)
+      timer = setTimeout(() => { void reconcile() }, delay)
+    }
+
+    void reconcile()
+    return () => {
+      cancelled = true
+      if (timer !== null) clearTimeout(timer)
+    }
+  }, [account, messages, store])
+
   const listRef = useRef<MessageListHandle>(null)
   const [searchOpen, setSearchOpen] = useState(false)
   const [highlight, setHighlight] = useState<{ id: string; token: number } | null>(null)
   const [menu, setMenu] = useState<{ message: MessageRecord; x: number; y: number } | null>(null)
   const [editing, setEditing] = useState<EditingState | null>(null)
   const [pendingDelete, setPendingDelete] = useState<MessageRecord | null>(null)
+  const [pendingUnpin, setPendingUnpin] = useState<MessageRecord | null>(null)
   const [pinTarget, setPinTarget] = useState<{
     message: MessageRecord
     local: boolean
@@ -227,9 +268,12 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
   const [nudgeClock, setNudgeClock] = useState(() => nowSeconds())
   const [expiryClock, setExpiryClock] = useState(() => nowSeconds())
   const [attachments, setAttachments] = useState<PendingAttachment[]>([])
+  const attachmentsRef = useRef(attachments)
+  const attachmentViewActive = useRef(true)
   const [caption, setCaption] = useState('')
   const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
+  const sendingAttachmentsRef = useRef(false)
   const [viewer, setViewer] = useState<{ url: string; mime: AttachmentMime } | null>(null)
   /** The group's or channel's profile; see `openIdentity` below. */
   const [profileOpen, setProfileOpen] = useState(false)
@@ -252,6 +296,15 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
     conversation?.closedAt != null ||
     (temporaryRoomExpiresAt !== null && expiryClock >= temporaryRoomExpiresAt)
   )
+
+  useEffect(() => {
+    attachmentViewActive.current = true
+    return () => {
+      attachmentViewActive.current = false
+      attachmentsRef.current.forEach(releasePending)
+      attachmentsRef.current = []
+    }
+  }, [])
 
   const search = useChatSearch(account, conversationId, searchOpen)
 
@@ -318,6 +371,21 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
       document.removeEventListener('visibilitychange', update)
     }
   }, [temporaryRoomExpiresAt])
+
+  useEffect(() => {
+    const mutedUntil = conversation?.mutedUntil ?? null
+    if (mutedUntil === null || !isMuteActive(mutedUntil)) return
+    const delay = Math.min(2_147_000_000, Math.max(0, mutedUntil - nowSeconds()) * 1000 + 20)
+    const update = (): void => setExpiryClock(nowSeconds())
+    const timer = setTimeout(update, delay)
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [conversation?.mutedUntil])
 
   useEffect(() => {
     if (nudgeCooldownUntil <= nowSeconds()) return
@@ -552,10 +620,20 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
       // Compressed by default: it is what most pictures want, and the checkbox
       // is right there for the ones that do not.
       const pending = await preparePending(file, true)
-      setAttachments((current) => [...current, pending])
+      if (!attachmentViewActive.current) {
+        releasePending(pending)
+        return
+      }
+      updateAttachments((current) => [...current, pending])
     } catch (error) {
       report(error, 'chat.actionFailed')
     }
+  }
+
+  function updateAttachments(update: (current: PendingAttachment[]) => PendingAttachment[]): void {
+    const next = update(attachmentsRef.current)
+    attachmentsRef.current = next
+    setAttachments(next)
   }
 
   /**
@@ -582,7 +660,7 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
         caption: '',
         onProgress: () => {},
       })
-      await store.getState().actions.sendDraft({ text: '', attachmentIds })
+      await store.getState().actions.sendDraft({ text: '', attachmentIds }, conversationId)
     } catch (cause) {
       report(cause, 'chat.actionFailed')
       throw cause
@@ -634,10 +712,9 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
   }
 
   function discardAttachments(): void {
-    setAttachments((current) => {
-      current.forEach(releasePending)
-      return []
-    })
+    attachmentsRef.current.forEach(releasePending)
+    attachmentsRef.current = []
+    setAttachments([])
     setCaption('')
     setUploadError(null)
     setUploadProgress(null)
@@ -651,9 +728,10 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
    * attachment nobody can open.
    */
   async function sendAttachments(): Promise<void> {
-    if (attachments.length === 0 || roomClosing) {
+    if (attachments.length === 0 || roomClosing || sendingAttachmentsRef.current) {
       return
     }
+    sendingAttachmentsRef.current = true
     setUploadError(null)
 
     try {
@@ -674,12 +752,17 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
         setUploadProgress(null)
         return
       }
-      await store.getState().actions.sendDraft({ text: caption.trim(), attachmentIds })
+      await store.getState().actions.sendDraft(
+        { text: caption.trim(), attachmentIds },
+        conversationId,
+      )
       discardAttachments()
     } catch (cause) {
       console.error('[chat] the attachments were not sent', cause)
       setUploadError(describeCause(cause))
       setUploadProgress(null)
+    } finally {
+      sendingAttachmentsRef.current = false
     }
   }
 
@@ -799,15 +882,39 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
       await store.getState().actions.patchMessage(target.message.envelopeId, {
         isPinned: next.local || next.global,
       })
-      if (next.local || next.global) {
-        // Pinning is deliberate; bring back a banner the user hid earlier.
-        await setPinnedBannerHidden(account.id, conversationId, false)
-      }
+      await pins.refresh()
       setPinTarget(null)
       toast.notify({
         kind: 'success',
         message: wasPinned ? t('chat.pinned.removed') : t('chat.pinned.added'),
       })
+    } catch (cause) {
+      report(cause, 'chat.actionFailed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function confirmUnpin(): Promise<void> {
+    const target = pendingUnpin
+    if (target === null) return
+    setBusy(true)
+    try {
+      const scopes = await getPinScopes(account.id, target.conversationId, target.messageId)
+      if (scopes.global) {
+        await unpinOnServer(account, target.conversationId, target.messageId)
+        await unpinMessage(account.id, target.conversationId, target.messageId, target.envelopeId)
+      }
+      if (scopes.local) {
+        await unpinMessageLocally(account.id, target.conversationId, target.messageId, target.envelopeId)
+      }
+      const remainingScopes = await getPinScopes(account.id, target.conversationId, target.messageId)
+      await store.getState().actions.patchMessage(target.envelopeId, {
+        isPinned: remainingScopes.local || remainingScopes.global,
+      })
+      await pins.refresh()
+      setPendingUnpin(null)
+      toast.notify({ kind: 'success', message: t('chat.pinned.removed') })
     } catch (cause) {
       report(cause, 'chat.actionFailed')
     } finally {
@@ -922,7 +1029,7 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
   function headerMenuItems(): DropdownItem[] {
     const kind = conversation?.kind ?? null
     const withCalls = kind === 'direct'
-    const muted = conversation?.mutedUntil !== null && conversation?.mutedUntil !== undefined
+    const muted = isMuteActive(conversation?.mutedUntil ?? null)
 
     return [
       ...(withCalls
@@ -1024,7 +1131,7 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
     )
   }
 
-  const bannerVisible = !pins.hidden && pins.pins.length > 0 && !searchOpen
+  const bannerVisible = pins.pins.length > 0 && !searchOpen
   // The conversation whose profile the dialog would show: a group or a channel,
   // and null for every other kind.
   const profileTarget =
@@ -1082,7 +1189,7 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
           onJump={(message) => {
             jumpTo(message.envelopeId)
           }}
-          onHide={pins.hide}
+          onUnpin={setPendingUnpin}
         />
       ) : null}
 
@@ -1199,6 +1306,12 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
               void store.getState().actions.removeMessage(scheduledRow.envelopeId)
             }
           }}
+          onUnconfirmed={(envelopeIds) => {
+            for (const envelopeId of envelopeIds) {
+              void store.getState().actions.patchMessage(envelopeId, { status: 'unconfirmed' })
+                .catch((error: unknown) => console.warn('[chat] scheduled status could not be updated', error))
+            }
+          }}
         />
       )}
 
@@ -1208,20 +1321,14 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
         caption={caption}
         onCaptionChange={setCaption}
         onToggleCompress={(id, compress) => {
-          setAttachments((current) =>
-            current.map((entry) => (entry.id === id ? { ...entry, compress } : entry)),
-          )
+          updateAttachments((current) => current.map((entry) => (entry.id === id ? { ...entry, compress } : entry)))
         }}
         onRemove={(id) => {
-          setAttachments((current) =>
-            current.filter((entry) => {
-              if (entry.id !== id) {
-                return true
-              }
-              releasePending(entry)
-              return false
-            }),
-          )
+          updateAttachments((current) => current.filter((entry) => {
+            if (entry.id !== id) return true
+            releasePending(entry)
+            return false
+          }))
         }}
         progress={uploadProgress}
         error={uploadError}
@@ -1260,7 +1367,7 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
 
       <MuteDialog
         open={muteOpen}
-        muted={(conversation?.mutedUntil ?? null) !== null}
+        muted={isMuteActive(conversation?.mutedUntil ?? null)}
         title={title}
         onClose={() => {
           setMuteOpen(false)
@@ -1290,6 +1397,20 @@ function ChatView({ account, conversationId, conversationView, onAccessRevoked, 
       >
         <p className="text-sm text-fg-muted">{t('chat.pinned.chooseScope')}</p>
       </Modal>
+
+      <ConfirmDialog
+        open={pendingUnpin !== null}
+        title={t('chat.pinned.confirmUnpin')}
+        description={t('chat.pinned.confirmUnpinHint')}
+        confirmLabel={t('chat.menu.unpin')}
+        busy={busy}
+        onConfirm={() => {
+          void confirmUnpin()
+        }}
+        onClose={() => {
+          setPendingUnpin(null)
+        }}
+      />
 
       <ConfirmDialog
         open={confirming === 'clear'}

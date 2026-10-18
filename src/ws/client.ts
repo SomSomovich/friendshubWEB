@@ -367,6 +367,12 @@ export class WsClient extends TypedEmitter<WsClientEvents> {
     onBotMessage: (botMessage) => {
       this.emit('botMessage', botMessage)
     },
+    onBotMessageEdited: (event) => {
+      this.emit('botMessageEdited', event)
+    },
+    onBotMessageDeleted: (event) => {
+      this.emit('botMessageDeleted', event)
+    },
     onChannelPost: (channelPost) => {
       this.emit('channelPost', channelPost)
     },

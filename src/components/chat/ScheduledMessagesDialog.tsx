@@ -23,6 +23,7 @@ export function ScheduledMessagesDialog({
   conversationId,
   version,
   onCancelled,
+  onUnconfirmed,
 }: {
   open: boolean
   onClose: () => void
@@ -30,6 +31,7 @@ export function ScheduledMessagesDialog({
   conversationId: string
   version: number
   onCancelled?: (envelopeIds: string[]) => void
+  onUnconfirmed?: (envelopeIds: string[]) => void
 }) {
   const { t, i18n } = useTranslation()
   const toast = useToast()
@@ -69,6 +71,7 @@ export function ScheduledMessagesDialog({
         message.envelopeIds.map((id) => cancelScheduled(account, id)),
       )
       const completed: string[] = []
+      const unconfirmed: string[] = []
       let alreadyStarted = false
       let failed = false
       results.forEach((result, index) => {
@@ -76,7 +79,7 @@ export function ScheduledMessagesDialog({
           completed.push(message.envelopeIds[index]!)
         } else if (result.reason instanceof ApiError && result.reason.status === 404) {
           // The scheduler may already be delivering or may have removed it.
-          completed.push(message.envelopeIds[index]!)
+          unconfirmed.push(message.envelopeIds[index]!)
           alreadyStarted = true
         } else {
           failed = true
@@ -89,11 +92,16 @@ export function ScheduledMessagesDialog({
         onCancelled?.(completed)
       }
 
+      if (unconfirmed.length > 0) {
+        onUnconfirmed?.(unconfirmed)
+      }
+
       if (failed) {
         await refresh()
         toast.notify({ kind: 'error', message: t('scheduled.cancelPartial') })
         return
       }
+      if (alreadyStarted) await refresh()
       toast.notify({
         kind: alreadyStarted ? 'info' : 'success',
         message: alreadyStarted ? t('scheduled.cancelAlreadyStarted') : t('scheduled.cancelled'),
@@ -145,21 +153,13 @@ export function ScheduledMessagesDialog({
 }
 
 function groupScheduled(items: ScheduledEnvelope[], conversationId: string): ScheduledMessage[] {
-  const grouped = new Map<string, ScheduledMessage>()
-  for (const item of items) {
-    if (item.conversationId !== conversationId) continue
-    const key = `${item.clientTimestamp}:${item.sendAt}`
-    const message = grouped.get(key)
-    if (message === undefined) {
-      grouped.set(key, {
-        key,
-        sendAt: item.sendAt,
-        createdAt: item.clientTimestamp,
-        envelopeIds: [item.envelopeId],
-      })
-    } else {
-      message.envelopeIds.push(item.envelopeId)
-    }
-  }
-  return [...grouped.values()].sort((a, b) => a.sendAt - b.sendAt || a.createdAt - b.createdAt)
+  return items
+    .filter((item) => item.conversationId === conversationId)
+    .map((item) => ({
+      key: item.envelopeId,
+      sendAt: item.sendAt,
+      createdAt: item.clientTimestamp,
+      envelopeIds: [item.envelopeId],
+    }))
+    .sort((a, b) => a.sendAt - b.sendAt || a.createdAt - b.createdAt || a.key.localeCompare(b.key))
 }

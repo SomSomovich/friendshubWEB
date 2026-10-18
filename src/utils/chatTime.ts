@@ -8,6 +8,7 @@ import {
   type Locale,
 } from 'date-fns'
 import { enUS, ru } from 'date-fns/locale'
+import { normalizeUnixTimestamp } from './time'
 
 /**
  * The timestamp shown on a chat row or a message bubble.
@@ -23,12 +24,16 @@ function localeFor(language: string): Locale {
   return language === 'en' ? enUS : ru
 }
 
+function dateFromSeconds(seconds: number): Date {
+  return new Date(normalizeUnixTimestamp(seconds) * 1000)
+}
+
 export function formatChatTimestamp(
   seconds: number,
   language: string,
   yesterdayLabel: string,
 ): string {
-  const date = new Date(seconds * 1000)
+  const date = dateFromSeconds(seconds)
   const locale = localeFor(language)
 
   if (isToday(date)) {
@@ -48,7 +53,7 @@ export function formatChatTimestamp(
 
 /** Groups messages by calendar day, in the reader's own timezone. */
 export function dayKey(seconds: number): string {
-  return format(new Date(seconds * 1000), 'yyyy-MM-dd')
+  return format(dateFromSeconds(seconds), 'yyyy-MM-dd')
 }
 
 /** "Today", "Yesterday", or the date itself, for a day separator. */
@@ -57,7 +62,7 @@ export function formatDayLabel(
   language: string,
   labels: { today: string; yesterday: string },
 ): string {
-  const date = new Date(seconds * 1000)
+  const date = dateFromSeconds(seconds)
   const locale = localeFor(language)
   if (isToday(date)) {
     return labels.today
@@ -72,21 +77,21 @@ export function formatDayLabel(
 
 /** Full date and time, for a tooltip or a message's accessible label. */
 export function formatFullTimestamp(seconds: number, language: string): string {
-  return format(new Date(seconds * 1000), 'd MMM yyyy, HH:mm', {
+  return format(dateFromSeconds(seconds), 'd MMM yyyy, HH:mm', {
     locale: localeFor(language),
   })
 }
 
 /** A date with no time — when a group or a channel was created. */
 export function formatDateOnly(seconds: number, language: string): string {
-  return format(new Date(seconds * 1000), 'd MMMM yyyy', {
+  return format(dateFromSeconds(seconds), 'd MMMM yyyy', {
     locale: localeFor(language),
   })
 }
 
 /** The time inside a message bubble. */
 export function formatMessageTime(seconds: number): string {
-  return format(new Date(seconds * 1000), 'HH:mm')
+  return format(dateFromSeconds(seconds), 'HH:mm')
 }
 
 /**
@@ -98,7 +103,7 @@ export function formatMessageTime(seconds: number): string {
  * to a timestamp the reader can compare against.
  */
 export function formatLastSeen(seconds: number, language: string): string {
-  return formatDistanceToNowStrict(new Date(seconds * 1000), {
+  return formatDistanceToNowStrict(dateFromSeconds(seconds), {
     locale: localeFor(language),
   })
 }

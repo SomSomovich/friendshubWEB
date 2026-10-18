@@ -41,6 +41,7 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const startingRef = useRef(false)
   const cancelledRef = useRef(false)
+  const cameraSwitchGenerationRef = useRef(0)
   const facingModeRef = useRef<FacingMode>('user')
 
   const stopTracks = useCallback((stream: MediaStream | null): void => {
@@ -72,6 +73,7 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
   }, [stopTracks, videoRef])
 
   const cancel = useCallback((): void => {
+    cameraSwitchGenerationRef.current += 1
     cancelledRef.current = true
     const recorder = recorderRef.current
     recorderRef.current = null
@@ -108,6 +110,7 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
     }
 
     startingRef.current = true
+    cameraSwitchGenerationRef.current += 1
     cancelledRef.current = false
     setError(null)
 
@@ -234,6 +237,7 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
   }, [releaseStreams, stopTracks, videoRef])
 
   const finish = useCallback(async (): Promise<Blob | null> => {
+    cameraSwitchGenerationRef.current += 1
     const recorder = recorderRef.current
     if (recorder === null || recorder.state === 'inactive') {
       return null
@@ -276,13 +280,18 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
 
     const previousFacing = facingModeRef.current
     const nextFacing: FacingMode = previousFacing === 'user' ? 'environment' : 'user'
+    const generation = ++cameraSwitchGenerationRef.current
+    const isCurrent = (): boolean =>
+      generation === cameraSwitchGenerationRef.current && !cancelledRef.current
     setSwitchingCamera(true)
     setError(null)
 
     try {
       await currentTrack.applyConstraints({ facingMode: { exact: nextFacing } })
+      if (!isCurrent()) return
       facingModeRef.current = nextFacing
     } catch {
+      if (!isCurrent()) return
       // Some mobile browsers cannot switch an active track in place. The
       // canvas track being recorded stays alive while the camera source swaps.
       stopTracks(current)
@@ -301,14 +310,24 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
             height: { ideal: 720 },
           },
         })
+        if (!isCurrent()) {
+          stopTracks(next)
+          return
+        }
         cameraStreamRef.current = next
         if (video !== null) {
           video.srcObject = next
           await video.play()
+          if (!isCurrent()) return
           await waitForVideoFrame(video)
+          if (!isCurrent()) return
         }
         facingModeRef.current = nextFacing
       } catch (switchError) {
+        if (!isCurrent()) return
+        stopTracks(cameraStreamRef.current)
+        cameraStreamRef.current = null
+        if (video !== null) video.srcObject = null
         setError('switch')
         try {
           const restored = await navigator.mediaDevices.getUserMedia({
@@ -319,19 +338,26 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
               height: { ideal: 720 },
             },
           })
+          if (!isCurrent()) {
+            stopTracks(restored)
+            return
+          }
           cameraStreamRef.current = restored
           if (video !== null) {
             video.srcObject = restored
             await video.play()
+            if (!isCurrent()) return
           }
+          facingModeRef.current = previousFacing
         } catch (restoreError) {
+          if (!isCurrent()) return
           console.warn('[video-note] previous camera could not be restored', restoreError)
           cancel()
         }
         console.warn('[video-note] camera could not be switched', switchError)
       }
     } finally {
-      setSwitchingCamera(false)
+      if (isCurrent()) setSwitchingCamera(false)
     }
   }, [cancel, stopTracks, switchingCamera, videoRef])
 

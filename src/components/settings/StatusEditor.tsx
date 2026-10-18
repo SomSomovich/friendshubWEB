@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { getMe, type MeResponse } from '../../api/auth'
 import { clearStatus, setStatus } from '../../api/profile'
@@ -61,12 +61,23 @@ export function StatusEditor({ account }: { account: Account }) {
   const fail = useActionReporter('settings')
 
   const resource = useAccountResource(account, loadStatus)
-  const [draft, setDraft] = useState<FormState | null>(null)
-  const form = draft ?? formFromStatus(resource.data)
+  const [draft, setDraft] = useState<{ accountId: string; value: FormState } | null>(null)
+  const draftRevisionRef = useRef(0)
+  const accountDraft = draft?.accountId === account.id ? draft.value : null
+  const form = accountDraft ?? formFromStatus(resource.data)
   const [durationOpen, setDurationOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
+  function updateDraft(update: (current: FormState) => FormState): void {
+    draftRevisionRef.current += 1
+    setDraft((current) => ({
+      accountId: account.id,
+      value: update(current?.accountId === account.id ? current.value : formFromStatus(resource.data)),
+    }))
+  }
+
   async function save(): Promise<void> {
+    const submittedRevision = draftRevisionRef.current
     setBusy(true)
     try {
       await setStatus(account, {
@@ -83,7 +94,9 @@ export function StatusEditor({ account }: { account: Account }) {
         customStatusEmoji: null,
         customStatusExpiresAt: savedTtl === null ? null : nowSeconds() + savedTtl,
       })
-      setDraft({ ...form, text: savedText ?? '' })
+      if (draftRevisionRef.current === submittedRevision) {
+        updateDraft((current) => ({ ...current, text: savedText ?? '' }))
+      }
       toast.notify({ kind: 'success', message: t('settings.account.statusSaved') })
     } catch (error) {
       fail(error)
@@ -93,11 +106,14 @@ export function StatusEditor({ account }: { account: Account }) {
   }
 
   async function reset(): Promise<void> {
+    const submittedRevision = draftRevisionRef.current
     setBusy(true)
     try {
       await clearStatus(account)
       resource.replace({ customStatusText: null, customStatusEmoji: null, customStatusExpiresAt: null })
-      setDraft(EMPTY_FORM)
+      if (draftRevisionRef.current === submittedRevision) {
+        updateDraft(() => EMPTY_FORM)
+      }
       toast.notify({ kind: 'success', message: t('settings.account.statusCleared') })
     } catch (error) {
       fail(error)
@@ -117,7 +133,7 @@ export function StatusEditor({ account }: { account: Account }) {
           value={form.text}
           maxLength={MAX_TEXT}
           placeholder={t('settings.account.statusPlaceholder')}
-          onChange={(event) => setDraft({ ...form, text: event.target.value })}
+          onChange={(event) => updateDraft((current) => ({ ...current, text: event.target.value }))}
         />
       </SettingsRow>
 
@@ -137,7 +153,7 @@ export function StatusEditor({ account }: { account: Account }) {
               setDurationOpen(true)
               return
             }
-            setDraft({ ...form, ttl })
+            updateDraft((current) => ({ ...current, ttl }))
           }}
         />
         {form.ttl === 'custom' ? (
@@ -182,7 +198,7 @@ export function StatusEditor({ account }: { account: Account }) {
         maxSeconds={7 * 24 * 60 * 60}
           initialSeconds={form.customTtlSeconds}
         onChoose={(seconds) => {
-          setDraft((current) => ({ ...(current ?? formFromStatus(resource.data)), ttl: 'custom', customTtlSeconds: seconds }))
+          updateDraft((current) => ({ ...current, ttl: 'custom', customTtlSeconds: seconds }))
           setDurationOpen(false)
         }}
       />

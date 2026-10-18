@@ -40,6 +40,10 @@ export type BotMessage = {
   replyMarkup: string | null
   isDeleted: boolean
   createdAt: number
+  /** Present for messages edited through the live bot-message event. */
+  editedAt?: number | null
+  /** Present for messages deleted through the live bot-message event. */
+  deletedAt?: number | null
 }
 
 export function getBotInfo(account: AccountAuth, botId: string): Promise<BotInfo> {

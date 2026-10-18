@@ -11,14 +11,22 @@ import type { WsClient } from './client'
  */
 
 let activeClient: WsClient | null = null
+const listeners = new Set<() => void>()
 
 export function setActiveClient(client: WsClient | null): void {
+  if (activeClient === client) return
   activeClient = client
+  for (const listener of listeners) listener()
 }
 
 /** The active connection, or `null` when no account is connected. */
 export function getActiveClientOrNull(): WsClient | null {
   return activeClient
+}
+
+export function subscribeActiveClient(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
 }
 
 /**

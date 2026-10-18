@@ -208,7 +208,7 @@ function StatusIcon({ status, label, scheduledAt }: { status: MessageStatus; lab
 
   // Waiting to leave: a clock, not a tick. A tick here would claim the server
   // has the message when the connection is exactly what is missing.
-  if (status === 'sending' || status === 'scheduled') {
+  if (status === 'sending' || status === 'scheduled' || status === 'unconfirmed') {
     const title = status === 'scheduled' && scheduledAt !== undefined
       ? `${label} · ${new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' }).format(scheduledAt * 1000)}`
       : label

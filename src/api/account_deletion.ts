@@ -1,5 +1,6 @@
 import type { AccountAuth } from './auth'
 import { get, post } from './client'
+import { recheckSessionAfterChallenge401 } from './sessionValidation'
 
 /**
  * Deletion is deliberately a two-phase flow: initiating only schedules it, and
@@ -34,8 +35,11 @@ export function confirmAccountDeletion(
   return post<void>(
     '/account/delete/confirm',
     { password: input.password, code: input.code },
-    { account },
-  )
+    { account, sessionExpiryOn401: false },
+  ).catch(async (error: unknown) => {
+    await recheckSessionAfterChallenge401(account, error)
+    throw error
+  })
 }
 
 export function cancelAccountDeletion(account: AccountAuth): Promise<void> {

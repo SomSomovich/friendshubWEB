@@ -25,3 +25,20 @@ export async function deleteSetting(key: string): Promise<void> {
   const database = await openDatabase()
   await database.delete('settings', key)
 }
+
+/** Updates one setting in a single IndexedDB transaction, safe across tabs. */
+export async function updateSetting(
+  key: string,
+  update: (value: string | null) => string | null,
+): Promise<void> {
+  const database = await openDatabase()
+  const transaction = database.transaction('settings', 'readwrite')
+  const current = await transaction.store.get(key)
+  const next = update(current?.value ?? null)
+  if (next === null) {
+    await transaction.store.delete(key)
+  } else {
+    await transaction.store.put({ key, value: next })
+  }
+  await transaction.done
+}

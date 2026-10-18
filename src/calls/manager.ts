@@ -15,6 +15,9 @@ import { notifyCall } from './notify'
 import { CallSession } from './session'
 import { NoConnectionError, NoPeerDeviceError } from './signal'
 
+/** Prevents overlapping replacements from orphaning a camera track. */
+const cameraSwitches = new WeakSet<object>()
+
 /**
  * The caller's half of a call, plus the controls both halves share.
  *
@@ -68,6 +71,9 @@ export async function startCall(account: Account, input: StartCallInput): Promis
     stopStream(media)
     return
   }
+  media.getVideoTracks().forEach((track) => {
+    track.enabled = !call.cameraOff
+  })
   call.localStream = media
   publish(call)
 
@@ -155,7 +161,11 @@ export function toggleVideo(): void {
     return
   }
   call.cameraOff = !call.cameraOff
-  call.session?.setVideoEnabled(!call.cameraOff)
+  const enabled = !call.cameraOff
+  call.localStream?.getVideoTracks().forEach((track) => {
+    track.enabled = enabled
+  })
+  call.session?.setVideoEnabled(enabled)
   publish(call)
 }
 
@@ -169,10 +179,13 @@ export function toggleVideo(): void {
 export async function switchCamera(): Promise<void> {
   const call = activeCall()
   const track = call?.localStream?.getVideoTracks()[0]
-  if (call === null || track === undefined) {
+  if (call === null || track === undefined || cameraSwitches.has(call)) {
     return
   }
 
+  cameraSwitches.add(call)
+  let replacementStream: MediaStream | null = null
+  const session = call.session
   try {
     const next = await switchCameraStream(track.getSettings().deviceId ?? null)
     if (activeCall() !== call) {
@@ -186,8 +199,13 @@ export async function switchCamera(): Promise<void> {
       return
     }
 
+    replacementStream = next.stream
     next.track.enabled = !call.cameraOff
-    await call.session?.replaceVideoTrack(next.track)
+    await session?.replaceVideoTrack(next.track)
+    if (activeCall() !== call || call.session !== session) {
+      stopStream(replacementStream)
+      return
+    }
     track.stop()
 
     // A *new* stream object, not an edited one: the preview attaches the stream
@@ -195,9 +213,18 @@ export async function switchCamera(): Promise<void> {
     // track that is already stopped.
     const audio = call.localStream?.getAudioTracks() ?? []
     call.localStream = new MediaStream([...audio, next.track])
+    replacementStream = null
     publish(call)
   } catch (error) {
+    if (replacementStream !== null) {
+      stopStream(replacementStream)
+    }
+    if (activeCall() !== call || call.session !== session) {
+      return
+    }
     console.warn('[calls] the camera could not be switched', error)
     notifyCall('error', i18n.t('call.cameraFailed'))
+  } finally {
+    cameraSwitches.delete(call)
   }
 }

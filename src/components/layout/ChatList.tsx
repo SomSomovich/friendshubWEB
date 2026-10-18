@@ -136,7 +136,7 @@ export function ChatList({ account, query }: ChatListProps) {
   }
 
   function buildMenuItems(row: ChatListRowData): DropdownItem[] {
-    const muted = row.conversation.mutedUntil !== null
+    const muted = row.muted
     const archived = row.conversation.archivedAt !== null
 
     return [
@@ -288,7 +288,7 @@ export function ChatList({ account, query }: ChatListProps) {
 
       <MuteDialog
         open={muteTarget !== null}
-        muted={(muteTarget?.conversation.mutedUntil ?? null) !== null}
+        muted={muteTarget?.muted ?? false}
         title={muteTarget?.title ?? ''}
         onClose={() => {
           setMuteTarget(null)

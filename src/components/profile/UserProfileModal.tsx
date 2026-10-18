@@ -32,6 +32,7 @@ import { Skeleton } from '../ui/Skeleton'
 /** The profile being shown, tagged with whose it is. */
 type Loaded = {
   accountId: string
+  targetAccountId: string
   profile: PublicProfile | null
 }
 
@@ -71,9 +72,12 @@ export function UserProfileModal() {
 
   const accountId = account?.id ?? null
   // A profile read for one person must never be shown for another: the target
-  // is part of the value, not a separate piece of state to keep in step.
+  // and the account that authorized the read are part of the value, not
+  // separate pieces of state to keep in step.
   const profile =
-    loaded !== null && loaded.accountId === targetAccountId ? loaded.profile : null
+    loaded !== null && loaded.accountId === accountId && loaded.targetAccountId === targetAccountId
+      ? loaded.profile
+      : null
   const contactAlias =
     loadedAlias?.accountId === accountId &&
     loadedAlias.targetAccountId === targetAccountId &&
@@ -120,13 +124,13 @@ export function UserProfileModal() {
     void getAccountProfile(current, targetAccountId)
       .then((fetched) => {
         if (!cancelled) {
-          setLoaded({ accountId: targetAccountId, profile: fetched })
+          setLoaded({ accountId, targetAccountId, profile: fetched })
         }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
           if (error instanceof ApiError && error.status === 404) {
-            setLoaded({ accountId: targetAccountId, profile: null })
+            setLoaded({ accountId, targetAccountId, profile: null })
             setUnavailableAccountId(targetAccountId)
           } else {
             fail(error)

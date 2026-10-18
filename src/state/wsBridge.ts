@@ -5,7 +5,7 @@ import { useHistorySyncStore } from './historySyncStore'
 import type { StoreApi } from 'zustand/vanilla'
 import { getConversationReads } from '../api/conversations'
 import { listFolders, removeConversationFromFolder } from '../api/folders'
-import { reportSessionExpired } from '../auth/sessionExpiry'
+import { requiresLoginAfterFatal, reportSessionExpired } from '../auth/sessionExpiry'
 import { ensurePrekeysUploaded } from '../crypto/account'
 import { i18n } from '../i18n'
 import { announceIncoming } from '../pwa/notify'
@@ -20,6 +20,7 @@ import type { AccountStore } from './accountStore'
 import { refreshPins } from './pins'
 import { triggerNudgeEffect } from '../utils/nudge'
 import { forgetTemporaryRoomExpiry } from '../storage/temporaryRooms'
+import { isMuteActive } from '../utils/time'
 
 /**
  * Wires one WebSocket to one account's store.
@@ -42,7 +43,7 @@ import { forgetTemporaryRoomExpiry } from '../storage/temporaryRooms'
  */
 const PREKEY_RECHECK_MS = 15 * 60_000
 
-export function attachClientToAccount(client: WsClient, account: Account): () => void {
+export function attachClientToAccount(client: WsClient, account: Account): () => Promise<void> {
   const store = requireAccountStore(account.id)
 
   const replenishPrekeys = (): void => {
@@ -56,11 +57,14 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
   // time. Firing them off concurrently would let two calls interleave inside the
   // WASM module, which has no lock of its own.
   let chain: Promise<void> = Promise.resolve()
+  let disposed = false
 
   const detachDelivery = client.on('delivery', ({ envelopes }) => {
+    if (disposed) return
     for (const envelope of envelopes) {
       chain = chain
         .then(async () => {
+          if (disposed) return
           await runReceiveWork(account.id, () => store.getState().actions.applyEnvelope(envelope))
           requestConversationIfUnknown(store, account.id, envelope.conversationId)
           await announceMessage(store, account, envelope)
@@ -73,7 +77,9 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
 
   let exportChain: Promise<void> = Promise.resolve()
   const detachHistoryRequest = client.on('historyRequest', (request) => {
+    if (disposed) return
     exportChain = exportChain.then(() => sendHistory(account, request, client, (work) => {
+      if (disposed) return Promise.resolve()
       const next = chain.then(() => runReceiveWork(account.id, work))
       chain = next.catch(() => {})
       return next
@@ -130,7 +136,15 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
   const detachScheduledCreated = client.on('scheduledCreated', () => {
     store.setState((state) => ({ scheduledVersion: state.scheduledVersion + 1 }))
   })
-  const detachScheduledCancelled = client.on('scheduledCancelled', () => {
+  const detachScheduledCancelled = client.on('scheduledCancelled', ({ envelopeId }) => {
+    const scheduled = store.getState().messages.find(
+      (message) => message.envelopeId === envelopeId && message.status === 'scheduled',
+    )
+    if (scheduled !== undefined) {
+      void store.getState().actions.removeMessage(envelopeId).catch((error: unknown) => {
+        console.warn('[state] a cancelled scheduled message could not be removed', error)
+      })
+    }
     store.setState((state) => ({ scheduledVersion: state.scheduledVersion + 1 }))
   })
   const detachFoldersUpdated = client.on('foldersUpdated', ({ accountId }) => {
@@ -161,6 +175,17 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
       createdAt: event.createdAt,
     })
   })
+  const detachBotMessageEdited = client.on('botMessageEdited', (event) => {
+    store.getState().actions.editBotMessage(
+      event.messageId,
+      event.text,
+      event.replyMarkup,
+      event.editedAt,
+    )
+  })
+  const detachBotMessageDeleted = client.on('botMessageDeleted', (event) => {
+    store.getState().actions.deleteBotMessage(event.messageId, event.deletedAt)
+  })
 
   const detachChannelPost = client.on('channelPost', (event) => {
     const cache = useChannelPostsStore.getState()
@@ -177,8 +202,7 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
   })
 
   const detachFatal = client.on('fatal', ({ code }) => {
-    // Internal dispatch failures do not invalidate the account session.
-    if (code !== 'flood' && code !== 'internal') {
+    if (requiresLoginAfterFatal(code)) {
       void reportSessionExpired(account)
     }
   })
@@ -244,7 +268,10 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
     }
   })
 
+  let detachPromise: Promise<void> | null = null
   return () => {
+    if (detachPromise !== null) return detachPromise
+    disposed = true
     clearInterval(prekeyTimer)
     detachDelivery()
     detachHistoryRequest()
@@ -262,10 +289,14 @@ export function attachClientToAccount(client: WsClient, account: Account): () =>
     detachFoldersUpdated()
     detachReadReceipt()
     detachBotMessage()
+    detachBotMessageEdited()
+    detachBotMessageDeleted()
     detachChannelPost()
     detachConnected()
     detachDisconnected()
     detachFatal()
+    detachPromise = Promise.allSettled([chain, exportChain]).then(() => {})
+    return detachPromise
   }
 }
 
@@ -341,7 +372,8 @@ async function announceMessage(
     envelope.envelopeType !== ENVELOPE_TYPE_MESSAGE ||
     envelope.senderAccountId === account.id ||
     envelope.conversationId === null ||
-    store.getState().activeConversationId === envelope.conversationId
+    (store.getState().activeConversationId === envelope.conversationId &&
+      document.visibilityState === 'visible')
   ) {
     return
   }
@@ -362,9 +394,10 @@ async function announceMessage(
 
   await announceIncoming({
     accountId: account.id,
+    conversationId: conversation.id,
     title: conversation.title ?? account.username,
     body: message?.plaintext ?? '',
-    muted: conversation.mutedUntil !== null,
+    muted: isMuteActive(conversation.mutedUntil),
   })
 }
 

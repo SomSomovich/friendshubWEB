@@ -1,8 +1,9 @@
 import { loadOrInitializeAccount } from '../crypto/account'
 import { restoreSnapshot } from '../crypto/snapshot'
 import type { Account } from '../types'
-import { setActiveClient } from '../ws/activeClient'
+import { getActiveClientOrNull, setActiveClient } from '../ws/activeClient'
 import { WsClient } from '../ws/client'
+import { WsError } from '../ws/errors'
 import { attachClientToAccount } from './wsBridge'
 
 /**
@@ -30,15 +31,21 @@ type ActiveConnection = {
   accountId: string
   client: WsClient
   /** Unsubscribes the store bridge. */
-  detach: () => void
+  detach: () => Promise<void>
+  teardown: Promise<void> | null
   cancelled: boolean
   retryTimer: ReturnType<typeof setTimeout> | null
 }
 
 let active: ActiveConnection | null = null
+let closingConnection: Promise<void> | null = null
 /** Serialises connection attempts, so React's development double-mount cannot open two sockets. */
 let inFlight: Promise<void> | null = null
 let inFlightAccountId: string | null = null
+let inFlightGeneration: number | null = null
+/** The most recently requested account owns the one shared connection slot. */
+let requestedAccountId: string | null = null
+let requestGeneration = 0
 
 /** The account whose socket is open or being opened, if any. */
 export function connectedAccountId(): string | null {
@@ -57,16 +64,18 @@ export function ensureConnected(
   account: Account,
   onStep?: (step: ConnectStep) => void,
 ): Promise<void> {
+  const generation = requestConnection(account.id)
   if (isActive(account.id)) {
     return Promise.resolve()
   }
 
-  return connectOnce(account.id, async () => {
-    const entry = await beginConnection(account)
+  return connectOnce(account.id, generation, async () => {
+    const entry = await beginConnection(account, generation)
+    if (entry === null) return
     try {
       onStep?.('keys')
       await loadOrInitializeAccount(account, DEVICE_LABEL)
-      if (isStale(entry)) {
+      if (isStale(entry) || !isCurrentRequest(account.id, generation)) {
         return
       }
       onStep?.('socket')
@@ -92,61 +101,94 @@ export function ensureConnected(
  * which is the one place that can show the progress and the failures.
  */
 export function resumeConnection(account: Account): Promise<void> {
+  const generation = requestConnection(account.id)
   if (isActive(account.id)) {
     return Promise.resolve()
   }
 
-  return connectOnce(account.id, async () => {
+  return connectOnce(account.id, generation, async () => {
     if (!(await restoreSnapshot(account.id))) {
       return
     }
-    const entry = await beginConnection(account)
+    if (!isCurrentRequest(account.id, generation)) return
+    const entry = await beginConnection(account, generation)
+    if (entry === null) return
     await connectWithRetry(entry, account, 0)
   })
 }
 
 /** Closes the socket and releases the slot. Safe to call when nothing is open. */
 export async function disconnectConnection(): Promise<void> {
-  const entry = active
-  active = null
-  if (entry === null) {
-    return
-  }
-
-  entry.cancelled = true
-  clearRetry(entry)
-  entry.detach()
-  setActiveClient(null)
-
-  await entry.client.close()
+  requestedAccountId = null
+  requestGeneration += 1
+  await closeActiveConnection()
 }
 
-async function beginConnection(account: Account): Promise<ActiveConnection> {
-  await disconnectConnection()
+async function closeActiveConnection(): Promise<void> {
+  const entry = active
+  if (entry === null) {
+    await closingConnection
+    return
+  }
+  await teardownConnection(entry)
+}
+
+async function beginConnection(account: Account, generation: number): Promise<ActiveConnection | null> {
+  await closeActiveConnection()
+  if (!isCurrentRequest(account.id, generation)) {
+    return null
+  }
 
   const client = new WsClient()
+  const detachBridge = attachClientToAccount(client, account)
+  let detachFatal = (): void => {}
   const entry: ActiveConnection = {
     accountId: account.id,
     client,
     // Subscribed before connecting: the server hands the backlog over with the
     // handshake, and a subscription made afterwards would miss it.
-    detach: attachClientToAccount(client, account),
+    detach: async () => {
+      detachFatal()
+      await detachBridge()
+    },
+    teardown: null,
     cancelled: false,
     retryTimer: null,
   }
 
   active = entry
   setActiveClient(client)
+  detachFatal = client.on('fatal', () => {
+    if (active !== entry) return
+    void teardownConnection(entry).catch((error: unknown) => {
+      console.warn('[state] the rejected socket could not be closed', error)
+    })
+  })
   return entry
 }
 
 async function abandon(entry: ActiveConnection): Promise<void> {
-  active = null
+  await teardownConnection(entry)
+}
+
+function teardownConnection(entry: ActiveConnection): Promise<void> {
+  if (entry.teardown !== null) return entry.teardown
+
+  if (active === entry) active = null
   entry.cancelled = true
   clearRetry(entry)
-  entry.detach()
-  setActiveClient(null)
-  await entry.client.close()
+  if (getActiveClientOrNull() === entry.client) setActiveClient(null)
+
+  const teardown = (async () => {
+    await entry.detach()
+    await entry.client.close()
+  })()
+  entry.teardown = teardown
+  closingConnection = teardown
+  void teardown.finally(() => {
+    if (closingConnection === teardown) closingConnection = null
+  }).catch(() => {})
+  return teardown
 }
 
 /**
@@ -174,6 +216,10 @@ async function connectWithRetry(
     if (isStale(entry)) {
       return
     }
+    if (error instanceof WsError && error.code === 'fatal') {
+      await abandon(entry)
+      return
+    }
     const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)] ?? 30_000
     console.warn(`[state] the socket could not connect; retrying in ${delay} ms`, error)
 
@@ -184,8 +230,8 @@ async function connectWithRetry(
   }
 }
 
-function connectOnce(accountId: string, work: () => Promise<void>): Promise<void> {
-  if (inFlight !== null && inFlightAccountId === accountId) {
+function connectOnce(accountId: string, generation: number, work: () => Promise<void>): Promise<void> {
+  if (inFlight !== null && inFlightAccountId === accountId && inFlightGeneration === generation) {
     return inFlight
   }
 
@@ -193,11 +239,25 @@ function connectOnce(accountId: string, work: () => Promise<void>): Promise<void
     if (inFlight === promise) {
       inFlight = null
       inFlightAccountId = null
+      inFlightGeneration = null
     }
   })
   inFlight = promise
   inFlightAccountId = accountId
+  inFlightGeneration = generation
   return promise
+}
+
+function requestConnection(accountId: string): number {
+  if (requestedAccountId !== accountId) {
+    requestedAccountId = accountId
+    requestGeneration += 1
+  }
+  return requestGeneration
+}
+
+function isCurrentRequest(accountId: string, generation: number): boolean {
+  return requestedAccountId === accountId && requestGeneration === generation
 }
 
 function isActive(accountId: string): boolean {

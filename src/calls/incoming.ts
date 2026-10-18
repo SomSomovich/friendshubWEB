@@ -2,7 +2,7 @@ import { getAccountProfile } from '../api/profile'
 import type { CallPayload } from '../crypto/payloads'
 import { i18n } from '../i18n'
 import type { Account, Envelope } from '../types'
-import { activeCall, beginCall, finish, publish, queueSignal, type ActiveCall } from './activeCall'
+import { activeCall, beginCall, finish, hasFinishedIncomingCall, publish, queueSignal, type ActiveCall } from './activeCall'
 import { markFailed, watchSocket } from './callEvents'
 import { notifyCall } from './notify'
 import { startRingtone } from './ringtone'
@@ -62,6 +62,7 @@ function onOffer(account: Account, envelope: Envelope, payload: CallPayload): vo
     console.warn('[calls] an offer arrived without an SDP')
     return
   }
+  if (hasFinishedIncomingCall(account.id, payload.call_id)) return
 
   const busy = activeCall()
   if (busy !== null) {
@@ -87,6 +88,7 @@ function onOffer(account: Account, envelope: Envelope, payload: CallPayload): vo
 
   const call = beginCall({
     account,
+    callId: payload.call_id,
     peerAccountId: envelope.senderAccountId,
     peerName: null,
     conversationId: envelope.conversationId,

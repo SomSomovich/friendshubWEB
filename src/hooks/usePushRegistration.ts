@@ -13,19 +13,67 @@ import { useActiveAccount } from './useActiveAccount'
 export function usePushRegistration(): void {
   const account = useActiveAccount()
   const registeredRef = useRef<string | null>(null)
+  const inFlightRef = useRef(new Set<string>())
+  const retryAttempts = useRef(new Map<string, number>())
 
   useEffect(() => {
-    if (account === null || registeredRef.current === account.id) {
+    if (account === null) {
       return
     }
     if (typeof Notification === 'undefined' || Notification.permission !== 'granted') {
       return
     }
 
-    registeredRef.current = account.id
-    void ensurePushRegistered(account).catch((error: unknown) => {
-      // A device that cannot be woken still receives everything over the socket.
-      console.warn('[push] the device could not be registered', error)
-    })
+    let cancelled = false
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+    const registrationKey = `${account.id}:${account.sessionToken}`
+    const scheduleRetry = (): void => {
+      if (cancelled || retryTimer !== null || !navigator.onLine) return
+      const attempt = retryAttempts.current.get(registrationKey) ?? 0
+      const delay = [1_000, 3_000, 10_000, 30_000][Math.min(attempt, 3)] ?? 30_000
+      retryAttempts.current.set(registrationKey, attempt + 1)
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        register()
+      }, delay)
+    }
+    const register = (): void => {
+      if (registeredRef.current === registrationKey || inFlightRef.current.has(registrationKey)) return
+      inFlightRef.current.add(registrationKey)
+      void ensurePushRegistered(account)
+        .then((outcome) => {
+          if (cancelled) return
+          if (outcome.kind === 'subscribed' || outcome.kind === 'unsupported' ||
+            outcome.kind === 'denied' || outcome.kind === 'disabled') {
+            registeredRef.current = registrationKey
+            retryAttempts.current.delete(registrationKey)
+            if (retryTimer !== null) clearTimeout(retryTimer)
+            retryTimer = null
+          } else {
+            scheduleRetry()
+          }
+        })
+        .catch((error: unknown) => {
+          // A device that cannot be woken still receives everything over the socket.
+          console.warn('[push] the device could not be registered', error)
+          scheduleRetry()
+        })
+        .finally(() => {
+          inFlightRef.current.delete(registrationKey)
+        })
+    }
+
+    register()
+    const onOnline = (): void => {
+      if (retryTimer !== null) clearTimeout(retryTimer)
+      retryTimer = null
+      register()
+    }
+    window.addEventListener('online', onOnline)
+    return () => {
+      cancelled = true
+      if (retryTimer !== null) clearTimeout(retryTimer)
+      window.removeEventListener('online', onOnline)
+    }
   }, [account])
 }

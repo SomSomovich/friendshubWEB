@@ -127,6 +127,24 @@ export async function getMessages(
   return records
 }
 
+/** Locally retained poll envelopes used when the immutable poll ciphertext can no longer be opened. */
+export async function getPollMessageCopies(
+  accountId: string,
+  conversationId: string,
+): Promise<MessageRecord[]> {
+  const database = await openDatabase()
+  const index = database.transaction('messages').store.index('byConversation')
+  const lower: [string, string] = [accountId, conversationId]
+  const upper: [string, string, number] = [accountId, conversationId, Number.MAX_SAFE_INTEGER]
+  const records: MessageRecord[] = []
+  let cursor = await index.openCursor(IDBKeyRange.bound(lower, upper), 'prev')
+  while (cursor !== null) {
+    if (cursor.value.pollData !== undefined) records.push(cursor.value)
+    cursor = await cursor.continue()
+  }
+  return records
+}
+
 /**
  * Applies one mutation to a stored message inside a single transaction, and only
  * when the record exists and belongs to the account.

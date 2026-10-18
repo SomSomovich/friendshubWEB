@@ -11,11 +11,14 @@ import { intervalToDuration } from 'date-fns'
  */
 export function formatCallDuration(elapsedSeconds: number): string {
   const total = Math.max(0, Math.floor(elapsedSeconds))
-  const { hours = 0, minutes = 0, seconds = 0 } = intervalToDuration({
+  const { days = 0, hours = 0, minutes = 0, seconds = 0 } = intervalToDuration({
     start: 0,
     end: total * 1_000,
   })
 
   const pad = (value: number): string => String(value).padStart(2, '0')
-  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${pad(minutes)}:${pad(seconds)}`
+  const totalHours = days * 24 + hours
+  return totalHours > 0
+    ? `${totalHours}:${pad(minutes)}:${pad(seconds)}`
+    : `${pad(minutes)}:${pad(seconds)}`
 }

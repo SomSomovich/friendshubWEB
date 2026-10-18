@@ -21,6 +21,7 @@ import { loadHistoryCursors, markConversationRead } from '../storage/read_state'
 import {
   deleteMessage,
   getMessage,
+  getMessageByMessageId,
   getMessages,
   saveMessage,
   updateMessage,
@@ -35,7 +36,7 @@ import { clearIdentityChanges, type IdentityChange } from '../wasm'
 import type { PresenceEvent, ConversationUpdatedEvent } from '../ws/events'
 import { TYPING_TTL_SECONDS, withTyping, type TypingState } from '../utils/typing'
 import { applyReceivedEnvelope, mergeById } from './applyEnvelope'
-import { enqueue, listOutbox, removeFromOutbox } from './outbox'
+import { enqueueWithPlaceholder, listOutbox, removeFromOutbox, runOutboxFlush, setOutboxMessageId } from './outbox'
 import { usePendingVoiceStore, type PendingVoiceNote } from './pendingVoiceStore'
 import { useUiStore } from './uiStore'
 
@@ -49,6 +50,10 @@ import { useUiStore } from './uiStore'
  */
 
 const MESSAGE_PAGE_SIZE = 50
+
+type BotMessageMutation =
+  | { kind: 'edit'; text: string; replyMarkup: string | null; editedAt: number }
+  | { kind: 'delete'; deletedAt: number }
 
 export type AccountStoreState = {
   accountId: string
@@ -84,6 +89,8 @@ export type AccountStoreState = {
    * the bot it belongs to.
    */
   botThreads: Record<string, BotMessage[]>
+  /** Live edits/deletes received before the corresponding history page. */
+  botMessageMutations: Record<string, BotMessageMutation>
   /** Raw HTTP page boundaries are independent of decrypted message rows. */
   savedHistory: Record<string, Pick<SavedHistoryPage, 'cursor' | 'hasOlder'>>
   /** Unacknowledged peer identity changes; cleared by `acknowledgeIdentityChanges`. */
@@ -122,7 +129,7 @@ export type AccountActions = {
    * `sendText` is the one-field shorthand for it. Nothing here queues: an
    * attachment has to be uploaded first, which needs a connection by definition.
    */
-  sendDraft: (draft: MessageDraft) => Promise<void>
+  sendDraft: (draft: MessageDraft, conversationId?: string) => Promise<void>
   sendToSaved: (plaintext: string) => Promise<void>
   /**
    * Sends a finished recording, which appears in the chat before it is uploaded.
@@ -157,12 +164,14 @@ export type AccountActions = {
   setTyping: (conversationId: string, accountId: string) => void
   /** Moves one account's read marker, from a live frame or from the endpoint. */
   setReadMarker: (conversationId: string, accountId: string, lastReadAt: number) => void
-  /** Replaces a conversation's markers wholesale, from `GET /reads`. */
+  /** Merges a `GET /reads` snapshot without moving live markers backwards. */
   applyReadMarkers: (conversationId: string, markers: Record<string, number>) => void
   /** Replaces a bot thread with its history. */
   setBotThread: (botId: string, messages: BotMessage[]) => void
   /** Adds one message to a bot thread, keeping the order by creation time. */
   appendBotMessage: (botId: string, message: BotMessage) => void
+  editBotMessage: (messageId: string, text: string, replyMarkup: string | null, editedAt: number) => void
+  deleteBotMessage: (messageId: string, deletedAt: number) => void
   /** Applies a local change to one message in the open window and in storage. */
   patchMessage: (envelopeId: string, patch: Partial<MessageRecord>) => Promise<void>
   /** Drops one message from the open window and from storage. */
@@ -171,6 +180,8 @@ export type AccountActions = {
   dropConversationMessages: (conversationId: string) => void
   /** Persists a change to the account's own record, e.g. a new username. */
   updateAccount: (patch: Partial<Account>) => Promise<void>
+  /** Replaces the credentials used by this existing store without losing its history. */
+  refreshAccountContext: (account: Account) => void
   acknowledgeIdentityChanges: () => Promise<void>
   reset: () => void
 }
@@ -178,7 +189,10 @@ export type AccountActions = {
 export type AccountStore = AccountStoreState & { actions: AccountActions }
 
 
-export function createAccountStore(account: Account): StoreApi<AccountStore> {
+export function createAccountStore(initialAccount: Account): StoreApi<AccountStore> {
+  // Actions close over this binding. A successful re-login updates it in place
+  // at the store level, while ordinary registry lookups leave it untouched.
+  let account = initialAccount
   const initialState: AccountStoreState = {
     accountId: account.id,
     account,
@@ -190,6 +204,7 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
     typing: {},
     readMarkers: {},
     botThreads: {},
+    botMessageMutations: {},
     savedHistory: {},
     identityChanges: [],
     messagesVersion: 0,
@@ -334,18 +349,20 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
         }
       },
 
-      async sendDraft(draft) {
-        const { activeConversationId } = get()
-        if (activeConversationId === null) {
+      async sendDraft(draft, requestedConversationId) {
+        const conversationId = requestedConversationId ?? get().activeConversationId
+        if (conversationId === null) {
           throw new Error('[state] no conversation is open')
         }
 
         set({ sending: true, error: null })
         try {
-          const record = await sendToOpenConversation(account, activeConversationId, draft, get())
+          const record = await sendToOpenConversation(account, conversationId, draft, get())
           await saveMessage(record)
           set({
-            messages: mergeById([record], get().messages),
+            messages: get().activeConversationId === conversationId
+              ? mergeById([record], get().messages)
+              : get().messages,
             sending: false,
             messagesVersion: get().messagesVersion + 1,
           })
@@ -381,18 +398,25 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
             status: 'sending',
           })
 
-          await saveMessage(placeholder)
-          await enqueue(account.id, {
+          await enqueueWithPlaceholder(account.id, {
             id: placeholder.envelopeId,
             conversationId: activeConversationId,
             plaintext,
             createdAt,
-          })
+            messageId,
+          }, placeholder)
           set({
-            messages: mergeById([placeholder], get().messages),
+            messages: get().activeConversationId === activeConversationId
+              ? mergeById([placeholder], get().messages)
+              : get().messages,
             sending: false,
             messagesVersion: get().messagesVersion + 1,
           })
+          if (getActiveClientOrNull()?.isConnected === true) {
+            void get().actions.flushOutbox().catch((error: unknown) => {
+              console.warn('[outbox] a newly queued message could not be flushed', error)
+            })
+          }
           return
         }
 
@@ -419,7 +443,9 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
           }
           await saveMessage(record)
           set({
-            messages: mergeById([record], get().messages),
+            messages: get().activeConversationId === activeConversationId
+              ? mergeById([record], get().messages)
+              : get().messages,
             sending: false,
             messagesVersion: get().messagesVersion + 1,
           })
@@ -437,42 +463,62 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
        * not there would only bury the one useful error. Whatever is left stays
        * queued for the next attempt.
        */
-      async flushOutbox() {
-        const queue = await listOutbox(account.id)
-        if (queue.length === 0) {
-          return
-        }
-
-        for (const item of queue) {
-          try {
-            const record = await sendToOpenConversation(
-              account,
-              item.conversationId,
-              { text: item.plaintext },
-              get(),
-              { createdAt: item.createdAt },
-            )
-            // The placeholder goes first: the real record has its own envelope
-            // id, and both at once would be the message twice.
-            await deleteMessage(account.id, item.id)
-            await saveMessage(record)
-            await removeFromOutbox(account.id, item.id)
-
-            if (get().activeConversationId === item.conversationId) {
-              set({
-                messages: mergeById(
-                  get().messages.filter((message) => message.envelopeId !== item.id),
-                  [record],
-                ),
-              })
-            }
-          } catch (error) {
-            console.warn('[outbox] a queued message could not be sent yet', error)
-            break
+      flushOutbox() {
+        return runOutboxFlush(account.id, async () => {
+          const queue = await listOutbox(account.id)
+          if (queue.length === 0) {
+            return
           }
-        }
 
-        set({ messagesVersion: get().messagesVersion + 1 })
+          for (const item of queue) {
+            try {
+              const placeholder = await getMessage(account.id, item.id)
+              const messageId = item.messageId ?? placeholder?.messageId ?? uuidV7()
+              if (item.messageId === undefined) {
+                await setOutboxMessageId(account.id, item.id, messageId)
+              }
+              const previousSend = await getMessageByMessageId(account.id, item.conversationId, messageId)
+              if (
+                previousSend !== null &&
+                previousSend.envelopeId !== item.id &&
+                (previousSend.status === 'sent' || previousSend.status === 'delivered' || previousSend.status === 'read')
+              ) {
+                await deleteMessage(account.id, item.id)
+                await removeFromOutbox(account.id, item.id)
+                if (get().activeConversationId === item.conversationId) {
+                  set({ messages: mergeById(get().messages.filter((message) => message.envelopeId !== item.id), [previousSend]) })
+                }
+                continue
+              }
+              const record = await sendToOpenConversation(
+                account,
+                item.conversationId,
+                { text: item.plaintext },
+                get(),
+                { createdAt: item.createdAt, messageId },
+              )
+              // The placeholder goes first: the real record has its own envelope
+              // id, and both at once would be the message twice.
+              await deleteMessage(account.id, item.id)
+              await saveMessage(record)
+              await removeFromOutbox(account.id, item.id)
+
+              if (get().activeConversationId === item.conversationId) {
+                set({
+                  messages: mergeById(
+                    get().messages.filter((message) => message.envelopeId !== item.id),
+                    [record],
+                  ),
+                })
+              }
+            } catch (error) {
+              console.warn('[outbox] a queued message could not be sent yet', error)
+              break
+            }
+          }
+
+          set({ messagesVersion: get().messagesVersion + 1 })
+        })
       },
 
       async sendToSaved(plaintext) {
@@ -727,11 +773,23 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
       },
 
       applyReadMarkers(conversationId, markers) {
-        set({ readMarkers: { ...get().readMarkers, [conversationId]: markers } })
+        const current = get().readMarkers[conversationId] ?? {}
+        const merged = { ...current }
+        for (const [accountId, lastReadAt] of Object.entries(markers)) {
+          merged[accountId] = Math.max(merged[accountId] ?? 0, lastReadAt)
+        }
+        set({ readMarkers: { ...get().readMarkers, [conversationId]: merged } })
       },
 
       setBotThread(botId, messages) {
-        set({ botThreads: { ...get().botThreads, [botId]: mergeBotMessages(get().botThreads[botId] ?? [], messages) } })
+        const pending = get().botMessageMutations
+        const incoming = messages.map((message) => applyBotMutation(message, pending[message.id]))
+        const remaining = { ...pending }
+        for (const message of messages) delete remaining[message.id]
+        set({
+          botThreads: { ...get().botThreads, [botId]: mergeBotMessages(get().botThreads[botId] ?? [], incoming) },
+          botMessageMutations: remaining,
+        })
       },
 
       appendBotMessage(botId, message) {
@@ -741,12 +799,51 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
         if (thread.some((entry) => entry.id === message.id)) {
           return
         }
+        const pending = get().botMessageMutations[message.id]
+        const remaining = { ...get().botMessageMutations }
+        delete remaining[message.id]
         set({
           botThreads: {
             ...get().botThreads,
-            [botId]: [...thread, message].sort((left, right) => left.createdAt - right.createdAt),
+            [botId]: [...thread, applyBotMutation(message, pending)].sort((left, right) => left.createdAt - right.createdAt),
           },
+          botMessageMutations: remaining,
         })
+      },
+
+      editBotMessage(messageId, text, replyMarkup, editedAt) {
+        const currentMutation = get().botMessageMutations[messageId]
+        if (currentMutation?.kind === 'delete' ||
+          (currentMutation?.kind === 'edit' && currentMutation.editedAt >= editedAt)) return
+        const mutation: BotMessageMutation = { kind: 'edit', text, replyMarkup, editedAt }
+        const botThreads = { ...get().botThreads }
+        for (const [botId, thread] of Object.entries(botThreads)) {
+          const index = thread.findIndex((message) => message.id === messageId)
+          if (index < 0) continue
+          const next = [...thread]
+          const current = next[index]
+          if (current === undefined) continue
+          next[index] = applyBotMutation(current, mutation)
+          botThreads[botId] = next
+        }
+        set({ botThreads, botMessageMutations: { ...get().botMessageMutations, [messageId]: mutation } })
+      },
+
+      deleteBotMessage(messageId, deletedAt) {
+        const currentMutation = get().botMessageMutations[messageId]
+        if (currentMutation?.kind === 'delete' && currentMutation.deletedAt >= deletedAt) return
+        const mutation: BotMessageMutation = { kind: 'delete', deletedAt }
+        const botThreads = { ...get().botThreads }
+        for (const [botId, thread] of Object.entries(botThreads)) {
+          const index = thread.findIndex((message) => message.id === messageId)
+          if (index < 0) continue
+          const next = [...thread]
+          const current = next[index]
+          if (current === undefined) continue
+          next[index] = applyBotMutation(current, mutation)
+          botThreads[botId] = next
+        }
+        set({ botThreads, botMessageMutations: { ...get().botMessageMutations, [messageId]: mutation } })
       },
 
       async patchMessage(envelopeId, patch) {
@@ -781,11 +878,20 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
       async updateAccount(patch) {
         const next = { ...get().account, ...patch }
         await saveAccount(next)
+        account = next
         set({ account: next })
         // The account is read with `getState()` rather than subscribed to, so
         // every screen that shows it — the sidebar, the chat list rows, the
         // profile — has to be told. The UI store owns that signal.
         useUiStore.getState().bumpAccountRevision()
+      },
+
+      refreshAccountContext(next) {
+        if (next.id !== account.id) {
+          throw new Error('[state] cannot change the account owned by a store')
+        }
+        account = next
+        set({ account: next })
       },
 
       async acknowledgeIdentityChanges() {
@@ -800,6 +906,19 @@ export function createAccountStore(account: Account): StoreApi<AccountStore> {
       },
     },
   }))
+}
+
+function applyBotMutation(message: BotMessage, mutation: BotMessageMutation | undefined): BotMessage {
+  if (mutation === undefined) return message
+  if (mutation.kind === 'delete') {
+    return {
+      ...message,
+      isDeleted: true,
+      deletedAt: Math.max(message.deletedAt ?? 0, mutation.deletedAt),
+    }
+  }
+  if (message.isDeleted || (message.editedAt ?? 0) >= mutation.editedAt) return message
+  return { ...message, text: mutation.text, replyMarkup: mutation.replyMarkup, editedAt: mutation.editedAt }
 }
 
 function isSaved(conversationId: string, state: AccountStore): boolean {

@@ -57,7 +57,7 @@ async function harness(options = {}, shared) {
       restoreSnapshot: async () => state.snapshot,
     },
     '../storage/crypto_state': { deleteSnapshot: async () => { state.snapshot = false; state.deleted++ } },
-    '../state/accountRegistry': { destroyAccountStore() {}, getAccountStore() {} },
+    '../state/accountRegistry': { destroyAccountStore() {}, getAccountStore() {}, refreshAccountStore() {} },
     '../state/pendingVoiceStore': { usePendingVoiceStore: { getState: () => ({ clear() {} }) } },
     '../state/connection': {
       DEVICE_LABEL: 'Web', connectedAccountId: () => null,

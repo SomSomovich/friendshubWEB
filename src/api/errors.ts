@@ -51,7 +51,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * page, for instance).
  */
 export async function toApiError(response: Response): Promise<ApiError> {
-  const text = await response.text()
+  let text: string
+  try {
+    text = await response.text()
+  } catch (error) {
+    throw new ApiError({
+      status: 0,
+      code: 'network',
+      message: 'the error response body could not be read',
+      details: null,
+      cause: error,
+    })
+  }
 
   let code = 'http_error'
   let message = response.statusText.length > 0 ? response.statusText : `HTTP ${response.status}`

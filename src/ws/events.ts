@@ -43,6 +43,18 @@ export type BotMessageEvent = {
   createdAt: number
 }
 
+export type BotMessageEditedEvent = {
+  messageId: string
+  text: string
+  replyMarkup: string | null
+  editedAt: number
+}
+
+export type BotMessageDeletedEvent = {
+  messageId: string
+  deletedAt: number
+}
+
 export type ChannelPostEvent = {
   postId: string
   channelId: string
@@ -139,6 +151,8 @@ export type WsClientEvents = {
   typing: TypingEvent
   readReceipt: ReadReceiptEvent
   botMessage: BotMessageEvent
+  botMessageEdited: BotMessageEditedEvent
+  botMessageDeleted: BotMessageDeletedEvent
   channelPost: ChannelPostEvent
   pollUpdated: PollAggregateEvent
   pollDeleted: PollDeletedEvent

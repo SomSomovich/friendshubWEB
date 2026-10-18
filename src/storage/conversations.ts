@@ -54,7 +54,7 @@ export async function clearConversationHistory(
   conversationId: string,
 ): Promise<number> {
   const database = await openDatabase()
-  const transaction = database.transaction(['messages', 'pinned', 'local_pinned', 'media_cache'], 'readwrite')
+  const transaction = database.transaction(['messages', 'pinned', 'local_pinned', 'media_cache', 'poll_option_texts', 'poll_metadata'], 'readwrite')
 
   // Ranges rather than a full scan: the messages store holds every conversation
   // the account has ever had, so walking it to delete one would slow down with
@@ -68,6 +68,8 @@ export async function clearConversationHistory(
   const pinned = transaction.objectStore('pinned')
   const localPinned = transaction.objectStore('local_pinned')
   const media = transaction.objectStore('media_cache').index('byConversation')
+  const pollOptionTexts = transaction.objectStore('poll_option_texts')
+  const pollMetadata = transaction.objectStore('poll_metadata')
 
   let newestServerTimestamp = 0
   const drainMessages = (async () => {
@@ -83,6 +85,8 @@ export async function clearConversationHistory(
   )
   await Promise.all([
     drainMessages,
+    drainConversation(pollOptionTexts, accountId, conversationId),
+    drainConversation(pollMetadata, accountId, conversationId),
     drainRange(pinned, range),
     drainRange(localPinned, range),
     drainRange(media, mediaRange),
@@ -123,7 +127,7 @@ export async function deleteConversationLocally(
 ): Promise<void> {
   const database = await openDatabase()
   const transaction = database.transaction(
-    ['conversations', 'messages', 'pinned', 'local_pinned', 'attachments', 'media_cache'],
+    ['conversations', 'messages', 'pinned', 'local_pinned', 'attachments', 'media_cache', 'poll_option_texts', 'poll_metadata'],
     'readwrite',
   )
 
@@ -134,6 +138,8 @@ export async function deleteConversationLocally(
     drainConversation(transaction.objectStore('local_pinned'), accountId, conversationId),
     drainConversation(transaction.objectStore('attachments'), accountId, conversationId),
     drainConversation(transaction.objectStore('media_cache'), accountId, conversationId),
+    drainConversation(transaction.objectStore('poll_option_texts'), accountId, conversationId),
+    drainConversation(transaction.objectStore('poll_metadata'), accountId, conversationId),
   ])
 
   await transaction.done

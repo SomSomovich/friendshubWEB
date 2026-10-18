@@ -1,6 +1,8 @@
 import type { AccountAuth } from '../api/auth'
 import { del, get, post } from '../api/client'
-import { setSetting } from '../storage/settings'
+import { ApiError } from '../api/errors'
+import { listAccounts } from '../storage/accounts'
+import { deleteSetting, getSetting, setSetting } from '../storage/settings'
 import { asBinaryPayload } from '../utils/bytes'
 import { readEnvVar } from '../utils/env'
 
@@ -18,6 +20,9 @@ import { readEnvVar } from '../utils/env'
 
 /** The key is asked for once per page: it does not change while the tab lives. */
 let cachedKey: string | null | undefined
+const registrations = new Map<string, Promise<PushOutcome>>()
+const blockedSessions = new Map<string, string>()
+const unsubscriptions = new Map<string, Promise<void>>()
 
 export type PushOutcome =
   /** A subscription exists and the server has it. */
@@ -48,11 +53,19 @@ export async function fetchVapidKey(account: AccountAuth): Promise<string | null
     const response = await get<{ publicKey: string }>('/push/vapid', { account })
     cachedKey = response.publicKey.length > 0 ? response.publicKey : null
   } catch (error) {
-    console.warn('[push] the server has no VAPID key', error)
+    console.warn('[push] the VAPID key could not be fetched', error)
     const fallback = readEnvVar('VITE_VAPID_PUBLIC_KEY', '')
-    cachedKey = fallback.length > 0 ? fallback : null
+    if (fallback.length > 0) {
+      cachedKey = fallback
+    } else if (error instanceof ApiError && error.status === 404) {
+      // A documented 404 means push is not configured on this deployment.
+      cachedKey = null
+    } else {
+      // Keep the cache unset so a later online event can retry the request.
+      throw error
+    }
   }
-  return cachedKey
+  return cachedKey ?? null
 }
 
 /** Forgets the cached key, so a settings screen can ask again. */
@@ -67,7 +80,11 @@ export function forgetVapidKey(): void {
  * browser answers `getSubscription` with the existing one rather than making a
  * second, so repeating it is cheap.
  */
-export async function subscribeToPush(account: AccountAuth & { id: string }): Promise<PushOutcome> {
+export function subscribeToPush(account: AccountAuth & { id: string }): Promise<PushOutcome> {
+  return runRegistration(account, () => subscribeToPushInternal(account))
+}
+
+async function subscribeToPushInternal(account: AccountAuth & { id: string }): Promise<PushOutcome> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
     return { kind: 'unsupported' }
   }
@@ -77,7 +94,12 @@ export async function subscribeToPush(account: AccountAuth & { id: string }): Pr
     return { kind: 'denied' }
   }
 
-  const key = await fetchVapidKey(account)
+  let key: string | null
+  try {
+    key = await fetchVapidKey(account)
+  } catch (error) {
+    return { kind: 'failed', reason: error instanceof Error ? error.message : String(error) }
+  }
   if (key === null) {
     return { kind: 'disabled' }
   }
@@ -109,7 +131,13 @@ export async function subscribeToPush(account: AccountAuth & { id: string }): Pr
  * The permission survives a logout, and so does the browser's subscription —
  * dropping it would mean asking again for something the user already allowed.
  */
-export async function ensurePushRegistered(
+export function ensurePushRegistered(
+  account: AccountAuth & { id: string },
+): Promise<PushOutcome> {
+  return runRegistration(account, () => ensurePushRegisteredInternal(account))
+}
+
+async function ensurePushRegisteredInternal(
   account: AccountAuth & { id: string },
 ): Promise<PushOutcome> {
   if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -125,7 +153,7 @@ export async function ensurePushRegistered(
     if (subscription === null) {
       // Permission without a subscription: the browser dropped it, so it has to
       // be made again — and that needs the key.
-      return await subscribeToPush(account)
+      return await subscribeToPushInternal(account)
     }
 
     await uploadSubscription(account, subscription)
@@ -138,24 +166,83 @@ export async function ensurePushRegistered(
 }
 
 /** Tells the server to stop waking this device. */
-export async function unsubscribeFromPush(account: AccountAuth & { id: string }): Promise<void> {
-  if (!('serviceWorker' in navigator)) {
-    return
-  }
+export function unsubscribeFromPush(account: AccountAuth & { id: string }): Promise<void> {
+  const existing = unsubscriptions.get(account.id)
+  if (existing !== undefined) return existing
 
-  try {
-    const registration = await navigator.serviceWorker.ready
-    const subscription = await registration.pushManager.getSubscription()
-    if (subscription === null) {
+  blockedSessions.set(account.id, account.sessionToken)
+  const work = (async () => {
+    const registration = registrations.get(registrationKey(account))
+    if (registration !== undefined) await registration.catch(() => ({ kind: 'failed', reason: 'registration failed' } as const))
+    if (!('serviceWorker' in navigator)) return
+
+    const endpointKey = subscriptionKey(account.id)
+    const savedEndpoint = await getSetting(endpointKey)
+    let endpoint = savedEndpoint
+    if (endpoint === null) {
+      const serviceWorker = await navigator.serviceWorker.getRegistration()
+      endpoint = (await serviceWorker?.pushManager.getSubscription())?.endpoint ?? null
+    }
+    if (endpoint === null) return
+
+    // Remove this account's server-side association even when this browser
+    // no longer has an active worker or subscription.
+    await deleteSubscription(account, endpoint)
+    if (savedEndpoint !== null) await deleteSetting(endpointKey)
+
+    // `ready` never settles until a worker is active. Sign-out must also work
+    // on a clean development origin with no registered worker.
+    const serviceWorker = await navigator.serviceWorker.getRegistration()
+    const subscription = await serviceWorker?.pushManager.getSubscription()
+    if (subscription?.endpoint !== endpoint) {
       return
     }
-    await deleteSubscription(account, subscription.endpoint)
+
+    const accounts = await listAccounts()
+    for (const other of accounts) {
+      if (other.id === account.id) continue
+      if (await getSetting(subscriptionKey(other.id)) === endpoint) {
+        return
+      }
+    }
     await subscription.unsubscribe()
-  } catch (error) {
+  })().catch((error: unknown) => {
     // The sign-out must not fail over this; a subscription the server keeps for
     // a device that has left is harmless, and the next sign-in replaces it.
     console.warn('[push] the subscription could not be removed', error)
+  })
+  unsubscriptions.set(account.id, work)
+  void work.finally(() => {
+    if (unsubscriptions.get(account.id) === work) unsubscriptions.delete(account.id)
+  }).catch(() => {})
+  return work
+}
+
+function registrationKey(account: AccountAuth & { id: string }): string {
+  return `${account.id}:${account.sessionToken}`
+}
+
+function runRegistration(
+  account: AccountAuth & { id: string },
+  work: () => Promise<PushOutcome>,
+): Promise<PushOutcome> {
+  const pendingUnsubscribe = unsubscriptions.get(account.id)
+  if (pendingUnsubscribe !== undefined) {
+    return pendingUnsubscribe.then(() => runRegistration(account, work))
   }
+  if (blockedSessions.get(account.id) === account.sessionToken) {
+    return Promise.resolve({ kind: 'disabled' })
+  }
+
+  const key = registrationKey(account)
+  const existing = registrations.get(key)
+  if (existing !== undefined) return existing
+
+  const tracked = work().finally(() => {
+    if (registrations.get(key) === tracked) registrations.delete(key)
+  })
+  registrations.set(key, tracked)
+  return tracked
 }
 
 async function uploadSubscription(

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../utils/cn'
@@ -35,6 +35,67 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(',')
 
+/** Adds an accessible overlay to the same topmost-dialog and focus stack. */
+export function useModalLayer(open: boolean, panelRef: RefObject<HTMLElement | null>, onClose: () => void): void {
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
+
+  useEffect(() => {
+    if (!open) return
+
+    const token = Symbol('modal')
+    openModals.push(token)
+    const restoreFocusTo = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function focusableElements(): HTMLElement[] {
+      const panel = panelRef.current
+      if (panel === null) return []
+      return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
+        (element) => element.getClientRects().length > 0,
+      )
+    }
+
+    function handleKeyDown(event: KeyboardEvent): void {
+      if (openModals.at(-1) !== token) return
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab') return
+
+      const focusable = focusableElements()
+      const first = focusable.at(0)
+      const last = focusable.at(-1)
+      if (first === undefined || last === undefined) {
+        event.preventDefault()
+        panelRef.current?.focus()
+      } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown, true)
+    ;(focusableElements().at(0) ?? panelRef.current)?.focus()
+    return () => {
+      const index = openModals.indexOf(token)
+      if (index !== -1) openModals.splice(index, 1)
+      document.removeEventListener('keydown', handleKeyDown, true)
+      document.body.style.overflow = previousOverflow
+      restoreFocusTo?.focus()
+    }
+  }, [open, panelRef])
+}
+
 /**
  * Rendered into a portal so a modal is never clipped by an ancestor's overflow.
  *
@@ -45,86 +106,7 @@ const FOCUSABLE_SELECTOR = [
 export function Modal({ open, onClose, title, children, footer, size = 'md', headerAction, panelClassName }: ModalProps) {
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
-  const onCloseRef = useRef(onClose)
-
-  useEffect(() => {
-    onCloseRef.current = onClose
-  }, [onClose])
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    const token = Symbol('modal')
-    openModals.push(token)
-
-    const restoreFocusTo =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-
-    function focusableElements(): HTMLElement[] {
-      const panel = panelRef.current
-      if (panel === null) {
-        return []
-      }
-      return [...panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
-        (element) => element.offsetParent !== null,
-      )
-    }
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      // Only the dialog in front reacts: a dialog underneath must not answer an
-      // Escape that was meant for the one the reader is looking at.
-      if (openModals.at(-1) !== token) {
-        return
-      }
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        onCloseRef.current()
-        return
-      }
-      if (event.key !== 'Tab') {
-        return
-      }
-
-      const focusable = focusableElements()
-      const first = focusable.at(0)
-      const last = focusable.at(-1)
-
-      if (first === undefined || last === undefined) {
-        event.preventDefault()
-        panelRef.current?.focus()
-        return
-      }
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-        return
-      }
-      if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown, true)
-    const initial = focusableElements().at(0) ?? panelRef.current
-    initial?.focus()
-
-    return () => {
-      // Dropped first: from here on, whatever this dialog covered answers for
-      // itself again.
-      const index = openModals.indexOf(token)
-      if (index !== -1) {
-        openModals.splice(index, 1)
-      }
-      document.removeEventListener('keydown', handleKeyDown, true)
-      document.body.style.overflow = previousOverflow
-      restoreFocusTo?.focus()
-    }
-  }, [open])
+  useModalLayer(open, panelRef, onClose)
 
   if (!open) {
     return null

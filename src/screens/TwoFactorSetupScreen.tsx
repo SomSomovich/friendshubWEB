@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { getMe } from '../api/auth'
 import { ApiError } from '../api/errors'
 import { disableTotp, enrollTotp, verifyTotpEnrollment } from '../api/twofa'
 import { BackupCodes } from '../components/settings/BackupCodes'
@@ -31,10 +30,17 @@ type Enrollment = {
  * make a page nobody can finish on a phone.
  */
 export function TwoFactorSetupScreen() {
+  const activeAccount = useActiveAccount()
+  if (activeAccount === null) {
+    return null
+  }
+  return <TwoFactorSetupForAccount key={activeAccount.id} account={activeAccount} />
+}
+
+function TwoFactorSetupForAccount({ account }: { account: Account }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const toast = useToast()
-  const activeAccount = useActiveAccount()
 
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null)
   const [backupCodes, setBackupCodes] = useState<string[] | null>(null)
@@ -42,12 +48,7 @@ export function TwoFactorSetupScreen() {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [enabled, setEnabled] = useState(activeAccount?.totpEnabled ?? false)
-
-  if (activeAccount === null) {
-    return null
-  }
-  const account: Account = activeAccount
+  const [enabled, setEnabled] = useState(account.totpEnabled)
 
   async function startEnrollment(): Promise<void> {
     setBusy(true)
@@ -69,8 +70,8 @@ export function TwoFactorSetupScreen() {
       const result = await verifyTotpEnrollment(account, code.trim())
       setBackupCodes(result.backupCodes)
       setEnrollment(null)
-      await refresh()
       setEnabled(true)
+      await requireAccountStore(account.id).getState().actions.updateAccount({ totpEnabled: true })
       toast.notify({ kind: 'success', message: t('twoFactorSetup.enabled') })
     } catch (cause) {
       reportFailure(cause, t, setError, toast)
@@ -87,20 +88,14 @@ export function TwoFactorSetupScreen() {
       await disableTotp(account, { password, code: code.trim() })
       setPassword('')
       setCode('')
-      await refresh()
       setEnabled(false)
+      await requireAccountStore(account.id).getState().actions.updateAccount({ totpEnabled: false })
       toast.notify({ kind: 'success', message: t('twoFactorSetup.disabled') })
     } catch (cause) {
       reportFailure(cause, t, setError, toast)
     } finally {
       setBusy(false)
     }
-  }
-
-  /** Re-reads `/me`, because the flag lives on the account record the app shows. */
-  async function refresh(): Promise<void> {
-    const me = await getMe(account)
-    await requireAccountStore(account.id).getState().actions.updateAccount({ totpEnabled: me.totpEnabled })
   }
 
   return (

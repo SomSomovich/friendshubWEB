@@ -34,6 +34,7 @@ export function useVoiceRecorder(): VoiceRecording {
   const chunksRef = useRef<Blob[]>([])
   const startedAtRef = useRef(0)
   const cancelledRef = useRef(false)
+  const startGenerationRef = useRef(0)
 
   const release = useCallback(() => {
     const recorder = recorderRef.current
@@ -50,6 +51,7 @@ export function useVoiceRecorder(): VoiceRecording {
   }, [])
 
   const cancel = useCallback(() => {
+    startGenerationRef.current += 1
     cancelledRef.current = true
     const recorder = recorderRef.current
     if (recorder !== null && recorder.state !== 'inactive') {
@@ -63,8 +65,14 @@ export function useVoiceRecorder(): VoiceRecording {
       return
     }
 
+    const generation = ++startGenerationRef.current
+    let stream: MediaStream | null = null
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (generation !== startGenerationRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
       const mimeType = preferredMimeType()
       const recorder = new MediaRecorder(stream, mimeType === null ? undefined : { mimeType })
 
@@ -82,6 +90,8 @@ export function useVoiceRecorder(): VoiceRecording {
       recorderRef.current = recorder
       setRecording(true)
     } catch (error) {
+      stream?.getTracks().forEach((track) => track.stop())
+      if (generation !== startGenerationRef.current) return
       console.warn('[voice] the microphone could not be opened', error)
       release()
     }

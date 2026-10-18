@@ -8,7 +8,7 @@
  * chat list renders it, and inventing a source for it would be worse than an
  * honest gap.
  */
-export type MessageStatus = 'sending' | 'scheduled' | 'sent' | 'delivered' | 'read' | 'failed'
+export type MessageStatus = 'sending' | 'scheduled' | 'unconfirmed' | 'sent' | 'delivered' | 'read' | 'failed'
 
 /**
  * Reactions are cached per message so the UI can render them without a round

@@ -1,5 +1,5 @@
 import { nowSeconds } from '../utils/time'
-import { getSetting, setSetting } from './settings'
+import { getSetting, setSetting, updateSetting } from './settings'
 
 /**
  * Local per-conversation bookkeeping: how far this device has read, and which
@@ -24,6 +24,10 @@ function readStateKey(accountId: string): string {
 
 export async function loadReadState(accountId: string): Promise<ReadState> {
   const raw = await getSetting(readStateKey(accountId))
+  return parseReadState(raw)
+}
+
+function parseReadState(raw: string | null): ReadState {
   if (raw === null) {
     return {}
   }
@@ -51,20 +55,24 @@ export async function markConversationRead(
   conversationId: string,
   at: number = nowSeconds(),
 ): Promise<void> {
-  const state = await loadReadState(accountId)
-  state[conversationId] = at
-  await setSetting(readStateKey(accountId), JSON.stringify(state))
+  await updateSetting(readStateKey(accountId), (raw) => {
+    const state = parseReadState(raw)
+    state[conversationId] = at
+    return JSON.stringify(state)
+  })
 }
 
 export async function markConversationUnread(
   accountId: string,
   conversationId: string,
 ): Promise<void> {
-  const state = await loadReadState(accountId)
-  // Clearing it entirely means "never read", which makes every stored message
-  // count as unread.
-  delete state[conversationId]
-  await setSetting(readStateKey(accountId), JSON.stringify(state))
+  await updateSetting(readStateKey(accountId), (raw) => {
+    const state = parseReadState(raw)
+    // Clearing it entirely means "never read", which makes every stored message
+    // count as unread.
+    delete state[conversationId]
+    return JSON.stringify(state)
+  })
 }
 
 function peerCacheKey(accountId: string): string {
@@ -156,36 +164,12 @@ export async function setHistoryCursor(
   await putNumberMapEntry(historyCursorKey(accountId), 'history cursors', conversationId, serverTimestamp)
 }
 
-/**
- * Conversations whose pinned banner the user closed.
- *
- * A local preference, and a per-conversation one: closing the banner in one chat
- * says nothing about the next one, and the banner is the only place a pin is
- * visible, so it returns when a message is pinned again in that chat.
- */
-function pinnedBannerKey(accountId: string): string {
-  return `pinned_banner_hidden:${accountId}`
-}
-
-export async function loadPinnedBannerHidden(accountId: string): Promise<Record<string, number>> {
-  return loadNumberMap(pinnedBannerKey(accountId), 'pinned banner preferences')
-}
-
-export async function setPinnedBannerHidden(
-  accountId: string,
-  conversationId: string,
-  hidden: boolean,
-): Promise<void> {
-  const key = pinnedBannerKey(accountId)
-  if (hidden) {
-    await putNumberMapEntry(key, 'pinned banner preferences', conversationId, nowSeconds())
-    return
-  }
-  await deleteNumberMapEntry(key, 'pinned banner preferences', conversationId)
-}
-
 async function loadNumberMap(key: string, label: string): Promise<Record<string, number>> {
   const raw = await getSetting(key)
+  return parseNumberMap(raw, label)
+}
+
+function parseNumberMap(raw: string | null, label: string): Record<string, number> {
   if (raw === null) {
     return {}
   }
@@ -214,17 +198,9 @@ async function putNumberMapEntry(
   entryKey: string,
   value: number,
 ): Promise<void> {
-  const map = await loadNumberMap(key, label)
-  map[entryKey] = value
-  await setSetting(key, JSON.stringify(map))
-}
-
-async function deleteNumberMapEntry(
-  key: string,
-  label: string,
-  entryKey: string,
-): Promise<void> {
-  const map = await loadNumberMap(key, label)
-  delete map[entryKey]
-  await setSetting(key, JSON.stringify(map))
+  await updateSetting(key, (raw) => {
+    const map = parseNumberMap(raw, label)
+    map[entryKey] = value
+    return JSON.stringify(map)
+  })
 }

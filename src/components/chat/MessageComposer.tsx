@@ -99,6 +99,7 @@ export function MessageComposer({
   // envelope id), which is what refills the field without an effect that would
   // fight the user's typing.
   const [value, setValue] = useState(() => editing?.text ?? initialDraft)
+  const draftRevisionRef = useRef(0)
   const [busy, setBusy] = useState(false)
   const [recordMode, setRecordMode] = useState<'voice' | 'video'>('voice')
   const [locked, setLocked] = useState(false)
@@ -109,6 +110,7 @@ export function MessageComposer({
   const recording = recordMode === 'voice' ? voice.recording : videoCircle.recording
   const recordingSeconds = recordMode === 'voice' ? voice.seconds : videoCircle.seconds
   function updateDraft(text: string): void {
+    draftRevisionRef.current += 1
     setValue(text)
     onDraftChange?.(text)
   }
@@ -134,9 +136,19 @@ export function MessageComposer({
 
   useEffect(() => () => {
     if (scheduleTimerRef.current !== null) clearTimeout(scheduleTimerRef.current)
-  }, [])
+    const gesture = dragRef.current
+    if (gesture !== null) {
+      gesture.cancelled = true
+      gesture.pressed = false
+      clearRecordHold(gesture)
+      dragRef.current = null
+    }
+    voice.cancel()
+    videoCircle.cancel()
+  }, [videoCircle.cancel, voice.cancel])
 
   async function submit(): Promise<void> {
+    const submittedRevision = draftRevisionRef.current
     const text = value.trim()
     if (text.length === 0 || disabled || busy) {
       return
@@ -149,7 +161,9 @@ export function MessageComposer({
       } else {
         await onSubmitEdit(text)
       }
-      updateDraft('')
+      if (draftRevisionRef.current === submittedRevision) {
+        updateDraft('')
+      }
     } catch (error) {
       // The toast is raised by the caller; keeping the text lets the user retry
       // without retyping it.

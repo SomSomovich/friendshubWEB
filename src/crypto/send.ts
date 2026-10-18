@@ -15,7 +15,7 @@ import {
   resolveOwnOtherDevices,
   resolvePeerDevices,
 } from './envelopes'
-import { resolveGroupMemberAccounts } from './groups'
+import { ensureSenderKeyDistributed, resolveGroupMemberAccounts } from './groups'
 import { encodePayload, toWireForward, toWireReply, type MessagePayload } from './payloads'
 import { persistSnapshot } from './snapshot'
 
@@ -57,6 +57,8 @@ export type DirectTarget = {
  */
 export type SendOptions = {
   createdAt?: number
+  /** Stable logical id for a queued send that may need to retry after an uncertain receipt. */
+  messageId?: string
   /** Unix seconds for server-side delivery; scheduled sends require a live socket. */
   sendAt?: number
 }
@@ -88,10 +90,10 @@ export async function sendMessage(
     throw new Error(`[crypto] ${target.peerAccountId} has no devices to encrypt for`)
   }
 
-  const messageId = uuidV7()
+  const messageId = options.messageId ?? uuidV7()
   const createdAt = options.createdAt ?? nowSeconds()
   const envelopeOptions = options.sendAt === undefined
-    ? {}
+    ? { clientTimestamp: createdAt }
     : { sendAt: options.sendAt, clientTimestamp: createdAt }
   const payloadHex = encodePayload(buildMessagePayload(messageId, draft, createdAt))
 
@@ -140,11 +142,12 @@ export async function sendGroupMessage(
   options: SendOptions = {},
 ): Promise<SendResult> {
   const memberAccountIds = await resolveGroupMemberAccounts(account, conversationId)
+  await ensureSenderKeyDistributed(account, conversationId, memberAccountIds)
 
-  const messageId = uuidV7()
+  const messageId = options.messageId ?? uuidV7()
   const createdAt = options.createdAt ?? nowSeconds()
   const envelopeOptions = options.sendAt === undefined
-    ? {}
+    ? { clientTimestamp: createdAt }
     : { sendAt: options.sendAt, clientTimestamp: createdAt }
   const payloadHex = encodePayload(buildMessagePayload(messageId, draft, createdAt))
 
@@ -216,7 +219,7 @@ export async function sendToSaved(
 ): Promise<SavedSendResult> {
   const saved = conversationId ?? (await getSavedConversation(account)).conversationId
 
-  const messageId = uuidV7()
+  const messageId = options.messageId ?? uuidV7()
   const createdAt = options.createdAt ?? nowSeconds()
   const payloadHex = encodePayload(buildMessagePayload(messageId, draft, createdAt))
 

@@ -46,6 +46,8 @@ const ACCOUNT_SCOPED_STORES = [
   'local_pinned',
   'devices_cache',
   'media_cache',
+  'poll_option_texts',
+  'poll_metadata',
 ] as const
 
 /**
@@ -66,12 +68,35 @@ async function drainAccountRows(
   }
 }
 
-async function drainAccountResourceCache(
+const ACCOUNT_SETTING_PREFIXES = [
+  'outbox',
+  'read_state',
+  'conversation_peers',
+  'conversation_hidden',
+  'history_cleared',
+  'temporary_room_expirations',
+  'saved_conversation',
+  'pins_migrated',
+  'notifications_enabled',
+  'notifications_sound',
+  'invisible_mode',
+  'conversation_mirror',
+  'push_subscription',
+] as const
+
+async function drainAccountSettings(
   store: AsyncIterable<{ value: { key: string }; delete: () => Promise<void> }>,
   accountId: string,
 ): Promise<void> {
   for await (const cursor of store) {
-    if (cursor.value.key.startsWith(`resource-cache:${accountId}:`)) {
+    const { key } = cursor.value
+    if (key.startsWith(`resource-cache:${accountId}:`)) {
+      await cursor.delete()
+      continue
+    }
+    if (ACCOUNT_SETTING_PREFIXES.some((prefix) =>
+      key === `${prefix}:${accountId}` || key.startsWith(`${prefix}:${accountId}:`),
+    )) {
       await cursor.delete()
     }
   }
@@ -99,12 +124,11 @@ export async function purgeAccount(accountId: string): Promise<void> {
 
     await transaction.objectStore('accounts').delete(accountId)
     await transaction.objectStore('crypto_state').delete(accountId)
-
     await Promise.all([
       ...ACCOUNT_SCOPED_STORES.map((storeName) =>
         drainAccountRows(transaction.objectStore(storeName), accountId),
       ),
-      drainAccountResourceCache(transaction.objectStore('settings'), accountId),
+      drainAccountSettings(transaction.objectStore('settings'), accountId),
     ])
 
     await transaction.done

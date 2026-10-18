@@ -1,6 +1,7 @@
 import { i18n } from '../i18n'
 import { useToastStore } from '../state/toastStore'
 import { useUiStore } from '../state/uiStore'
+import { connectedAccountId, disconnectConnection } from '../state/connection'
 import { listAccounts } from '../storage/accounts'
 import type { Account } from '../types'
 import { SESSION_EXPIRED_EVENT, type SessionExpiredDetail } from './sessionEvents'
@@ -21,20 +22,11 @@ import { SESSION_EXPIRED_EVENT, type SessionExpiredDetail } from './sessionEvent
  */
 
 /**
- * The handshake codes that mean "this session will never work again".
- *
- * Not `replaced`: that one means another connection took this device's slot, and
- * the session behind it is still perfectly valid.
+ * Fatal WebSocket errors require a fresh login except for `flood`, which the
+ * server treats as a reconnectable rate limit.
  */
-const DEAD_SESSION_CODES = new Set([
-  'unauthorized',
-  'session_revoked',
-  'device_revoked',
-  'account_deleted',
-])
-
-export function isDeadSessionCode(code: string): boolean {
-  return DEAD_SESSION_CODES.has(code)
+export function requiresLoginAfterFatal(code: string): boolean {
+  return code !== 'flood'
 }
 
 let handling = false
@@ -53,6 +45,9 @@ export async function reportSessionExpired(account: Account): Promise<void> {
     if (ui.activeAccountId === account.id) {
       // Not `forgetAccount`: the account is only *ended*, never erased. See the
       // note above.
+      if (connectedAccountId() === account.id) {
+        await disconnectConnection()
+      }
       ui.setActiveAccount(null)
     }
   } finally {

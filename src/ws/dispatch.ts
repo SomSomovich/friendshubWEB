@@ -12,6 +12,8 @@ import type {
   ConversationUpdatedEvent,
   HistoryRequestEvent,
   BotMessageEvent,
+  BotMessageEditedEvent,
+  BotMessageDeletedEvent,
   ChannelPostEvent,
   PresenceEvent,
   PollAggregateEvent,
@@ -40,6 +42,8 @@ export type FrameHandlers = {
   onTyping(event: TypingEvent): void
   onReadReceipt(event: ReadReceiptEvent): void
   onBotMessage(event: BotMessageEvent): void
+  onBotMessageEdited(event: BotMessageEditedEvent): void
+  onBotMessageDeleted(event: BotMessageDeletedEvent): void
   onChannelPost(event: ChannelPostEvent): void
   onPollUpdated(event: PollAggregateEvent): void
   onPollDeleted(event: PollDeletedEvent): void
@@ -145,6 +149,28 @@ export function dispatchFrame(frame: fh.ServerFrame, handlers: FrameHandlers): v
     case 'botMessage':
       if (frame.botMessage) {
         handlers.onBotMessage(toBotMessageEvent(frame.botMessage as fh.BotMessageDelivery))
+      }
+      return
+
+    case 'botMessageEdited':
+      if (frame.botMessageEdited) {
+        const event = frame.botMessageEdited
+        handlers.onBotMessageEdited({
+          messageId: event.messageId ?? '',
+          text: event.text ?? '',
+          replyMarkup: event.replyMarkup ?? null,
+          editedAt: toPlainNumber(event.editedAt),
+        })
+      }
+      return
+
+    case 'botMessageDeleted':
+      if (frame.botMessageDeleted) {
+        const event = frame.botMessageDeleted
+        handlers.onBotMessageDeleted({
+          messageId: event.messageId ?? '',
+          deletedAt: toPlainNumber(event.deletedAt),
+        })
       }
       return
 

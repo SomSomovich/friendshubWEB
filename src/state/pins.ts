@@ -17,9 +17,9 @@ import type { Account } from '../types'
  * round trip.
  */
 
-/** Set once the local-only pins of an older build have been handed over. */
-function migratedKey(accountId: string): string {
-  return `pins_migrated:${accountId}`
+/** Set once the local-only pins of one conversation have been handed over. */
+function migratedKey(accountId: string, conversationId: string): string {
+  return `pins_migrated:${accountId}:${conversationId}`
 }
 
 /**
@@ -37,7 +37,7 @@ export async function refreshPins(account: Account, conversationId: string): Pro
   const [server, local, migrated] = await Promise.all([
     listPinnedMessages(account, conversationId),
     listPinned(account.id, conversationId),
-    getSetting(migratedKey(account.id)),
+    getSetting(migratedKey(account.id, conversationId)),
   ])
 
   const onServer = new Map(server.map((entry) => [entry.messageId, entry]))
@@ -48,12 +48,10 @@ export async function refreshPins(account: Account, conversationId: string): Pro
   if (migrated === null) {
     for (const record of local) {
       if (!onServer.has(record.messageId)) {
-        await pinOnServer(account, conversationId, record.messageId).catch((error: unknown) => {
-          console.warn('[pins] a local pin could not be handed to the server', error)
-        })
+        await pinOnServer(account, conversationId, record.messageId)
       }
     }
-    await setSetting(migratedKey(account.id), '1')
+    await setSetting(migratedKey(account.id, conversationId), '1')
   } else {
     for (const record of local) {
       if (!onServer.has(record.messageId)) {

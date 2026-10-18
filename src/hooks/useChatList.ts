@@ -17,6 +17,7 @@ import { getAttachment } from '../storage/attachments'
 import { loadHiddenConversations, loadPeerCache, loadReadState } from '../storage/read_state'
 import type { Account } from '../types'
 import { attachmentPreviewKind, type AttachmentPreviewKind } from '../utils/attachmentPreview'
+import { isMuteActive, nowSeconds } from '../utils/time'
 
 /**
  * Everything a chat row needs.
@@ -51,6 +52,8 @@ export type ChatListState = {
   reload: () => void
 }
 
+const MAX_TIMER_DELAY_MS = 2_147_000_000
+
 export function useChatList(account: Account): ChatListState {
   const { t } = useTranslation()
   const store = requireAccountStore(account.id)
@@ -70,6 +73,29 @@ export function useChatList(account: Account): ChatListState {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
+  const [muteClock, setMuteClock] = useState(() => nowSeconds())
+
+  useEffect(() => {
+    const expiries = conversations
+      .map((conversation) => conversation.mutedUntil)
+      .filter((mutedUntil): mutedUntil is number => isMuteActive(mutedUntil))
+    const nextExpiry = Math.min(...expiries)
+    if (!Number.isFinite(nextExpiry)) return
+
+    const update = (): void => setMuteClock(nowSeconds())
+    const delay = Math.min(
+      MAX_TIMER_DELAY_MS,
+      Math.max(0, nextExpiry - nowSeconds()) * 1000 + 20,
+    )
+    const timer = setTimeout(update, delay)
+    window.addEventListener('focus', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [conversations, muteClock])
 
   useEffect(() => {
     let cancelled = false
@@ -126,7 +152,7 @@ export function useChatList(account: Account): ChatListState {
     return () => {
       cancelled = true
     }
-  }, [account, conversations, messagesVersion, reloadToken, t])
+  }, [account, conversations, messagesVersion, muteClock, reloadToken, t])
 
   const reload = useCallback(() => {
     setReloadToken((value) => value + 1)
@@ -200,7 +226,7 @@ async function assembleRow(
     preview,
     at: latestPost?.createdAt ?? last?.clientTimestamp ?? conversation.lastEnvelopeAt,
     unread: channelPosts ? channelPosts.filter((post) => post.authorId !== account.id && post.createdAt > (context.readState[conversation.id] ?? 0)).length : unread,
-    muted: conversation.mutedUntil !== null,
+    muted: isMuteActive(conversation.mutedUntil),
     hasPinned: pinned.length > 0,
   }
 }
