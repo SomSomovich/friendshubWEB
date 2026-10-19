@@ -21,12 +21,17 @@ import { SESSION_EXPIRED_EVENT, type SessionExpiredDetail } from './sessionEvent
  * say anything.
  */
 
-/**
- * Fatal WebSocket errors require a fresh login except for `flood`, which the
- * server treats as a reconnectable rate limit.
- */
+/** Fatal WebSocket errors that mean the session or its device was revoked. */
+const DEAD_SESSION_CODES = new Set([
+  'unauthorized',
+  'session_revoked',
+  'device_revoked',
+  'revoked',
+  'account_deleted',
+])
+
 export function requiresLoginAfterFatal(code: string): boolean {
-  return code !== 'flood'
+  return DEAD_SESSION_CODES.has(code)
 }
 
 let handling = false

@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { listContacts } from '../api/contacts'
+import { subscribeRestCacheUpdates } from '../api/restCache'
 import { getOrCreateSavedConversation } from '../crypto/saved'
 import { requireAccountStore } from '../state/accountRegistry'
 import {
@@ -74,6 +75,11 @@ export function useChatList(account: Account): ChatListState {
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
   const [muteClock, setMuteClock] = useState(() => nowSeconds())
+
+  useEffect(() => subscribeRestCacheUpdates(account.sessionToken, () => {
+    void store.getState().actions.loadConversations()
+    setReloadToken((value) => value + 1)
+  }), [account.sessionToken, store])
 
   useEffect(() => {
     const expiries = conversations
@@ -156,7 +162,7 @@ export function useChatList(account: Account): ChatListState {
 
   const reload = useCallback(() => {
     setReloadToken((value) => value + 1)
-  }, [])
+  }, [setReloadToken])
 
   const belongsToAccount = rowsAccountId === account.id
   return { rows: belongsToAccount ? sortRows(rows) : [], loading: loading || !belongsToAccount, error: belongsToAccount ? error : null, reload }

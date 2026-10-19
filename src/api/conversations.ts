@@ -30,7 +30,9 @@ export type ConversationDetail = {
 }
 
 export function listConversations(account: AccountAuth): Promise<Conversation[]> {
-  return get<Conversation[]>('/conversations', { account, cache: 'no-store' })
+  // This response confirms current membership before private rows are shown;
+  // the local conversation database supplies the fast first paint instead.
+  return get<Conversation[]>('/conversations', { account, cache: 'no-store', restCache: false })
 }
 
 /** Idempotent: the same peer always resolves to the same conversation. */

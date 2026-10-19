@@ -60,7 +60,7 @@ export function MemberPicker({ contacts, loading, selected, onToggle }: MemberPi
               >
                 <Avatar
                   name={contact.localUsername ?? contact.username}
-                  src={avatarImageUrl(contact.targetAccountId)}
+                  src={avatarImageUrl(contact.targetAccountId, contact.avatarUrl)}
                   size="sm"
                   className="size-5 text-[10px]"
                 />
@@ -118,7 +118,7 @@ export function MemberPicker({ contacts, loading, selected, onToggle }: MemberPi
                 >
                   <Avatar
                     name={contact.localUsername ?? contact.username}
-                    src={avatarImageUrl(contact.targetAccountId)}
+                    src={avatarImageUrl(contact.targetAccountId, contact.avatarUrl)}
                     size="md"
                   />
                   <span className="flex min-w-0 flex-1 flex-col">

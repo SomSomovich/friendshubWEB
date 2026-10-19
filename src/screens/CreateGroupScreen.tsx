@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { listContacts, type Contact } from '../api/contacts'
+import { subscribeRestCacheUpdates } from '../api/restCache'
 import { createGroup, setGroupHandle } from '../api/groups'
 import { CreateSummary } from '../components/create/CreateSummary'
 import { CreateWizard } from '../components/create/CreateWizard'
@@ -68,7 +69,8 @@ function GroupWizard({ account, expiresInSeconds }: { account: Account; expiresI
 
   useEffect(() => {
     let cancelled = false
-    void listContacts(account)
+    const loadContacts = (): void => {
+      void listContacts(account)
       .then((loaded) => {
         if (!cancelled) {
           setContacts(loaded)
@@ -83,8 +85,12 @@ function GroupWizard({ account, expiresInSeconds }: { account: Account; expiresI
           setContactsLoading(false)
         }
       })
+    }
+    loadContacts()
+    const unsubscribe = subscribeRestCacheUpdates(account.sessionToken, loadContacts)
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [account])
 

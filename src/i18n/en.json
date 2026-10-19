@@ -817,6 +817,9 @@
     "about": {
       "app": "Application",
       "version": "Version",
+      "update": "Update",
+    "updateLabel": "App updates",
+    "updateHint": "Check the server and install the latest app files.",
       "repository": "Source code",
       "repositoryHint": "The client is released under AGPL-3.0.",
       "license": "Licence",

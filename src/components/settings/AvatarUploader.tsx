@@ -42,7 +42,7 @@ export function AvatarUploader({ account }: AvatarUploaderProps) {
       const bytes = await fileToWebp(file)
       const result = await uploadAvatar(account, bytes)
 
-      invalidateAvatar(account.id)
+      invalidateAvatar(account.id, result.avatarUrl)
       await requireAccountStore(account.id)
         .getState()
         .actions.updateAccount({ avatarUrl: result.avatarUrl })
@@ -70,7 +70,7 @@ export function AvatarUploader({ account }: AvatarUploaderProps) {
 
   return (
     <div className="flex items-center gap-3">
-      <Avatar name={account.username} src={avatarImageUrl(account.id)} size="xl" />
+      <Avatar name={account.username} src={avatarImageUrl(account.id, account.avatarUrl)} size="xl" />
 
       <div className="flex flex-col gap-2">
         <Button

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { avatarImageUrl } from '../api/avatars'
 import { getMe, type MeResponse } from '../api/auth'
+import { subscribeRestCacheUpdates } from '../api/restCache'
 import { getAccountProfile, type ProfileField } from '../api/profile'
 import { ScreenHeader } from '../components/layout/ScreenHeader'
 import { SettingsCard, SettingsRow } from '../components/settings/Section'
@@ -26,12 +27,16 @@ export function ProfileScreen() {
   const [me, setMe] = useState<{ accountId: string; value: MeResponse } | null>(null)
   const [profileFields, setProfileFields] = useState<{ accountId: string; value: ProfileField[] } | null>(null)
   const [avatarOpen, setAvatarOpen] = useState(false)
+  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     if (account === null) {
       return
     }
     let cancelled = false
+    const unsubscribe = subscribeRestCacheUpdates(account.sessionToken, () => {
+      if (!cancelled) setRevision((value) => value + 1)
+    })
     void getMe(account)
       .then((loaded) => {
         if (!cancelled) {
@@ -50,8 +55,9 @@ export function ProfileScreen() {
       })
     return () => {
       cancelled = true
+      unsubscribe()
     }
-  }, [account])
+  }, [account, revision])
 
   if (account === null) {
     return null
@@ -80,7 +86,7 @@ export function ProfileScreen() {
             <div className="flex items-center gap-4">
               {account.avatarUrl === null ? <Avatar name={account.username} size="xl" label={account.username} /> : (
                 <button type="button" aria-label={t('profile.openAvatar', { name: account.username })} onClick={() => setAvatarOpen(true)} className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                  <Avatar name={account.username} src={avatarImageUrl(account.id)} size="xl" label={account.username} />
+                  <Avatar name={account.username} src={avatarImageUrl(account.id, account.avatarUrl)} size="xl" label={account.username} />
                 </button>
               )}
               <div className="flex min-w-0 flex-col gap-0.5">
@@ -94,7 +100,7 @@ export function ProfileScreen() {
               </div>
             </div>
 
-            <AvatarViewer open={avatarOpen} src={account.avatarUrl === null ? null : avatarImageUrl(account.id)} label={account.username} onClose={() => setAvatarOpen(false)} />
+            <AvatarViewer open={avatarOpen} src={account.avatarUrl === null ? null : avatarImageUrl(account.id, account.avatarUrl)} label={account.username} onClose={() => setAvatarOpen(false)} />
 
             <div className="flex flex-wrap gap-2 border-t border-border pt-3">
               <Button

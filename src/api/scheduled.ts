@@ -12,7 +12,9 @@ export type ScheduledEnvelope = {
 }
 
 export function listScheduled(account: AccountAuth): Promise<ScheduledEnvelope[]> {
-  return get<ScheduledEnvelope[]>('/scheduled', { account })
+  // This list is authoritative for deciding whether a due envelope was sent;
+  // stale data could incorrectly change a message to "unconfirmed".
+  return get<ScheduledEnvelope[]>('/scheduled', { account, restCache: false })
 }
 
 export function cancelScheduled(account: AccountAuth, envelopeId: string): Promise<void> {

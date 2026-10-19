@@ -74,3 +74,60 @@ export function registerServiceWorker(): void {
       })
   })
 }
+
+
+/** Checks the origin for a new app shell, activates it, then reloads this tab. */
+export async function requestAppUpdate(): Promise<void> {
+  if (!('serviceWorker' in navigator)) {
+    window.location.reload()
+    return
+  }
+
+  const registration = await navigator.serviceWorker.getRegistration('/')
+  if (registration === undefined) {
+    window.location.reload()
+    return
+  }
+
+  await registration.update()
+
+  const waiting = registration.waiting
+  const candidate = waiting ?? registration.installing
+  if (waiting !== null) {
+    waiting.postMessage({ type: 'SKIP_WAITING' })
+  }
+  if (candidate !== null) {
+    await waitForActivation(candidate)
+  }
+
+  window.location.reload()
+}
+
+function waitForActivation(worker: ServiceWorker): Promise<void> {
+  if (worker.state === 'activated' || worker.state === 'redundant') {
+    return worker.state === 'activated'
+      ? Promise.resolve()
+      : Promise.reject(new Error('The new app service worker could not be installed'))
+  }
+
+  return new Promise<void>((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      worker.removeEventListener('statechange', onStateChange)
+      reject(new Error('Timed out while installing the new app files'))
+    }, 60_000)
+
+    const onStateChange = (): void => {
+      if (worker.state !== 'activated' && worker.state !== 'redundant') return
+      window.clearTimeout(timeout)
+      worker.removeEventListener('statechange', onStateChange)
+      if (worker.state === 'activated') {
+        resolve()
+      } else {
+        reject(new Error('The new app service worker could not be installed'))
+      }
+    }
+
+    worker.addEventListener('statechange', onStateChange)
+    onStateChange()
+  })
+}

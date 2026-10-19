@@ -53,9 +53,9 @@ export async function resolveConversationIdentity(
     return {
       // The name this account chose for the contact wins over the peer's own.
       title: contact?.localUsername ?? contact?.username ?? labels.unknown,
-      // Not the contact's `avatarUrl`: the server sends that one as a path
-      // relative to its own origin, which is not where the app is served from.
-      avatarUrl: avatarImageUrl(peerAccountId),
+      // Build the URL against the API origin and retain the server version so
+      // the browser does not reuse a stale cached avatar response.
+      avatarUrl: avatarImageUrl(peerAccountId, contact?.avatarUrl),
       peerAccountId,
     }
   }

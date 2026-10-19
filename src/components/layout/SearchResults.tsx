@@ -218,7 +218,7 @@ function ResultRow({ account, result, onChoose, onAvatarNotFound }: { account: A
  */
 function avatarSource(result: SearchResult): string | null {
   if (result.entityType === 'account') {
-    return avatarImageUrl(result.entityId)
+    return avatarImageUrl(result.entityId, result.avatarUrl)
   }
   if (result.entityType === 'bot' || result.avatarUrl === null) {
     return null

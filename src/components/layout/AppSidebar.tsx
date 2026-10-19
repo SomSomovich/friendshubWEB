@@ -33,7 +33,7 @@ export function AppSidebar() {
             to={ROUTES.profile}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-lg p-1 transition-colors duration-150 hover:bg-bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
-            <Avatar name={account.username} src={avatarImageUrl(account.id)} size="sm" />
+            <Avatar name={account.username} src={avatarImageUrl(account.id, account.avatarUrl)} size="sm" />
             <span className="min-w-0">
               <span className="block truncate text-sm font-medium text-fg">{account.username}</span>
               <span className="block truncate text-xs text-fg-muted">{account.fhNumber}</span>

@@ -95,7 +95,7 @@ export function AccountsPanel() {
                   isActive ? 'border-accent bg-bg' : 'border-border bg-bg',
                 )}
               >
-                <Avatar name={account.username} src={avatarImageUrl(account.id)} size="md" />
+                <Avatar name={account.username} src={avatarImageUrl(account.id, account.avatarUrl)} size="md" />
 
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm text-fg">{account.username}</span>

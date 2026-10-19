@@ -10,7 +10,7 @@ export async function recheckSessionAfterChallenge401(
 ): Promise<void> {
   if (!(error instanceof ApiError) || error.status !== 401) return
   try {
-    await getMe(account)
+    await getMe(account, { restCache: false })
   } catch {
     // Keep the original confirmation error. /me reports session expiry through
     // the shared 401 event, while transport failures do not replace the cause.

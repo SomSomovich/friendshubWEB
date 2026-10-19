@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { searchGlobal, MIN_QUERY_LENGTH, type SearchResult, type SearchScope } from '../api/search'
+import { subscribeRestCacheUpdates } from '../api/restCache'
 import type { Account } from '../types'
 
 /**
@@ -39,6 +40,14 @@ export function useGlobalSearch(account: Account, query: string): GlobalSearchSt
   const eligible = needle.length >= MIN_QUERY_LENGTH
 
   const [answer, setAnswer] = useState<Answer>(NOTHING)
+  const [cacheRevision, setCacheRevision] = useState(0)
+
+  useEffect(() => {
+    if (!eligible) return
+    return subscribeRestCacheUpdates(account.sessionToken, () => {
+      setCacheRevision((value) => value + 1)
+    })
+  }, [account.sessionToken, eligible])
 
   useEffect(() => {
     if (!eligible) {
@@ -67,7 +76,7 @@ export function useGlobalSearch(account: Account, query: string): GlobalSearchSt
       cancelled = true
       clearTimeout(timer)
     }
-  }, [account, needle, scope, eligible])
+  }, [account, needle, scope, eligible, cacheRevision])
 
   if (!eligible) {
     return { results: [], searching: false, needle }

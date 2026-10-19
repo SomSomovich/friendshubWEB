@@ -4,6 +4,15 @@ import { asBinaryPayload } from '../utils/bytes'
 import { readEnvVar } from '../utils/env'
 import { camelizeKeys } from './case'
 import { ApiError, readRetryAfterMs, toApiError } from './errors'
+import {
+  clearRestCacheForSession,
+  deleteRestCacheEntry,
+  invalidateRestCacheForSession,
+  makeRestCacheKey,
+  notifyRestCacheUpdated,
+  readRestCache,
+  writeRestCache,
+} from './restCache'
 
 /**
  * The one place that talks HTTP. Resource modules (`src/api/*.ts`) are thin
@@ -27,6 +36,9 @@ export const API_HEALTH_URL = `${apiOrigin(API_BASE_URL)}/health`
 /** Matches the native client's `transport/http.rs`. */
 const REQUEST_TIMEOUT_MS = 30_000
 const MAX_TIMER_DELAY_MS = 2_147_483_647
+const REST_CACHE_FRESH_MS = 15_000
+const inFlightRestRequests = new Map<string, Promise<unknown>>()
+const restCacheGenerations = new Map<string, number>()
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
@@ -47,6 +59,8 @@ export type RequestOptions = {
   baseUrl?: string
   /** Fetch cache mode; private conversation avatars use `no-store`. */
   cache?: RequestCache
+  /** Bypass the app's persistent GET cache for reads that verify authorization. */
+  restCache?: boolean
   /** Overrides the standard HTTP timeout for endpoints that intentionally long-poll. */
   timeoutMs?: number
   /** Opt out of the shared one-time 429 retry for quota-limited mutations. */
@@ -98,6 +112,138 @@ export async function request<T>(
     payload = JSON.stringify(body)
   }
 
+  if (
+    method === 'GET' &&
+    options.restCache !== false &&
+    options.responseType !== 'bytes' &&
+    options.preserveWireKeys !== true
+  ) {
+    const cacheKey = await makeRestCacheKey(
+      API_BASE_URL,
+      url,
+      token,
+      deviceNumber,
+      false,
+    )
+    if (cacheKey !== null) {
+      const cached = await readRestCache<T>(cacheKey.key)
+      if (cached !== null) {
+        if (Date.now() - cached.cachedAt >= REST_CACHE_FRESH_MS) {
+          void loadAndStoreRestResponse<T>(
+            method,
+            url,
+            headers,
+            payload,
+            options,
+            cacheKey,
+            true,
+          ).catch((cause: unknown) => {
+            console.warn('[cache] a REST response could not be refreshed', cause)
+          })
+        }
+        return cached.value
+      }
+
+      return loadAndStoreRestResponse<T>(
+        method,
+        url,
+        headers,
+        payload,
+        options,
+        cacheKey,
+        false,
+      )
+    }
+  }
+
+  const result = await requestFromNetwork<T>(method, url, headers, payload, options)
+  if (method !== 'GET' && token !== undefined) {
+    const identity = cacheSessionIdentity(token, deviceNumber)
+    restCacheGenerations.set(identity, (restCacheGenerations.get(identity) ?? 0) + 1)
+    if (path === '/logout') {
+      await clearRestCacheForSession(token, deviceNumber)
+    } else {
+      try {
+        await invalidateRestCacheForSession(token, deviceNumber)
+      } catch (cause) {
+        console.warn('[cache] a session cache could not be marked stale; clearing it instead', cause)
+        await clearRestCacheForSession(token, deviceNumber)
+      }
+    }
+  }
+  return result
+}
+
+function loadAndStoreRestResponse<T>(
+  method: HttpMethod,
+  url: string,
+  headers: Headers,
+  payload: BodyInit | undefined,
+  options: RequestOptions,
+  cacheKey: NonNullable<Awaited<ReturnType<typeof makeRestCacheKey>>>,
+  notifyOnUpdate: boolean,
+): Promise<T> {
+  const existing = inFlightRestRequests.get(cacheKey.key)
+  if (existing !== undefined) return existing as Promise<T>
+
+  const identity = cacheSessionIdentity(cacheKey.sessionToken, options.deviceNumber ?? options.account?.deviceNumber)
+  const generation = restCacheGenerations.get(identity) ?? 0
+  const networkOptions = notifyOnUpdate ? withoutRequestSignal(options) : options
+  const pending = requestFromNetwork<T>(method, url, headers, payload, networkOptions)
+    .then(async (value) => {
+      if ((restCacheGenerations.get(identity) ?? 0) === generation) {
+        try {
+          await writeRestCache(cacheKey, value)
+        } catch (cause) {
+          console.warn('[cache] a REST response could not be saved', cause)
+        }
+      }
+      if (notifyOnUpdate) notifyRestCacheUpdated(cacheKey.sessionToken)
+      return value
+    })
+    .catch(async (cause: unknown) => {
+      if (cause instanceof ApiError) {
+        if (cause.status === 401 && cacheKey.sessionToken !== undefined) {
+          restCacheGenerations.set(identity, (restCacheGenerations.get(identity) ?? 0) + 1)
+          await clearRestCacheForSession(
+            cacheKey.sessionToken,
+            options.deviceNumber ?? options.account?.deviceNumber,
+          )
+        } else if (cause.status === 403 || cause.status === 404) {
+          await deleteRestCacheEntry(cacheKey.key)
+        }
+        if (notifyOnUpdate) notifyRestCacheUpdated(cacheKey.sessionToken)
+      }
+      throw cause
+    })
+    .finally(() => {
+      if (inFlightRestRequests.get(cacheKey.key) === pending) {
+        inFlightRestRequests.delete(cacheKey.key)
+      }
+    })
+
+  inFlightRestRequests.set(cacheKey.key, pending)
+  return pending
+}
+
+function cacheSessionIdentity(sessionToken: string | undefined, deviceNumber: number | undefined): string {
+  return sessionToken === undefined ? 'public' : `${sessionToken}\n${deviceNumber ?? ''}`
+}
+
+function withoutRequestSignal(options: RequestOptions): RequestOptions {
+  const backgroundOptions = { ...options }
+  delete backgroundOptions.signal
+  return backgroundOptions
+}
+
+async function requestFromNetwork<T>(
+  method: HttpMethod,
+  url: string,
+  headers: Headers,
+  payload: BodyInit | undefined,
+  options: RequestOptions,
+): Promise<T> {
+
   let attempt = 0
   for (;;) {
     const pending = await send(method, url, headers, payload, options.signal, options.cache, options.timeoutMs)
@@ -108,7 +254,7 @@ export async function request<T>(
       if (waitMs !== null && attempt === 0 && options.retryOnRateLimit !== false) {
         // The retry delay is not part of the attempt's response timeout.
         pending.clearTimeout()
-        console.warn(`[api] rate limited on ${method} ${path}; retrying once in ${waitMs} ms`)
+        console.warn(`[api] rate limited on ${method} ${url}; retrying once in ${waitMs} ms`)
         await delay(waitMs)
         attempt += 1
         continue

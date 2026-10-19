@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ApiError } from '../api/errors'
+import { subscribeRestCacheUpdates } from '../api/restCache'
 import { getSetting, deleteSetting, setSetting } from '../storage/settings'
 import type { Account } from '../types'
 import { describeCause } from '../utils/errors'
@@ -33,6 +34,9 @@ export function useAccountResource<T>(
   useEffect(() => {
     let cancelled = false
     let remoteSettled = false
+    const unsubscribe = subscribeRestCacheUpdates(account.sessionToken, () => {
+      if (!cancelled) setRevision((value) => value + 1)
+    })
 
     const cached = staleWhileRevalidate
       ? getSetting(cacheKey)
@@ -89,7 +93,10 @@ export function useAccountResource<T>(
           : { key, data, error: null, notFound: false })
       }
     })
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
   }, [account, cacheKey, clearCacheOnNotFound, key, load, revision, staleWhileRevalidate])
 
   const reload = useCallback(() => {

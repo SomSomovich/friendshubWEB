@@ -44,6 +44,9 @@ export type AttachmentDownload = {
 
 export type AttachmentKind = 'attachment' | 'thumbnail'
 
+/** The server may spend up to 60 seconds verifying and copying chunks in S3. */
+const FINALIZE_TIMEOUT_MS = 75_000
+
 export function recommendChunkSize(account: AccountAuth, totalSize: number): Promise<ChunkPlan> {
   return post<ChunkPlan>('/attachments/recommend', { total_size: totalSize }, { account })
 }
@@ -67,6 +70,7 @@ export function initAttachment(
 export function finalizeAttachment(account: AccountAuth, attachmentId: string): Promise<void> {
   return post<void>(`/attachments/${encodeURIComponent(attachmentId)}/finalize`, undefined, {
     account,
+    timeoutMs: FINALIZE_TIMEOUT_MS,
   })
 }
 

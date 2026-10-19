@@ -1,7 +1,8 @@
-import { ExternalLink, LogOut } from 'lucide-react'
+import { ExternalLink, LogOut, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { signOutAccount } from '../../auth/session'
+import { requestAppUpdate } from '../../pwa/register'
 import { SettingsCard, SettingsRow } from '../../components/settings/Section'
 import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -19,6 +20,17 @@ export function AboutSettingsScreen() {
   const account = useActiveAccount()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [updating, setUpdating] = useState(false)
+
+  async function updateApp(): Promise<void> {
+    setUpdating(true)
+    try {
+      await requestAppUpdate()
+    } catch (error) {
+      fail(error)
+      setUpdating(false)
+    }
+  }
 
   async function logout(): Promise<void> {
     if (account === null) {
@@ -40,6 +52,20 @@ export function AboutSettingsScreen() {
       <SettingsCard title={t('settings.about.app')}>
         <SettingsRow label={t('settings.about.version')}>
           <span className="font-mono text-sm text-fg-muted">{APP_VERSION}</span>
+        </SettingsRow>
+
+        <SettingsRow label={t('settings.about.updateLabel')} description={t('settings.about.updateHint')}>
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={updating}
+            onClick={() => {
+              void updateApp()
+            }}
+          >
+            <RefreshCw className="size-4" aria-hidden />
+            {t('settings.about.update')}
+          </Button>
         </SettingsRow>
 
         <SettingsRow label={t('settings.about.repository')} description={t('settings.about.repositoryHint')}>

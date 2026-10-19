@@ -71,6 +71,6 @@ export function logout(account: AccountAuth): Promise<void> {
   return post<void>('/logout', undefined, { account })
 }
 
-export function getMe(account: AccountAuth): Promise<MeResponse> {
-  return get<MeResponse>('/me', { account })
+export function getMe(account: AccountAuth, options: { restCache?: boolean } = {}): Promise<MeResponse> {
+  return get<MeResponse>('/me', { account, ...options })
 }

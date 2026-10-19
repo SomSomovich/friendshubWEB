@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useStore } from 'zustand'
 import { getBotInfo, listBotMessages, sendBotMessage, type BotMessage } from '../api/bots'
+import { subscribeRestCacheUpdates } from '../api/restCache'
 import { ScreenHeader } from '../components/layout/ScreenHeader'
 import { Button } from '../components/ui/Button'
 import { EmptyState } from '../components/ui/EmptyState'
@@ -59,6 +60,10 @@ function BotThread({ account, botId }: { account: Account; botId: string }) {
   const loadingOlderRef = useRef(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [revision, setRevision] = useState(0)
+
+  useEffect(() => subscribeRestCacheUpdates(account.sessionToken, () => {
+    setRevision((value) => value + 1)
+  }), [account.sessionToken])
 
   useEffect(() => {
     let cancelled = false

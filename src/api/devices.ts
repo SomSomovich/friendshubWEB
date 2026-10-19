@@ -75,7 +75,12 @@ export function revokeDevice(account: AccountAuth, deviceId: string): Promise<vo
 
 /** Requires a shared conversation with the peer, otherwise the server answers 404. */
 export function listPeerDevices(account: AccountAuth, peerAccountId: string): Promise<PeerDevice[]> {
-  return get<PeerDevice[]>(`/accounts/${encodeURIComponent(peerAccountId)}/devices`, { account })
+  // Device membership determines the recipients for a new encrypted message,
+  // so this lookup must reflect the current server state.
+  return get<PeerDevice[]>(`/accounts/${encodeURIComponent(peerAccountId)}/devices`, {
+    account,
+    restCache: false,
+  })
 }
 
 /**

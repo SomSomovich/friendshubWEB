@@ -1,4 +1,5 @@
 import type { AccountAuth } from './auth'
+import { rememberAvatarUrl } from './avatars'
 import { del, get, post } from './client'
 
 export type Contact = {
@@ -19,8 +20,15 @@ export type BlockedAccount = {
   blockedAt: number
 }
 
+function rememberContactAvatars(contacts: Contact[]): Contact[] {
+  for (const contact of contacts) {
+    rememberAvatarUrl(contact.targetAccountId, contact.avatarUrl)
+  }
+  return contacts
+}
+
 export function listContacts(account: AccountAuth): Promise<Contact[]> {
-  return get<Contact[]>('/contacts', { account })
+  return get<Contact[]>('/contacts', { account }).then(rememberContactAvatars)
 }
 
 /**
@@ -30,7 +38,7 @@ export function listContacts(account: AccountAuth): Promise<Contact[]> {
  * things a person might type. At least three characters, like the global search.
  */
 export function searchContacts(account: AccountAuth, query: string, limit = 30): Promise<Contact[]> {
-  return get<Contact[]>('/contacts/search', { account, query: { q: query, limit } })
+  return get<Contact[]>('/contacts/search', { account, query: { q: query, limit } }).then(rememberContactAvatars)
 }
 
 /** Adds a contact or updates the local name; `localUsername` is 1..64 chars. */
@@ -42,7 +50,10 @@ export function addContact(
     '/contacts',
     { target_fh_number: input.targetFhNumber, local_username: input.localUsername },
     { account },
-  )
+  ).then((contact) => {
+    rememberAvatarUrl(contact.targetAccountId, contact.avatarUrl)
+    return contact
+  })
 }
 
 export function removeContact(account: AccountAuth, targetAccountId: string): Promise<void> {

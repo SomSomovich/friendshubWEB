@@ -15,6 +15,7 @@ import { avatarImageUrl } from '../../api/avatars'
 import { addContact, blockAccount, listContacts, removeContact, unblockAccount } from '../../api/contacts'
 import { createDirectConversation } from '../../api/conversations'
 import { getAccountProfile, type PublicProfile } from '../../api/profile'
+import { subscribeRestCacheUpdates } from '../../api/restCache'
 import { ApiError } from '../../api/errors'
 import { startCall } from '../../calls/manager'
 import { useActionReporter } from '../../hooks/useActionReporter'
@@ -121,6 +122,9 @@ export function UserProfileModal() {
     }
 
     let cancelled = false
+    const unsubscribe = subscribeRestCacheUpdates(current.sessionToken, () => {
+      if (!cancelled) setRevision((value) => value + 1)
+    })
     void getAccountProfile(current, targetAccountId)
       .then((fetched) => {
         if (!cancelled) {
@@ -141,6 +145,7 @@ export function UserProfileModal() {
 
     return () => {
       cancelled = true
+      unsubscribe()
     }
   }, [accountId, targetAccountId, revision, fail, closeProfile])
 
@@ -347,7 +352,7 @@ export function UserProfileModal() {
           <div className="flex items-center gap-3">
             {profile.avatarUrl === null ? <Avatar name={profile.username} size="xl" label={profile.username} /> : (
               <button type="button" aria-label={t('profile.openAvatar', { name: profile.username })} onClick={() => setAvatarOpen(true)} className="cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                <Avatar name={profile.username} src={avatarImageUrl(profile.id)} size="xl" label={profile.username} />
+                <Avatar name={profile.username} src={avatarImageUrl(profile.id, profile.avatarUrl)} size="xl" label={profile.username} />
               </button>
             )}
             <div className="flex min-w-0 flex-col gap-0.5">
@@ -362,7 +367,7 @@ export function UserProfileModal() {
             </div>
           </div>
 
-          <AvatarViewer open={avatarOpen} src={profile.avatarUrl === null ? null : avatarImageUrl(profile.id)} label={profile.username} onClose={() => setAvatarOpen(false)} />
+          <AvatarViewer open={avatarOpen} src={profile.avatarUrl === null ? null : avatarImageUrl(profile.id, profile.avatarUrl)} label={profile.username} onClose={() => setAvatarOpen(false)} />
 
           {(profile.profileFields ?? []).length > 0 ? (
             <dl className="flex flex-col gap-2 rounded-lg border border-border bg-bg p-3">

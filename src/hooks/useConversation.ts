@@ -64,6 +64,7 @@ export function useConversation(account: Account, conversationId: string): Conve
 
         let peerAccountId: string | null = null
         let contactName: string | null = null
+        let peerAvatarUrl: string | null = null
 
         if (conversation?.kind === 'direct') {
           const [peers, contacts] = await Promise.all([
@@ -73,6 +74,7 @@ export function useConversation(account: Account, conversationId: string): Conve
           peerAccountId = await resolvePeerAccountId(account, conversation, peers)
           const contact = contacts.find((entry) => entry.targetAccountId === peerAccountId)
           contactName = contact?.localUsername ?? contact?.username ?? null
+          peerAvatarUrl = contact?.avatarUrl ?? null
         }
 
         if (cancelled) return
@@ -82,7 +84,7 @@ export function useConversation(account: Account, conversationId: string): Conve
           conversation,
           peerAccountId,
           contactName,
-          avatarUrl: avatarUrlFor(conversation, peerAccountId),
+          avatarUrl: avatarUrlFor(conversation, peerAccountId, peerAvatarUrl),
         })
       } catch (cause) {
         if (cancelled) return
@@ -117,12 +119,13 @@ export function useConversation(account: Account, conversationId: string): Conve
 function avatarUrlFor(
   conversation: ConversationRecord | null,
   peerAccountId: string | null,
+  peerAvatarUrl: string | null,
 ): string | null {
   if (conversation === null || conversation.kind === 'saved') {
     return null
   }
   if (conversation.kind === 'direct') {
-    return peerAccountId === null ? null : avatarImageUrl(peerAccountId)
+    return peerAccountId === null ? null : avatarImageUrl(peerAccountId, peerAvatarUrl)
   }
   // Only when the server says there is one; see `resolveConversationIdentity`.
   return resolveAvatarUrl(conversation.avatarUrl)
