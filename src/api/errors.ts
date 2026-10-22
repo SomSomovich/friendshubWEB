@@ -1,3 +1,10 @@
+import {
+  PROTOBUF_MEDIA_TYPE,
+  decodeProtobufError,
+  decodeProtobufResponse,
+  type ProtobufRequestContext,
+} from './protobuf'
+
 /**
  * Every failure of an API call — HTTP status, transport failure or timeout —
  * surfaces as `ApiError`, so callers have one thing to catch.
@@ -50,10 +57,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * to the status line when the response is not JSON (a proxy or gateway error
  * page, for instance).
  */
-export async function toApiError(response: Response): Promise<ApiError> {
-  let text: string
+export async function toApiError(
+  response: Response,
+  protobufContext: ProtobufRequestContext | null = null,
+  apiBaseUrl?: string,
+  requestUrl?: string,
+): Promise<ApiError> {
+  let bytes: Uint8Array
   try {
-    text = await response.text()
+    bytes = new Uint8Array(await response.arrayBuffer())
   } catch (error) {
     throw new ApiError({
       status: 0,
@@ -68,24 +80,47 @@ export async function toApiError(response: Response): Promise<ApiError> {
   let message = response.statusText.length > 0 ? response.statusText : `HTTP ${response.status}`
   let details: unknown = null
 
-  if (text.length > 0) {
-    try {
-      const parsed: unknown = JSON.parse(text)
-      if (isRecord(parsed)) {
-        if (typeof parsed['error'] === 'string') {
-          code = parsed['error']
+  if (bytes.byteLength > 0) {
+    const contentType = response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (
+      contentType === PROTOBUF_MEDIA_TYPE &&
+      response.url.length > 0 &&
+      apiBaseUrl !== undefined &&
+      requestUrl !== undefined &&
+      isFirstPartyApiUrl(response.url, requestUrl, apiBaseUrl)
+    ) {
+      try {
+        const parsed = protobufContext?.responseType === 'HealthResponse'
+          ? decodeProtobufResponse(protobufContext, bytes)
+          : decodeProtobufError(bytes)
+        if (isRecord(parsed)) {
+          if (typeof parsed['error'] === 'string') code = parsed['error']
+          if (typeof parsed['message'] === 'string') message = parsed['message']
+          details = parsed['details'] ?? (parsed['error'] === undefined ? parsed : null)
         }
-        if (typeof parsed['message'] === 'string') {
-          message = parsed['message']
-        }
-        if (parsed['details'] !== undefined) {
-          details = parsed['details']
-        }
+      } catch {
+        details = 'protobuf error response could not be decoded'
       }
-    } catch {
-      // Not JSON: keep the status text, but keep the body as the detail so the
-      // caller can still see what the server said.
-      details = text.slice(0, 500)
+    } else {
+      const text = new TextDecoder().decode(bytes)
+      try {
+        const parsed: unknown = JSON.parse(text)
+        if (isRecord(parsed)) {
+          if (typeof parsed['error'] === 'string') {
+            code = parsed['error']
+          }
+          if (typeof parsed['message'] === 'string') {
+            message = parsed['message']
+          }
+          if (parsed['details'] !== undefined) {
+            details = parsed['details']
+          }
+        }
+      } catch {
+        // Not JSON: keep the status text, but keep the body as the detail so the
+        // caller can still see what the server said.
+        details = text.slice(0, 500)
+      }
     }
   }
 
@@ -98,6 +133,21 @@ export async function toApiError(response: Response): Promise<ApiError> {
     retryAfterSeconds: retryAfterMs === null ? null : Math.ceil(retryAfterMs / 1000),
     retryAfterMs,
   })
+}
+
+function isFirstPartyApiUrl(responseUrl: string, requestUrl: string, apiBaseUrl: string): boolean {
+  try {
+    const base = new URL(apiBaseUrl, 'https://friendshub.invalid')
+    const requestBase = typeof location === 'undefined' ? base.href : location.href
+    const request = new URL(requestUrl, requestBase)
+    const target = new URL(responseUrl)
+    if (target.origin !== request.origin || target.pathname !== request.pathname) return false
+    if (target.pathname === '/health') return true
+    const prefix = base.pathname.replace(/\/+$/u, '')
+    return prefix.length > 0 && target.pathname.startsWith(`${prefix}/`)
+  } catch {
+    return false
+  }
 }
 
 export function readRetryAfterMs(response: Response): number | null {

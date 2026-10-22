@@ -89,7 +89,7 @@ export function listBots(account: AccountAuth): Promise<ManagedBot[]> {
   return get('/bots', { account })
 }
 export function createBot(account: AccountAuth): Promise<BotCredential> {
-  return post('/bots', {}, { account })
+  return post('/bots', undefined, { account })
 }
 export function setBotHandle(account: AccountAuth, botId: string, handle: string): Promise<{ handle: string; handleNormalized: string }> {
   return post(`/bots/${encodeURIComponent(botId)}/profile`, { handle }, { account })

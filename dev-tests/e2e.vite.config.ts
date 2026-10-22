@@ -38,6 +38,7 @@ export default defineConfig({
     strictPort: true,
     proxy: {
       '/api/v1': { target: API_TARGET, changeOrigin: true },
+      '/api/bot/v1': { target: API_TARGET, changeOrigin: true },
       '/ws': { target: API_TARGET, changeOrigin: true, ws: true },
     },
   },

@@ -5,6 +5,13 @@ import { readEnvVar } from '../utils/env'
 import { camelizeKeys } from './case'
 import { ApiError, readRetryAfterMs, toApiError } from './errors'
 import {
+  PROTOBUF_MEDIA_TYPE,
+  decodeProtobufResponse,
+  encodeProtobufRequest,
+  protobufContextForRequest,
+  type ProtobufRequestContext,
+} from './protobuf'
+import {
   clearRestCacheForSession,
   deleteRestCacheEntry,
   invalidateRestCacheForSession,
@@ -40,7 +47,7 @@ const REST_CACHE_FRESH_MS = 15_000
 const inFlightRestRequests = new Map<string, Promise<unknown>>()
 const restCacheGenerations = new Map<string, number>()
 
-export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+export type HttpMethod = 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 export type RequestOptions = {
   /** Session token, sent as `Authorization: Bearer <token>`. */
@@ -81,8 +88,8 @@ export type RequestOptions = {
    */
   preserveWireKeys?: boolean
   /**
-   * `bytes` returns the raw body as a `Uint8Array` instead of parsing JSON —
-   * used for sealed attachment chunks, which are binary and not JSON at all.
+   * `bytes` returns the raw body as a `Uint8Array` instead of decoding the
+   * structured response — used for sealed attachment chunks and storage URLs.
    */
   responseType?: 'json' | 'bytes'
   signal?: AbortSignal
@@ -106,10 +113,84 @@ export async function request<T>(
     headers.set('X-Device-Number', String(deviceNumber))
   }
 
-  let payload = toBodyInit(options.rawBody)
-  if (body !== undefined) {
-    headers.set('Content-Type', 'application/json')
-    payload = JSON.stringify(body)
+  if (options.rawBody !== undefined && body !== undefined) {
+    throw new ApiError({
+      status: 400,
+      code: 'invalid_request',
+      message: 'rawBody and body cannot be used together',
+      details: null,
+    })
+  }
+
+  const protobufContext = protobufContextForRequest(method, url, API_BASE_URL)
+  let payload: BodyInit | undefined
+  if (protobufContext !== null) {
+    headers.set('Accept', PROTOBUF_MEDIA_TYPE)
+    switch (protobufContext.requestKind) {
+      case 'protobuf':
+        if (options.rawBody !== undefined) {
+          throw new ApiError({
+            status: 400,
+            code: 'invalid_request',
+            message: 'this REST endpoint requires a protobuf request body',
+            details: protobufContext.route?.path ?? null,
+          })
+        }
+        headers.set('Content-Type', PROTOBUF_MEDIA_TYPE)
+        try {
+          payload = asBinaryPayload(encodeProtobufRequest(protobufContext, body))
+        } catch (cause) {
+          throw new ApiError({
+            status: 400,
+            code: 'invalid_request',
+            message: cause instanceof Error ? cause.message : 'request does not match its protobuf schema',
+            details: protobufContext.route?.request ?? null,
+            cause,
+          })
+        }
+        break
+      case 'raw':
+        if (body !== undefined) {
+          throw new ApiError({
+            status: 400,
+            code: 'invalid_request',
+            message: 'this REST endpoint requires a raw upload body',
+            details: protobufContext.route?.path ?? null,
+          })
+        }
+        payload = toBodyInit(options.rawBody)
+        break
+      case 'none':
+        if (body !== undefined || options.rawBody !== undefined) {
+          throw new ApiError({
+            status: 400,
+            code: 'invalid_request',
+            message: 'this REST endpoint does not accept a request body',
+            details: protobufContext.route?.path ?? null,
+          })
+        }
+        headers.delete('Content-Type')
+        payload = undefined
+        break
+      case 'unknown':
+        if (body !== undefined || options.rawBody !== undefined) {
+          throw new ApiError({
+            status: 400,
+            code: 'invalid_request',
+            message: 'no protobuf request schema is registered for this REST route',
+            details: `${method} ${url}`,
+          })
+        }
+        headers.delete('Content-Type')
+        payload = undefined
+        break
+    }
+  } else {
+    payload = toBodyInit(options.rawBody)
+    if (body !== undefined) {
+      headers.set('Content-Type', 'application/json')
+      payload = JSON.stringify(body)
+    }
   }
 
   if (
@@ -137,6 +218,7 @@ export async function request<T>(
             options,
             cacheKey,
             true,
+            protobufContext,
           ).catch((cause: unknown) => {
             console.warn('[cache] a REST response could not be refreshed', cause)
           })
@@ -152,11 +234,12 @@ export async function request<T>(
         options,
         cacheKey,
         false,
+        protobufContext,
       )
     }
   }
 
-  const result = await requestFromNetwork<T>(method, url, headers, payload, options)
+  const result = await requestFromNetwork<T>(method, url, headers, payload, options, protobufContext)
   if (method !== 'GET' && token !== undefined) {
     const identity = cacheSessionIdentity(token, deviceNumber)
     restCacheGenerations.set(identity, (restCacheGenerations.get(identity) ?? 0) + 1)
@@ -182,6 +265,7 @@ function loadAndStoreRestResponse<T>(
   options: RequestOptions,
   cacheKey: NonNullable<Awaited<ReturnType<typeof makeRestCacheKey>>>,
   notifyOnUpdate: boolean,
+  protobufContext: ProtobufRequestContext | null,
 ): Promise<T> {
   const existing = inFlightRestRequests.get(cacheKey.key)
   if (existing !== undefined) return existing as Promise<T>
@@ -189,7 +273,7 @@ function loadAndStoreRestResponse<T>(
   const identity = cacheSessionIdentity(cacheKey.sessionToken, options.deviceNumber ?? options.account?.deviceNumber)
   const generation = restCacheGenerations.get(identity) ?? 0
   const networkOptions = notifyOnUpdate ? withoutRequestSignal(options) : options
-  const pending = requestFromNetwork<T>(method, url, headers, payload, networkOptions)
+  const pending = requestFromNetwork<T>(method, url, headers, payload, networkOptions, protobufContext)
     .then(async (value) => {
       if ((restCacheGenerations.get(identity) ?? 0) === generation) {
         try {
@@ -242,6 +326,7 @@ async function requestFromNetwork<T>(
   headers: Headers,
   payload: BodyInit | undefined,
   options: RequestOptions,
+  protobufContext: ProtobufRequestContext | null,
 ): Promise<T> {
 
   let attempt = 0
@@ -268,10 +353,10 @@ async function requestFromNetwork<T>(
           // without this module knowing anything about accounts.
           announceSessionExpired(options.token ?? options.account?.sessionToken ?? null)
         }
-        throw await toApiError(response)
+        throw await toApiError(response, protobufContext, API_BASE_URL, url)
       }
 
-      return await readBody<T>(response, options)
+      return await readBody<T>(response, options, protobufContext)
     } catch (error) {
       if (pending.timeoutController.signal.aborted) {
         throw new ApiError({
@@ -371,7 +456,45 @@ async function send(
  * message, and an unhandled rejection in its place. Reported with a status of 0,
  * which is what "the exchange never completed" means to every caller.
  */
-async function readBody<T>(response: Response, options: RequestOptions): Promise<T> {
+async function readBody<T>(
+  response: Response,
+  options: RequestOptions,
+  protobufContext: ProtobufRequestContext | null,
+): Promise<T> {
+  if (protobufContext !== null) {
+    let bytes: Uint8Array
+    try {
+      if (options.responseType === 'bytes') {
+        return new Uint8Array(await response.arrayBuffer()) as T
+      }
+      bytes = new Uint8Array(await response.arrayBuffer())
+    } catch (error) {
+      throw new ApiError({
+        status: 0,
+        code: 'network',
+        message: 'the protobuf response body could not be read',
+        details: null,
+        cause: error,
+      })
+    }
+
+    try {
+      return decodeProtobufResponse(
+        protobufContext,
+        bytes,
+        options.preserveWireKeys === true,
+      ) as T
+    } catch (error) {
+      throw new ApiError({
+        status: response.status,
+        code: 'invalid_payload',
+        message: 'response body does not match its protobuf schema',
+        details: protobufContext.responseType,
+        cause: error,
+      })
+    }
+  }
+
   let text: string
   try {
     if (options.responseType === 'bytes') {
@@ -412,6 +535,9 @@ async function readBody<T>(response: Response, options: RequestOptions): Promise
 
 function buildUrl(path: string, options: RequestOptions): string {
   const base = options.baseUrl ?? API_BASE_URL
+  if (path === '/health' && (options.baseUrl === undefined || options.baseUrl === API_BASE_URL)) {
+    return `${apiOrigin(base)}/health`
+  }
   const url = /^https?:\/\//i.test(path)
     ? path
     : `${base.replace(/\/+$/, '')}${path.startsWith('/') ? path : `/${path}`}`

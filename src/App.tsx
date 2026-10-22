@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { RouterProvider } from 'react-router-dom'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { CookieNotice } from './components/ui/CookieNotice'
 import { ToastViewport } from './components/ui/ToastViewport'
 import { useSessionBootstrap } from './hooks/useSessionBootstrap'
 import { router } from './router/routes'
@@ -31,6 +32,7 @@ export function App() {
       >
         <RouterProvider router={router} />
       </ErrorBoundary>
+      <CookieNotice />
       <ToastViewport />
     </>
   )

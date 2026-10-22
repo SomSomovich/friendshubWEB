@@ -4,17 +4,22 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { getConversationEnvelopes } from '../../api/conversations'
+import { ApiError } from '../../api/errors'
 import { DEVICE_HISTORY_PAGE_SIZE, restoreEnvelopePage, type HistoryPageResult } from '../../crypto/httpHistory'
 import { useActionReporter } from '../../hooks/useActionReporter'
+import { useToast } from '../../hooks/useToast'
 import { requireAccountStore } from '../../state/accountRegistry'
 import { mergeById } from '../../state/applyEnvelope'
+import { cleanupExpiredConversation } from '../../state/expiredConversation'
 import type { Account } from '../../types'
+import { nowSeconds } from '../../utils/time'
 import { Button } from '../ui/Button'
 import { SettingsCard } from './Section'
 
 export function DeviceHistoryPanel({ account }: { account: Account }) {
   const { t } = useTranslation()
   const fail = useActionReporter('device-history')
+  const toast = useToast()
   const store = requireAccountStore(account.id)
   const labels = useChatList(account)
   const conversations = useStore(store, (state) => state.conversations)
@@ -23,7 +28,8 @@ export function DeviceHistoryPanel({ account }: { account: Account }) {
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   async function load(older: boolean): Promise<void> {
-    if (lock.current || !conversations.some((item) => item.id === selected && item.kind !== 'channel')) return
+    const conversation = conversations.find((item) => item.id === selected && item.kind !== 'channel')
+    if (lock.current || conversation === undefined) return
     lock.current = true; setBusy(true)
     try {
       const rows = await getConversationEnvelopes(account, selected, { ...(older ? page?.cursor : null), limit: DEVICE_HISTORY_PAGE_SIZE })
@@ -32,7 +38,24 @@ export function DeviceHistoryPanel({ account }: { account: Account }) {
         messages: state.activeConversationId === selected ? mergeById(stats.messages, state.messages) : state.messages }))
       const last = rows.at(-1)
       setPage({ cursor: last ? { before: last.serverTimestamp, beforeId: last.envelopeId } : null, done: rows.length < DEVICE_HISTORY_PAGE_SIZE, stats })
-    } catch (cause) { fail(cause) }
+    } catch (cause) {
+      if (
+        cause instanceof ApiError && cause.status === 404 &&
+        conversation.kind === 'group' && typeof conversation.expiresAt === 'number' &&
+        conversation.expiresAt <= nowSeconds()
+      ) {
+        setPage(null)
+        try {
+          await cleanupExpiredConversation(account, store, selected)
+          setSelected('')
+          toast.notify({ kind: 'info', message: t('deviceHistory.expired') })
+        } catch (cleanupError) {
+          fail(cleanupError)
+        }
+      } else {
+        fail(cause)
+      }
+    }
     finally { lock.current = false; setBusy(false) }
   }
   return <SettingsCard title={t('deviceHistory.title')} description={t('deviceHistory.hint')}>

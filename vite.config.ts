@@ -23,6 +23,8 @@ const DEV_API_TARGET = 'https://api-fh.somuch-system.ru'
 
 const devProxy = {
   '/api/v1': { target: DEV_API_TARGET, changeOrigin: true },
+  '/api/bot/v1': { target: DEV_API_TARGET, changeOrigin: true },
+  '/health': { target: DEV_API_TARGET, changeOrigin: true },
   '/ws': { target: DEV_API_TARGET, changeOrigin: true, ws: true },
 }
 
@@ -96,15 +98,13 @@ export default defineConfig({
         clientsClaim: true,
         runtimeCaching: [
           {
-            // Public avatar URLs can be shown from the previous visit while the
-            // current image refreshes in the background. Changed self avatars
-            // carry a version query string, so they get a distinct cache entry.
-            urlPattern: ({ url }) =>
-              /\/avatars\/[^/]+$/.test(url.pathname) ||
-              /\/conversations\/[^/]+\/avatar$/.test(url.pathname),
+            // Account avatars are public and versioned in their URL. Conversation
+            // avatars use an authenticated endpoint and must not share a runtime
+            // cache between accounts.
+            urlPattern: ({ url }) => /\/avatars\/[^/]+$/.test(url.pathname),
             handler: 'StaleWhileRevalidate',
             options: {
-              cacheName: 'friendshub-avatars-v1',
+              cacheName: 'friendshub-public-avatars-v2',
               expiration: {
                 maxEntries: 500,
                 maxAgeSeconds: 7 * 24 * 60 * 60,

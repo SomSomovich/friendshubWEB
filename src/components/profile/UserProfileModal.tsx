@@ -17,6 +17,7 @@ import { createDirectConversation } from '../../api/conversations'
 import { getAccountProfile, type PublicProfile } from '../../api/profile'
 import { subscribeRestCacheUpdates } from '../../api/restCache'
 import { ApiError } from '../../api/errors'
+import { deleteSetting, getSetting, setSetting } from '../../storage/settings'
 import { startCall } from '../../calls/manager'
 import { useActionReporter } from '../../hooks/useActionReporter'
 import { useActiveAccount } from '../../hooks/useActiveAccount'
@@ -75,10 +76,9 @@ export function UserProfileModal() {
   // A profile read for one person must never be shown for another: the target
   // and the account that authorized the read are part of the value, not
   // separate pieces of state to keep in step.
-  const profile =
-    loaded !== null && loaded.accountId === accountId && loaded.targetAccountId === targetAccountId
-      ? loaded.profile
-      : null
+  const profile = loaded !== null && loaded.accountId === accountId && loaded.targetAccountId === targetAccountId
+    ? loaded.profile
+    : null
   const contactAlias =
     loadedAlias?.accountId === accountId &&
     loadedAlias.targetAccountId === targetAccountId &&
@@ -122,21 +122,62 @@ export function UserProfileModal() {
     }
 
     let cancelled = false
+    let remoteSettled = false
     const unsubscribe = subscribeRestCacheUpdates(current.sessionToken, () => {
       if (!cancelled) setRevision((value) => value + 1)
     })
-    void getAccountProfile(current, targetAccountId)
-      .then((fetched) => {
-        if (!cancelled) {
-          setLoaded({ accountId, targetAccountId, profile: fetched })
+    const cacheKey = `resource-cache:${accountId}:public-profile:${targetAccountId}`
+    const cachedProfile = getSetting(cacheKey)
+      .then((serialized) => {
+        if (serialized === null) return null
+        try {
+          return JSON.parse(serialized) as PublicProfile
+        } catch (cause) {
+          console.warn('[cache] a saved profile could not be decoded', cause)
+          void deleteSetting(cacheKey).catch((cacheError: unknown) => {
+            console.warn('[cache] an invalid profile could not be cleared', cacheError)
+          })
+          return null
         }
       })
-      .catch((error: unknown) => {
+      .catch((cause: unknown) => {
+        console.warn('[cache] a saved profile could not be read', cause)
+        return null
+      })
+    void cachedProfile.then((cached) => {
+      if (!cancelled && !remoteSettled && cached !== null) {
+        setLoaded({ accountId, targetAccountId, profile: cached })
+      }
+    })
+    void getAccountProfile(current, targetAccountId)
+      .then((fetched) => {
+        remoteSettled = true
+        if (!cancelled) {
+          setLoaded({ accountId, targetAccountId, profile: fetched })
+          void setSetting(cacheKey, JSON.stringify(fetched)).catch((cause: unknown) => {
+            console.warn('[cache] a profile could not be saved', cause)
+          })
+        }
+      })
+      .catch(async (error: unknown) => {
+        remoteSettled = true
+        const cached = await cachedProfile
         if (!cancelled) {
           if (error instanceof ApiError && error.status === 404) {
+            void deleteSetting(cacheKey).catch((cause: unknown) => {
+              console.warn('[cache] an inaccessible profile could not be cleared', cause)
+            })
             setLoaded({ accountId, targetAccountId, profile: null })
             setUnavailableAccountId(targetAccountId)
+          } else if (cached !== null && !(error instanceof ApiError && (error.status === 401 || error.status === 403))) {
+            setLoaded({ accountId, targetAccountId, profile: cached })
+            console.warn('[cache] showing a saved profile because refresh failed', error)
           } else {
+            if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+              void deleteSetting(cacheKey).catch((cause: unknown) => {
+                console.warn('[cache] an inaccessible profile could not be cleared', cause)
+              })
+            }
             fail(error)
             closeProfile()
           }

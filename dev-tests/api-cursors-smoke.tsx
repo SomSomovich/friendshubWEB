@@ -16,6 +16,12 @@ import { rememberPeer } from '../src/storage/read_state'
 import type { MessageRecord } from '../src/storage/db'
 import type { Account, Conversation } from '../src/types'
 import type { ChannelPost } from '../src/api/channel_posts'
+import {
+  PROTOBUF_MEDIA_TYPE,
+  encodeProtobufError,
+  encodeProtobufResponse,
+  protobufContextForRequest,
+} from '../src/api/protobuf'
 import '../src/index.css'
 
 const uuid = (n: number) => `019a1234-1234-7000-8000-${String(n).padStart(12, '0')}`
@@ -35,6 +41,10 @@ let role = 'admin', failNextReactionPage = true, failNextSavedPage = true, joins
 let releaseReactionPage: (() => void) | undefined
 let holdReactionPage = false
 const originalFetch = globalThis.fetch.bind(globalThis)
+function withResponseUrl(response: Response, url: string): Response {
+  Object.defineProperty(response, 'url', { configurable: true, value: url })
+  return response
+}
 function page<T>(rows: T[], url: URL, time: (row: T) => number, id: (row: T) => string, reaction = false): T[] {
   const timestamp = url.searchParams.get(reaction ? 'before_created_at' : 'before')
   const boundary = url.searchParams.get(reaction ? 'before_actor_id' : 'before_id')
@@ -46,12 +56,21 @@ globalThis.fetch = async (input, options) => {
   const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href)
   if (url.pathname === '/result') return originalFetch(input, options)
   const path = url.pathname.replace(/^\/api\/v1/, '')
-  requests.push({ path, query: url.searchParams, method: options?.method ?? 'GET' })
+  const method = options?.method ?? 'GET'
+  requests.push({ path, query: url.searchParams, method })
+  const context = protobufContextForRequest(method, url.href, `${url.origin}/api/v1`)
+  if (context === null) throw new Error(`Unexpected non-protobuf cursor-test request: ${method} ${path}`)
   let value: unknown
   if (path === `/bots/${botId}/info`) value = { bot_id: botId, owner_account_id: account.id, handle: 'testbot', created_at: 1000 }
   else if (path === `/bots/${botId}/messages`) value = page(bots, url, (row) => row.created_at, (row) => row.id)
   else if (path === `/channel-posts/${postId}/reactions`) {
-    if (url.searchParams.has('before_actor_id') && failNextReactionPage) { failNextReactionPage = false; return new Response(JSON.stringify({ error: 'temporary_failure' }), { status: 500 }) }
+    if (url.searchParams.has('before_actor_id') && failNextReactionPage) {
+      failNextReactionPage = false
+      return withResponseUrl(new Response(encodeProtobufError({ error: 'temporary_failure' }), {
+        status: 500,
+        headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE },
+      }), url.href)
+    }
     if (holdReactionPage && url.searchParams.has('before_actor_id')) await new Promise<void>((resolve) => { releaseReactionPage = resolve })
     value = page(reactions, url, (row) => row.created_at, (row) => row.actor_id, true)
   }
@@ -59,7 +78,13 @@ globalThis.fetch = async (input, options) => {
   else if (path === `/conversations/${directId}/envelopes`) value = page(direct, url, (row) => row.server_timestamp, (row) => row.envelope_id)
   else if (path === '/saved') value = { conversation_id: savedId, kind: 'saved', created_at: 1000 }
   else if (path === '/saved/messages') {
-    if (url.searchParams.has('before_id') && failNextSavedPage) { failNextSavedPage = false; return new Response(JSON.stringify({ error: 'temporary_failure' }), { status: 500 }) }
+    if (url.searchParams.has('before_id') && failNextSavedPage) {
+      failNextSavedPage = false
+      return withResponseUrl(new Response(encodeProtobufError({ error: 'temporary_failure' }), {
+        status: 500,
+        headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE },
+      }), url.href)
+    }
     value = { envelopes: page(saved, url, (row) => row.server_timestamp, (row) => row.envelope_id) }
   }
   else if (path === '/conversations') value = conversations
@@ -72,7 +97,7 @@ globalThis.fetch = async (input, options) => {
   else if (path.startsWith('/invites/join/')) { joins++; value = { conversation_id: channelId } }
   else if (path === '/security/events') value = events.map((event_type, index) => ({ id: uuid(8000 + index), event_type, ip_address: null, user_agent: null, created_at: 1000, metadata: event_type === 'device_revoked' ? 'device_number=3' : event_type === 'sessions_revoked' ? 'count=5' : event_type.endsWith('_transferred') ? peerId : event_type.endsWith('_deleted') ? channelId : null }))
   else throw new Error(`Unexpected cursor-test request: ${path}`)
-  return new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } })
+  return new Response(encodeProtobufResponse(context, value), { headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE } })
 }
 const host = document.createElement('div')
 host.style.width = '375px'; document.body.append(host)

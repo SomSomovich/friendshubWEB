@@ -10,11 +10,21 @@ import { BotsSettingsScreen } from '../src/screens/settings/BotsSettingsScreen'
 import { ConversationSettingsScreen } from '../src/screens/conversation/ConversationSettingsScreen'
 import { CallHistoryScreen } from '../src/screens/CallHistoryScreen'
 import { DiscoverScreen } from '../src/screens/DiscoverScreen'
+import { request } from '../src/api/client'
 import { getAccountStore } from '../src/state/accountRegistry'
 import { useUiStore } from '../src/state/uiStore'
 import { attachmentPreviewKind } from '../src/utils/attachmentPreview'
 import { saveConversations } from '../src/storage/conversations'
 import type { Account } from '../src/types'
+import {
+  PROTOBUF_MEDIA_TYPE,
+  decodeProtobufError,
+  decodeProtobufRequest,
+  decodeProtobufResponse,
+  encodeProtobufError,
+  encodeProtobufResponse,
+  protobufContextForRequest,
+} from '../src/api/protobuf'
 import '../src/index.css'
 
 const accountId = '019a1234-1234-7000-8000-000000000011'
@@ -33,7 +43,12 @@ let failNextPost = false
 let reaction: string | null = '👍'
 const chunks = new Map<number, Uint8Array>()
 const originalFetch = globalThis.fetch.bind(globalThis)
+function withResponseUrl(response: Response, url: string): Response {
+  Object.defineProperty(response, 'url', { configurable: true, value: url })
+  return response
+}
 let fields = [{ label: 'GitHub', value: '@example' }]
+let contacts = [{ target_account_id: peerId, user_id: 2, fh_number: 'FH0000002', username: 'Peer', local_username: 'Друг', avatar_url: null }]
 let bots = [{ id: botId, token_prefix: 'fhbot_prefix', created_at: 1000, updated_at: 1000, handle: 'examplebot' }]
 let calls = [{ id: 'call', peer_account_id: peerId, direction: 'outgoing', status: 'completed', started_at: 1000, ended_at: 1060 }]
 globalThis.fetch = async (input, options) => {
@@ -46,7 +61,15 @@ globalThis.fetch = async (input, options) => {
     if (method === 'PUT') { chunks.set(index, new Uint8Array(options!.body as Uint8Array)); return new Response(null, { status: 204 }) }
     return new Response(new Blob([chunks.get(index)!.slice()]))
   }
-  const body = options?.body ? JSON.parse(String(options.body)) as Record<string, unknown> : null
+  const context = protobufContextForRequest(method, url.href, `${url.origin}/api/v1`)
+  const requestBytes = options?.body === undefined
+    ? null
+    : new Uint8Array(await new Response(options.body as BodyInit).arrayBuffer())
+  const body = requestBytes === null
+    ? null
+    : context === null
+      ? JSON.parse(new TextDecoder().decode(requestBytes)) as Record<string, unknown>
+      : decodeProtobufRequest(context, requestBytes) as Record<string, unknown>
   requests.push({ method, path, query: url.search, body })
   let value: unknown
   if (path === `/channels/${channelId}`) value = { conversation_id: channelId, title: channel.title, description: null, owner_account_id: publishAllowed ? accountId : peerId, is_public: true, linked_group_conversation_id: groupId, member_count: 2, created_at: 1000, updated_at: 1000 }
@@ -55,7 +78,10 @@ globalThis.fetch = async (input, options) => {
       if (failNextPost) {
         await new Promise((resolve) => setTimeout(resolve, 100))
         failNextPost = false
-        return new Response(JSON.stringify({ error: 'temporary_failure' }), { status: 500 })
+        return withResponseUrl(new Response(encodeProtobufError({ error: 'temporary_failure', message: 'temporary failure' }), {
+          status: 500,
+          headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE },
+        }), url.href)
       }
       posts = [{ ...posts[0]!, id: `019a1234-1234-7000-8000-${String(17 + posts.length).padStart(12, '0')}`, text: String(body!.text), attachment_ids: body!.attachment_ids as string[] }, ...posts]; value = posts[0]
     } else value = posts
@@ -87,8 +113,8 @@ globalThis.fetch = async (input, options) => {
   else if (path === '/profile/invisible') value = { enabled: body?.enabled ?? true }
   else if (path === '/profile/presence-exceptions') value = []
   else if (path === '/blocks') value = []
-  else if (path === '/contacts') value = [{ target_account_id: peerId, user_id: 2, fh_number: 'FH0000002', username: 'Peer', local_username: 'Друг', avatar_url: null }]
-  else if (path === `/accounts/${peerId}/profile`) value = { id: peerId, user_id: 2, fh_number: 'FH0000002', username: 'Peer', avatar_url: '/avatars/peer', custom_status_text: null, custom_status_emoji: null, custom_status_expires_at: null, is_blocked_by_me: false, is_contact: true, fields: [{ label: 'GitHub', value: '@example' }] }
+  else if (path === '/contacts') value = contacts
+  else if (path === `/accounts/${peerId}/profile`) value = { id: peerId, user_id: 2, fh_number: 'FH0000002', username: 'Peer', avatar_url: '/avatars/peer', custom_status_text: null, custom_status_emoji: null, custom_status_expires_at: null, is_blocked_by_me: false, is_contact: true, profile_fields: [{ label: 'GitHub', value: '@example' }] }
   else if (path === '/bots') {
     if (method === 'POST') { bots = [...bots, { id: '019a1234-1234-7000-8000-000000000015', token_prefix: 'fhbot_new', created_at: 1000, updated_at: 1000, handle: '' }]; value = { bot_id: '019a1234-1234-7000-8000-000000000015', token: 'fhbot_test_once', token_prefix: 'fhbot_new' } }
     else value = bots
@@ -103,7 +129,11 @@ globalThis.fetch = async (input, options) => {
   else if (path === '/groups/public') value = [{ conversation_id: groupId, title: 'Публичная группа', description: 'Описание', member_count: 2, created_at: 1000, updated_at: 1000, owner_account_id: accountId, handle: 'workgroup', handle_normalized: 'workgroup' }]
   else if (path === '/channels/public') value = [{ conversation_id: groupId, title: 'Публичный канал', description: 'Описание', member_count: 2, created_at: 1000, updated_at: 1000, owner_account_id: accountId, handle: 'newschannel', handle_normalized: 'newschannel' }]
   else throw new Error(`Unexpected browser-test request: ${method} ${path}`)
-  return new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  if (context === null) return new Response(JSON.stringify(value), { status: 200, headers: { 'Content-Type': 'application/json' } })
+  return new Response(encodeProtobufResponse(context, value), {
+    status: 200,
+    headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE },
+  })
 }
 const checks: string[] = []
 const host = document.createElement('div')
@@ -131,6 +161,49 @@ function inputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 async function run() {
+  const apiBase = `${location.origin}/api/v1`
+  const vapidContext = protobufContextForRequest('GET', `${apiBase}/push/vapid`, apiBase)
+  check(vapidContext !== null, 'VAPID response has a protobuf REST route')
+  const vapidResponse = decodeProtobufResponse(vapidContext, encodeProtobufResponse(vapidContext, {
+    public_key: 'vapid-public-key',
+    subject: 'mailto:push@example.test',
+  })) as { publicKey: string }
+  check(vapidResponse.publicKey === 'vapid-public-key', 'VAPID protobuf decoding preserves publicKey for push registration')
+
+  const prekeyContext = protobufContextForRequest(
+    'GET',
+    `${apiBase}/accounts/${peerId}/devices/3/bundle`,
+    apiBase,
+  )
+  check(prekeyContext !== null, 'prekey bundle has a protobuf REST route')
+  const prekeyResponse = decodeProtobufResponse(prekeyContext, encodeProtobufResponse(prekeyContext, {
+    signed_prekey: { id: 1, pub: 'signed-key', sig: 'signature' },
+  }), true) as { signed_prekey: { pub: string; public_key?: string } }
+  check(prekeyResponse.signed_prekey.pub === 'signed-key' && prekeyResponse.signed_prekey.public_key === undefined,
+    'prekey protobuf decoding retains the WASM pub field contract')
+
+  const error = decodeProtobufError(encodeProtobufError({
+    error: 'replenish_required',
+    message: 'prekey pool needs replenishing',
+    details: { one_time_available: 2, kyber_one_time_available: 5, minimum_required: 4 },
+  })) as { details: Record<string, unknown> }
+  check(error.details.one_time_available === 2 && error.details.oneTimeAvailable === undefined,
+    'protobuf error details retain their documented snake_case keys')
+
+  const botMessagesContext = protobufContextForRequest('GET', `${apiBase}/bots/${botId}/messages`, apiBase)
+  check(botMessagesContext !== null, 'bot history has a protobuf REST route')
+  const deletedBotMessages = decodeProtobufResponse(botMessagesContext, encodeProtobufResponse(botMessagesContext, [
+    { id: '019a1234-1234-7000-8000-000000000099', is_deleted: 1234 },
+    { id: '019a1234-1234-7000-8000-000000000100', is_deleted: null },
+  ])) as { isDeleted: boolean }[]
+  check(deletedBotMessages[0]?.isDeleted === true && deletedBotMessages[1]?.isDeleted === false,
+    'bot deletion timestamps decode to the app-facing boolean flag')
+
+  const populatedContacts = contacts
+  contacts = []
+  const emptyContacts = await request<unknown[]>('GET', '/contacts', undefined, { restCache: false })
+  contacts = populatedContacts
+  check(Array.isArray(emptyContacts) && emptyContacts.length === 0, 'an empty protobuf ContactsResponse decodes to an empty app-facing array')
   check(attachmentPreviewKind('image/jpeg', null) === 'photo' && attachmentPreviewKind('video/mp4', null) === 'video' && attachmentPreviewKind('audio/webm', null) === 'voice' && attachmentPreviewKind(null, 'report.pdf') === 'file', 'chat list classifies attachment previews by media type')
   getAccountStore(account).setState({ conversations: [{ ...group, accountId }] })
   await saveConversations([{ ...group, accountId }])

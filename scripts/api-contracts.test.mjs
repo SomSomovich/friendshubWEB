@@ -1,9 +1,13 @@
 /** Run: node --experimental-vm-modules scripts/api-contracts.test.mjs */
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { SourceTextModule, SyntheticModule, createContext } from 'node:vm'
 import ts from 'typescript'
+
+const require = createRequire(import.meta.url)
+const protobufRuntime = require('protobufjs/minimal.js')
 
 async function loadSource(path, respond = () => ({})) {
   const calls = []
@@ -12,25 +16,65 @@ async function loadSource(path, respond = () => ({})) {
   async function module(url) {
     if (cache.has(url.href)) return cache.get(url.href)
     if (url.pathname.endsWith('/api/client.ts')) {
-      const exports = { API_BASE_URL: 'https://api.example.test/api/v1', ...Object.fromEntries(['get', 'post', 'put', 'patch', 'del'].map((method) => [method,
-        async (...args) => { calls.push(JSON.parse(JSON.stringify({ method, args }))); return respond(method, args) },
-      ])) }
+      const recordCall = (method, args) => {
+        calls.push(JSON.parse(JSON.stringify({ method, args })))
+        return respond(method, args)
+      }
+      const exports = {
+        API_BASE_URL: 'https://api.example.test/api/v1',
+        ...Object.fromEntries(['get', 'post', 'put', 'patch', 'del'].map((method) => [method,
+          async (...args) => recordCall(method, args),
+        ])),
+        request: async (...args) => recordCall('request', args),
+      }
       const stub = new SyntheticModule(Object.keys(exports), function () {
         for (const [name, value] of Object.entries(exports)) this.setExport(name, value)
       }, { context })
       cache.set(url.href, stub)
       return stub
     }
+    if (url.pathname.endsWith('.json')) {
+      const value = JSON.parse(await readFile(url, 'utf8'))
+      const jsonModule = new SyntheticModule(['default'], function () {
+        this.setExport('default', value)
+      }, { context, identifier: url.href })
+      cache.set(url.href, jsonModule)
+      return jsonModule
+    }
     const source = await readFile(url, 'utf8')
-    const { outputText } = ts.transpileModule(source, {
-      compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true },
-    })
-    const mod = new SourceTextModule(outputText, { context, identifier: url.href })
+    const moduleSource = url.pathname.endsWith('.js')
+      ? source
+      : ts.transpileModule(source, {
+        compilerOptions: { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, verbatimModuleSyntax: true },
+      }).outputText
+    const mod = new SourceTextModule(moduleSource, { context, identifier: url.href })
     cache.set(url.href, mod)
     return mod
   }
   const mod = await module(new URL(`../src/${path}.ts`, import.meta.url))
-  await mod.link((specifier, parent) => module(new URL(`${specifier}.ts`, parent.identifier)))
+  await mod.link(async (specifier, parent) => {
+    if (specifier === 'protobufjs/minimal.js') {
+      const runtimeModule = new SyntheticModule(['default'], function () {
+        this.setExport('default', protobufRuntime)
+      }, { context, identifier: specifier })
+      return runtimeModule
+    }
+
+    const unresolved = new URL(specifier, parent.identifier)
+    const hasExtension = /\.[a-z0-9]+$/iu.test(unresolved.pathname)
+    const candidates = hasExtension
+      ? [unresolved]
+      : ['.ts', '.tsx', '.js', '.json'].map((extension) => new URL(`${unresolved.href}${extension}`))
+    for (const candidate of candidates) {
+      try {
+        await readFile(candidate)
+        return module(candidate)
+      } catch (error) {
+        if (error?.code !== 'ENOENT') throw error
+      }
+    }
+    throw new Error(`cannot resolve ${specifier} from ${parent.identifier}`)
+  })
   await mod.evaluate()
   return { api: mod.namespace, calls }
 }

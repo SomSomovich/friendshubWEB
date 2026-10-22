@@ -14,6 +14,10 @@
     "retry": "Retry",
     "reload": "Reload"
   },
+  "cookies": {
+    "notice": "We use cookies. By continuing to use this site, you automatically agree to their use.",
+    "dismiss": "Got it"
+  },
   "duration": {
     "hours": "Hours",
     "minutes": "Minutes",
@@ -822,6 +826,9 @@
     "updateHint": "Check the server and install the latest app files.",
       "repository": "Source code",
       "repositoryHint": "The client is released under AGPL-3.0.",
+      "nativeClient": "Native client",
+      "nativeClientHint": "Downloads will be available after the first release.",
+      "nativeClientReleases": "Releases",
       "license": "Licence",
       "licenseHint": "A free licence that requires derivative work to stay open.",
       "cryptoModule": "Crypto module",
@@ -1187,6 +1194,7 @@
     "choose": "Choose a chat",
     "load": "Load available history",
     "older": "Load older history",
+    "expired": "This temporary chat expired. Its local history was removed.",
     "result": "This page: {{added}} added, {{existing}} already stored, {{unavailable}} unavailable, {{ignored}} control events skipped."
   },
   "polls": {

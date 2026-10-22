@@ -50,3 +50,5 @@ dev-tests/.env.e2e
 
 dev-tests/.env.harness
 dev-tests/ui-dist/
+src/api/proto
+src/api/proto/rest

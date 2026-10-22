@@ -5,15 +5,21 @@ import { useNavigate } from 'react-router-dom'
 import { avatarImageUrl } from '../api/avatars'
 import { getMe, type MeResponse } from '../api/auth'
 import { subscribeRestCacheUpdates } from '../api/restCache'
-import { getAccountProfile, type ProfileField } from '../api/profile'
+import { getAccountProfile } from '../api/profile'
 import { ScreenHeader } from '../components/layout/ScreenHeader'
 import { SettingsCard, SettingsRow } from '../components/settings/Section'
 import { Avatar } from '../components/ui/Avatar'
 import { AvatarViewer } from '../components/profile/AvatarViewer'
 import { Button } from '../components/ui/Button'
 import { useActiveAccount } from '../hooks/useActiveAccount'
+import { useAccountResource } from '../hooks/useAccountResource'
 import { useCopy } from '../hooks/useCopy'
 import { ROUTES, settingsPath } from '../router/paths'
+import type { Account } from '../types'
+
+function loadOwnPublicProfile(account: Account) {
+  return getAccountProfile(account, account.id)
+}
 
 /** The signed-in account's own profile, as other people see it. */
 export function ProfileScreen() {
@@ -25,9 +31,9 @@ export function ProfileScreen() {
   // status comes from.
   const account = useActiveAccount()
   const [me, setMe] = useState<{ accountId: string; value: MeResponse } | null>(null)
-  const [profileFields, setProfileFields] = useState<{ accountId: string; value: ProfileField[] } | null>(null)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const [revision, setRevision] = useState(0)
+  const publicProfile = useAccountResource(account, loadOwnPublicProfile, 'own-public-profile')
 
   useEffect(() => {
     if (account === null) {
@@ -46,13 +52,6 @@ export function ProfileScreen() {
       .catch((error: unknown) => {
         console.warn('[profile] the account details could not be read', error)
       })
-    void getAccountProfile(account, account.id)
-      .then((profile) => {
-        if (!cancelled) setProfileFields({ accountId: account.id, value: profile.profileFields })
-      })
-      .catch((error: unknown) => {
-        console.warn('[profile] the public profile fields could not be read', error)
-      })
     return () => {
       cancelled = true
       unsubscribe()
@@ -64,7 +63,7 @@ export function ProfileScreen() {
   }
 
   const currentMe = me?.accountId === account.id ? me.value : null
-  const currentProfileFields = profileFields?.accountId === account.id ? profileFields.value : []
+  const currentProfileFields = publicProfile.data?.profileFields ?? []
   const status = currentMe?.customStatusText ?? null
   const emoji = currentMe?.customStatusEmoji ?? null
 

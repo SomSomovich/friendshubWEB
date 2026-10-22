@@ -1,0 +1,1479 @@
+{
+  "schema_source": "friendshubB/proto/rest (copied 2026-10-22)",
+  "route_registry_source": "friendshubB/src/api/protobuf.rs",
+  "route_count": 184,
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/register",
+      "request": "identity.RegisterRequest",
+      "response": "identity.RegisterResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/login",
+      "request": "identity.LoginRequest",
+      "response": "identity.LoginResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/login/2fa",
+      "request": "identity.Login2faRequest",
+      "response": "identity.LoginResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/logout",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/me",
+      "request": null,
+      "response": "identity.MeResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/2fa/enroll",
+      "request": null,
+      "response": "identity.EnrollResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/2fa/enroll/verify",
+      "request": "identity.EnrollVerifyRequest",
+      "response": "identity.EnrollVerifyResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/2fa/disable",
+      "request": "identity.DisableRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/account/delete/initiate",
+      "request": null,
+      "response": "identity.InitiateResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/account/delete/confirm",
+      "request": "identity.ConfirmRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/account/delete/cancel",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/account/delete/status",
+      "request": null,
+      "response": "identity.StatusResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/sessions",
+      "request": null,
+      "response": "identity.SessionsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/sessions/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/sessions/revoke-all",
+      "request": null,
+      "response": "identity.RevokeAllResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/contacts",
+      "request": null,
+      "response": "identity.ContactsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/contacts",
+      "request": "identity.AddContactRequest",
+      "response": "identity.ContactItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/contacts/search",
+      "request": null,
+      "response": "identity.ContactsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/contacts/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/blocks",
+      "request": null,
+      "response": "identity.BlockedContactsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/blocks/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/blocks/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/username",
+      "request": "identity.UpdateUsernameRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/status",
+      "request": "identity.UpdateStatusRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/profile/status",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/invisible",
+      "request": "identity.InvisibleModeRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/invisible",
+      "request": null,
+      "response": "identity.InvisibleModeResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/presence-exceptions",
+      "request": null,
+      "response": "identity.PresenceExceptionsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile/presence-exceptions",
+      "request": "identity.PresenceExceptionRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile/presence-exceptions/remove",
+      "request": "identity.PresenceExceptionRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/{id}/profile",
+      "request": null,
+      "response": "identity.PublicProfile",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/{id}/presence",
+      "request": null,
+      "response": "identity.PresenceResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/accounts/batch",
+      "request": "identity.AccountsBatchRequest",
+      "response": "identity.AccountsBatchResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/group-add-policy",
+      "request": null,
+      "response": "identity.GroupAddPolicyResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/group-add-policy",
+      "request": "identity.GroupAddPolicyRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/group-add-exceptions",
+      "request": null,
+      "response": "identity.GroupAddExceptionsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile/group-add-exceptions",
+      "request": "identity.GroupAddExceptionRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/profile/group-add-exceptions/{account_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/fields",
+      "request": null,
+      "response": "identity.ProfileFieldsResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/fields",
+      "request": "identity.SetProfileFieldsRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/dm-policy",
+      "request": null,
+      "response": "identity.DmPolicyResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/dm-policy",
+      "request": "identity.DmPolicyRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/allow-nudges",
+      "request": null,
+      "response": "identity.AllowNudgesResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/allow-nudges",
+      "request": "identity.SetAllowNudgesRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/privacy",
+      "request": null,
+      "response": "identity.PrivacySettingsResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/privacy/hide-profile",
+      "request": "identity.ToggleRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/profile/privacy/hide-from-search",
+      "request": "identity.ToggleRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/profile/privacy/profile-exceptions",
+      "request": null,
+      "response": "identity.ProfileExceptionsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/profile/privacy/profile-exceptions",
+      "request": "identity.ProfileExceptionRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/profile/privacy/profile-exceptions/{account_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/handles/{handle}",
+      "request": null,
+      "response": "identity.HandleLookupResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/handles/{handle}/available",
+      "request": null,
+      "response": "identity.HandleAvailabilityResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/handles/batch",
+      "request": "identity.BatchLookupRequest",
+      "response": "identity.BatchLookupResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/devices",
+      "request": null,
+      "response": "identity.DevicesResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/devices",
+      "request": "identity.RegisterDeviceRequest",
+      "response": "identity.DeviceItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/devices/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/{account_id}/devices",
+      "request": null,
+      "response": "identity.PublicDevicesResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/devices/me/prekeys",
+      "request": "identity.UploadPrekeysRequest",
+      "response": "identity.UploadPrekeysResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/devices/me/prekeys/status",
+      "request": null,
+      "response": "identity.PrekeyStatusResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/accounts/{account_id}/devices/{device_number}/bundle",
+      "request": null,
+      "response": "identity.PrekeyBundleResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/security/events",
+      "request": null,
+      "response": "identity.SecurityEventsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/push/vapid",
+      "request": null,
+      "response": "identity.VapidResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/push/subscribe",
+      "request": "identity.SubscribeRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/push/subscribe",
+      "request": "identity.UnsubscribeRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/webrtc/ice-servers",
+      "request": null,
+      "response": "community.IceServersResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/conversations",
+      "request": null,
+      "response": "chat.ConversationListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/direct",
+      "request": "chat.CreateDirectRequest",
+      "response": "chat.CreateDirectResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{id}",
+      "request": null,
+      "response": "chat.ConversationDetailResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{id}/leave",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{id}/archive",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/conversations/{id}/archive",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{id}/mute",
+      "request": "chat.MuteRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/conversations/{id}/mute",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{id}/envelopes",
+      "request": null,
+      "response": "chat.EnvelopeHistoryResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/conversations/{id}/notification-level",
+      "request": "chat.NotificationLevelRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/saved",
+      "request": null,
+      "response": "chat.SavedConversationResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/saved/messages",
+      "request": null,
+      "response": "chat.SavedHistoryResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{id}/pinned",
+      "request": "chat.PinRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{id}/pinned",
+      "request": null,
+      "response": "chat.PinnedListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/conversations/{id}/pinned/{message_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{id}/read",
+      "request": "chat.MarkReadRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{id}/reads",
+      "request": null,
+      "response": "chat.ReadStateListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{id}/polls",
+      "request": null,
+      "response": "chat.PollListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{id}/polls",
+      "request": "chat.CreatePollRequest",
+      "response": "chat.PollItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/polls/{id}",
+      "request": null,
+      "response": "chat.PollItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/polls/{id}/vote",
+      "request": "chat.VoteRequest",
+      "response": "chat.PollItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/polls/{id}/stop",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/polls/{id}/options",
+      "request": "chat.AddPollOptionRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/polls/{id}/options/{option_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/polls/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/conversations/{id}/invites",
+      "request": null,
+      "response": "chat.InviteListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/conversations/{id}/invites",
+      "request": "chat.InviteCreateRequest",
+      "response": "chat.InviteItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/invites/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/invites/join/{token}",
+      "request": null,
+      "response": "chat.JoinInviteResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/folders",
+      "request": null,
+      "response": "chat.FolderListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/folders",
+      "request": "chat.CreateFolderRequest",
+      "response": "chat.FolderItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/folders/{id}",
+      "request": "chat.UpdateFolderRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/folders/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/folders/{id}/items",
+      "request": "chat.AddFolderItemRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/folders/{id}/items/{conversation_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/scheduled",
+      "request": null,
+      "response": "chat.ScheduledListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/scheduled/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/calls",
+      "request": "chat.RecordCallRequest",
+      "response": "chat.CallRecordItem",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/calls",
+      "request": null,
+      "response": "chat.CallListResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/calls/clear",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/calls/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/search",
+      "request": null,
+      "response": "chat.SearchResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups",
+      "request": "community.CreateGroupRequest",
+      "response": "community.GroupResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/groups/public",
+      "request": null,
+      "response": "community.PublicGroupsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/join",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/groups/by-handle/{handle}",
+      "request": null,
+      "response": "community.GroupByHandleResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}",
+      "request": null,
+      "response": "community.GroupDetail",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/groups/{id}",
+      "request": "community.UpdateGroupRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/groups/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}/members",
+      "request": null,
+      "response": "community.GroupMembersResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/members",
+      "request": "community.AddGroupMemberRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/groups/{id}/members/{account_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/groups/{id}/members/{account_id}/tag",
+      "request": "community.SetGroupTagRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/groups/{id}/members/{account_id}/tag",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/groups/{id}/bans",
+      "request": null,
+      "response": "community.GroupBansResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/bans",
+      "request": "community.BanGroupMemberRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/groups/{id}/bans/{account_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/members/role",
+      "request": "community.SetGroupRoleRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/members/mute",
+      "request": "community.MuteGroupMemberRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/profile",
+      "request": "community.SetGroupProfileRequest",
+      "response": "community.GroupProfileResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/owner",
+      "request": "community.TransferGroupOwnerRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels",
+      "request": "community.CreateChannelRequest",
+      "response": "community.ChannelResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/public",
+      "request": null,
+      "response": "community.PublicChannelsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/by-handle/{handle}",
+      "request": null,
+      "response": "community.ChannelByHandleResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/{id}",
+      "request": null,
+      "response": "community.ChannelDetail",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/channels/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/{id}/members",
+      "request": null,
+      "response": "community.ChannelMembersResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/members/role",
+      "request": "community.SetChannelRoleRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/members/remove",
+      "request": "community.RemoveChannelMemberRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/linked-group",
+      "request": "community.SetLinkedGroupRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/public",
+      "request": "community.SetChannelPublicRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/owner",
+      "request": "community.TransferChannelOwnerRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/{id}/analytics",
+      "request": null,
+      "response": "community.ChannelAnalyticsResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/profile",
+      "request": "community.SetChannelProfileRequest",
+      "response": "community.ChannelProfileResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/bots",
+      "request": "community.AddChannelBotRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/{id}/can-publish",
+      "request": null,
+      "response": "community.CanPublishResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/subscribe",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/channels/{id}/subscribe",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/{id}/posts",
+      "request": null,
+      "response": "community.ChannelPostsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/posts",
+      "request": "community.PublishChannelPostRequest",
+      "response": "community.ChannelPost",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channel-posts/{post_id}/pin",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/channel-posts/{post_id}/pin",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channels/{id}/pinned",
+      "request": null,
+      "response": "community.ChannelPostsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channel-posts/{post_id}",
+      "request": null,
+      "response": "community.ChannelPost",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PATCH",
+      "path": "/channel-posts/{post_id}",
+      "request": "community.EditChannelPostRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/channel-posts/{post_id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channel-posts/{post_id}/reactions",
+      "request": null,
+      "response": "community.ChannelPostReactionsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channel-posts/{post_id}/reactions",
+      "request": "community.SetChannelPostReactionRequest",
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/channel-posts/{post_id}/reactions",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/channel-posts/{post_id}/discussion",
+      "request": null,
+      "response": "community.ChannelPostDiscussion",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/bots",
+      "request": null,
+      "response": "community.CreateBotResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/bots",
+      "request": null,
+      "response": "community.BotsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/bots/{id}/profile",
+      "request": "community.SetBotProfileRequest",
+      "response": "community.BotProfileResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/bots/{id}/rotate-token",
+      "request": null,
+      "response": "community.RotateBotTokenResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/bots/{id}",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/user/bots",
+      "request": null,
+      "response": "community.OwnedBotsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/bots/{id}/info",
+      "request": null,
+      "response": "community.BotPublicInfo",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/bots/{id}/messages",
+      "request": null,
+      "response": "community.BotMessagesResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/bots/{id}/messages",
+      "request": "community.SendToBotRequest",
+      "response": "community.BotMessage",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/bots/{id}/callback",
+      "request": "community.BotCallbackRequest",
+      "response": "community.BotCallbackResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/discover/profile",
+      "request": null,
+      "response": "community.MyDiscoverProfile",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "PUT",
+      "path": "/discover/profile",
+      "request": "community.UpsertDiscoverProfileRequest",
+      "response": "community.MyDiscoverProfile",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "DELETE",
+      "path": "/discover/profile",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/discover",
+      "request": null,
+      "response": "community.DiscoverCardsResponse",
+      "responseShape": "items",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/discover/{account_id}",
+      "request": null,
+      "response": "community.DiscoverProfile",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/attachments/init",
+      "request": "community.InitAttachmentRequest",
+      "response": "community.InitAttachmentResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/attachments/recommend",
+      "request": "community.RecommendAttachmentRequest",
+      "response": "community.RecommendAttachmentResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/attachments/{id}/finalize",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/attachments/{id}/claim",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/attachments/{id}/release",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "GET",
+      "path": "/attachments/{id}",
+      "request": null,
+      "response": "community.AttachmentDownloadResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/avatars/me/uploads",
+      "request": "identity.AvatarUploadInitRequest",
+      "response": "identity.AvatarUploadInitResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/avatars/me/uploads/{id}/finalize",
+      "request": null,
+      "response": "identity.AvatarUrlResponse",
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/avatars/me",
+      "request": null,
+      "response": "identity.AvatarUrlResponse",
+      "responseShape": "object",
+      "rawRequest": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/avatars/me",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/groups/{id}/avatar",
+      "request": null,
+      "response": "identity.AvatarUrlResponse",
+      "responseShape": "object",
+      "rawRequest": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/groups/{id}/avatar",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    },
+    {
+      "method": "POST",
+      "path": "/channels/{id}/avatar",
+      "request": null,
+      "response": "identity.AvatarUrlResponse",
+      "responseShape": "object",
+      "rawRequest": true
+    },
+    {
+      "method": "DELETE",
+      "path": "/channels/{id}/avatar",
+      "request": null,
+      "response": null,
+      "responseShape": "object",
+      "rawRequest": false
+    }
+  ]
+}

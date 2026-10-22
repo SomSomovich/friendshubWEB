@@ -10,6 +10,7 @@ import packageJson from '../package.json'
 export const APP_VERSION: string = packageJson.version
 
 export const REPOSITORY_URL = 'https://github.com/SomSomovich/friendshubWEB'
+export const NATIVE_CLIENT_RELEASES_URL = 'https://github.com/SomSomovich/friendshub-apps/releases'
 
 /** The crypto module is built from its own repository; see WASM_API.txt. */
 export const CRYPTO_MODULE_URL = 'https://github.com/SomSomovich/friendshub-wasm'

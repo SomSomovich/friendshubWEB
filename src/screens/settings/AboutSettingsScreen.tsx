@@ -9,7 +9,7 @@ import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { useActionReporter } from '../../hooks/useActionReporter'
 import { useActiveAccount } from '../../hooks/useActiveAccount'
 import { useCopy } from '../../hooks/useCopy'
-import { APP_VERSION, CRYPTO_MODULE_URL, REPOSITORY_URL } from '../../version'
+import { APP_VERSION, CRYPTO_MODULE_URL, NATIVE_CLIENT_RELEASES_URL, REPOSITORY_URL } from '../../version'
 import { SettingsSectionScreen } from './SettingsSectionScreen'
 
 /** What the app is, where its source lives, and the way out. */
@@ -76,6 +76,18 @@ export function AboutSettingsScreen() {
             className="flex items-center gap-1.5 text-sm font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             GitHub
+            <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        </SettingsRow>
+
+        <SettingsRow label={t('settings.about.nativeClient')} description={t('settings.about.nativeClientHint')}>
+          <a
+            href={NATIVE_CLIENT_RELEASES_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 text-sm font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {t('settings.about.nativeClientReleases')}
             <ExternalLink className="size-3.5" aria-hidden />
           </a>
         </SettingsRow>

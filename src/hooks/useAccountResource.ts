@@ -14,13 +14,13 @@ export type AccountResourceOptions = {
 
 /** Remote panels never display another account's data while a new read is pending. */
 export function useAccountResource<T>(
-  account: Account,
+  account: Account | null,
   load: (account: Account) => Promise<T>,
   resourceId = '',
   options: AccountResourceOptions = {},
 ) {
-  const key = `${account.id}:${account.sessionToken}:${resourceId}`
-  const cacheKey = `resource-cache:${account.id}:${load.name || 'resource'}:${resourceId}`
+  const key = account === null ? `no-account:${resourceId}` : `${account.id}:${account.sessionToken}:${resourceId}`
+  const cacheKey = account === null ? null : `resource-cache:${account.id}:${load.name || 'resource'}:${resourceId}`
   const staleWhileRevalidate = options.staleWhileRevalidate ?? true
   const clearCacheOnNotFound = options.clearCacheOnNotFound ?? true
   const [result, setResult] = useState<{
@@ -32,6 +32,8 @@ export function useAccountResource<T>(
   const [revision, setRevision] = useState(0)
 
   useEffect(() => {
+    if (account === null || cacheKey === null) return
+
     let cancelled = false
     let remoteSettled = false
     const unsubscribe = subscribeRestCacheUpdates(account.sessionToken, () => {
@@ -105,9 +107,11 @@ export function useAccountResource<T>(
 
   const replace = useCallback((data: T) => {
     setResult({ key, data, error: null, notFound: false })
-    void setSetting(cacheKey, JSON.stringify(data)).catch((cause: unknown) => {
-      console.warn('[cache] a resource could not be saved', cause)
-    })
+    if (cacheKey !== null) {
+      void setSetting(cacheKey, JSON.stringify(data)).catch((cause: unknown) => {
+        console.warn('[cache] a resource could not be saved', cause)
+      })
+    }
     setRevision((value) => value + 1)
   }, [cacheKey, key])
 

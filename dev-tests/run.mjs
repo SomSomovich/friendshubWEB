@@ -23,6 +23,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { delimiter, dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { fh } from '../src/api/proto/rest.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const projectRoot = resolve(here, '..')
@@ -437,6 +438,26 @@ function captureEdge(browser, url, label, extraArgs = [], profileDir = PROFILE_D
 const HARNESS_GROUP_TITLE = 'Harness group'
 /** The channel the channel-settings capture opens; made the same way. */
 const HARNESS_CHANNEL_TITLE = 'Harness channel'
+const PROTOBUF_MEDIA_TYPE = 'application/x-protobuf'
+const protobufDefaults = { defaults: true, arrays: true, objects: true, longs: Number }
+
+async function firstPartyRequest(url, { method = 'GET', headers = {}, requestType = null, request = undefined, responseType, responseShape = 'object' }) {
+  const requestHeaders = new Headers(headers)
+  requestHeaders.set('Accept', PROTOBUF_MEDIA_TYPE)
+  let body
+  if (requestType !== null) {
+    requestHeaders.set('Content-Type', PROTOBUF_MEDIA_TYPE)
+    body = requestType.encode(request ?? {}).finish()
+  }
+  const response = await fetch(url, { method, headers: requestHeaders, ...(body === undefined ? {} : { body }) })
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (!response.ok) {
+    throw new Error(`First-party protobuf request failed: ${method} ${url} (${response.status})`)
+  }
+  if (responseType === null) return undefined
+  const decoded = responseType.toObject(responseType.decode(bytes), protobufDefaults)
+  return responseShape === 'items' ? decoded.items : decoded
+}
 
 /**
  * What the signed-in captures need about the smoke account: a conversation to
@@ -466,26 +487,28 @@ async function resolveHarnessTargets(origin, account) {
   }
 
   try {
-    const login = await fetch(`${origin}/api/v1/login`, {
+    const session = await firstPartyRequest(`${origin}/api/v1/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        fh_number: account.fhNumber,
-        password: account.password,
-        device_number: deviceNumber,
-      }),
+      requestType: fh.rest.identity.LoginRequest,
+      request: { fhNumber: account.fhNumber, password: account.password, deviceNumber },
+      responseType: fh.rest.identity.LoginResponse,
     })
-    const session = await login.json()
-    if (typeof session.session_token !== 'string') {
+    if (typeof session.sessionToken !== 'string') {
       console.warn('[harness] the account could not be signed in for the signed-in captures')
       return nothing
     }
 
-    const authorized = { ...headers, Authorization: `Bearer ${session.session_token}` }
-    const conversations = await fetch(`${origin}/api/v1/conversations`, { headers: authorized })
-      .then((response) => response.json())
-    const contacts = await fetch(`${origin}/api/v1/contacts`, { headers: authorized })
-      .then((response) => response.json())
+    const authorized = { ...headers, Authorization: `Bearer ${session.sessionToken}` }
+    const conversations = await firstPartyRequest(`${origin}/api/v1/conversations`, {
+      headers: authorized,
+      responseType: fh.rest.chat.ConversationListResponse,
+      responseShape: 'items',
+    })
+    const contacts = await firstPartyRequest(`${origin}/api/v1/contacts`, {
+      headers: authorized,
+      responseType: fh.rest.identity.ContactsResponse,
+      responseShape: 'items',
+    })
 
     const contact = contacts.at(0)
     const group = await resolveHarnessGroup(origin, authorized, conversations)
@@ -501,7 +524,7 @@ async function resolveHarnessTargets(origin, account) {
         conversations.find((entry) => entry.kind === 'direct')?.id ??
         conversations.find((entry) => entry.kind !== 'saved')?.id ??
         null,
-      contactFhNumber: contact?.fh_number ?? null,
+      contactFhNumber: contact?.fhNumber ?? null,
       contactName: contact?.username ?? null,
       groupId: group?.id ?? null,
       groupTitle: group?.title ?? null,
@@ -530,22 +553,19 @@ async function resolveHarnessGroup(origin, authorized, conversations) {
     return { id: existing.id, title: existing.title }
   }
 
-  const created = await fetch(`${origin}/api/v1/groups`, {
+  const created = await firstPartyRequest(`${origin}/api/v1/groups`, {
     method: 'POST',
-    headers: { ...authorized, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      title: HARNESS_GROUP_TITLE,
-      member_ids: [],
-      is_public: false,
-      description: null,
-    }),
-  }).then((response) => response.json())
+    headers: authorized,
+    requestType: fh.rest.community.CreateGroupRequest,
+    request: { title: HARNESS_GROUP_TITLE, memberIds: [], isPublic: false },
+    responseType: fh.rest.community.GroupResponse,
+  })
 
-  if (typeof created.conversation_id !== 'string') {
+  if (typeof created.conversationId !== 'string') {
     console.warn('[harness] the harness group could not be created', created)
     return null
   }
-  return { id: created.conversation_id, title: HARNESS_GROUP_TITLE }
+  return { id: created.conversationId, title: HARNESS_GROUP_TITLE }
 }
 
 /**
@@ -563,17 +583,19 @@ async function resolveHarnessChannel(origin, authorized, conversations) {
     return { id: existing.id, title: existing.title }
   }
 
-  const created = await fetch(`${origin}/api/v1/channels`, {
+  const created = await firstPartyRequest(`${origin}/api/v1/channels`, {
     method: 'POST',
-    headers: { ...authorized, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: HARNESS_CHANNEL_TITLE, description: null, is_public: false }),
-  }).then((response) => response.json())
+    headers: authorized,
+    requestType: fh.rest.community.CreateChannelRequest,
+    request: { title: HARNESS_CHANNEL_TITLE, isPublic: false },
+    responseType: fh.rest.community.ChannelResponse,
+  })
 
-  if (typeof created.conversation_id !== 'string') {
+  if (typeof created.conversationId !== 'string') {
     console.warn('[harness] the harness channel could not be created', created)
     return null
   }
-  return { id: created.conversation_id, title: HARNESS_CHANNEL_TITLE }
+  return { id: created.conversationId, title: HARNESS_CHANNEL_TITLE }
 }
 
 /**
@@ -585,11 +607,13 @@ async function resolveHarnessChannel(origin, authorized, conversations) {
  * with the group it points at.
  */
 async function createHarnessInvite(origin, authorized, groupId) {
-  const invite = await fetch(`${origin}/api/v1/conversations/${groupId}/invites`, {
+  const invite = await firstPartyRequest(`${origin}/api/v1/conversations/${groupId}/invites`, {
     method: 'POST',
-    headers: { ...authorized, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ kind: 'permanent' }),
-  }).then((response) => response.json())
+    headers: authorized,
+    requestType: fh.rest.chat.InviteCreateRequest,
+    request: { kind: 'permanent' },
+    responseType: fh.rest.chat.InviteItem,
+  })
 
   if (typeof invite.token !== 'string') {
     console.warn('[harness] no invite for the harness group could be made', invite)

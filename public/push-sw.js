@@ -9,6 +9,13 @@
  * module, and importScripts() is only available in one.
  */
 
+// Earlier releases put authenticated conversation avatars in this shared
+// runtime cache. The current worker no longer reads it; delete it on activation
+// so those account-scoped responses cannot survive the upgrade in Cache Storage.
+self.addEventListener('activate', (event) => {
+  event.waitUntil(self.caches.delete('friendshub-avatars-v1'))
+})
+
 /**
  * A push is a wake-up and carries nothing else.
  *
