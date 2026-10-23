@@ -2,7 +2,7 @@ import { getConversation } from '../api/conversations'
 import type { MessageRecord } from '../storage/db'
 import type { Account, Envelope } from '../types'
 import { nowSeconds } from '../utils/time'
-import { requireActiveClient } from '../ws/activeClient'
+import { requireActiveClientForAccount } from '../ws/activeClient'
 import {
   ENVELOPE_TYPE_DELETE,
   ENVELOPE_TYPE_EDIT,
@@ -70,12 +70,12 @@ export async function sendMessageAction(
 
   // Nobody else got it, so the edit, deletion or reaction happened only here.
   // Saying so beats a silent success, and the server's message says why.
-  if (deliveredToOthers === 0 && cause !== null) {
-    throw cause
+  if (deliveredToOthers === 0) {
+    throw cause ?? new Error('[crypto] message action has no active recipient devices')
   }
 
   if (envelopes.length > 0) {
-    await requireActiveClient().uploadEnvelopes(envelopes)
+    await requireActiveClientForAccount(account.id).uploadEnvelopes(envelopes)
   }
   await persistSnapshot(account.id)
 

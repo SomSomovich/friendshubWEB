@@ -475,65 +475,47 @@ async function firstPartyRequest(url, { method = 'GET', headers = {}, requestTyp
 async function resolveHarnessTargets(origin, account) {
   const deviceNumber = account.deviceNumber ?? 1
   const headers = { 'X-Device-Number': String(deviceNumber) }
-  const nothing = {
-    conversationId: null,
-    contactFhNumber: null,
-    contactName: null,
-    groupId: null,
-    groupTitle: null,
-    channelId: null,
-    channelTitle: null,
-    inviteToken: null,
+  const session = await firstPartyRequest(`${origin}/api/v1/login`, {
+    method: 'POST',
+    requestType: fh.rest.identity.LoginRequest,
+    request: { fhNumber: account.fhNumber, password: account.password, deviceNumber },
+    responseType: fh.rest.identity.LoginResponse,
+  })
+  if (typeof session.sessionToken !== 'string') {
+    throw new Error('[harness] the smoke account could not be signed in for the signed-in captures')
   }
 
-  try {
-    const session = await firstPartyRequest(`${origin}/api/v1/login`, {
-      method: 'POST',
-      requestType: fh.rest.identity.LoginRequest,
-      request: { fhNumber: account.fhNumber, password: account.password, deviceNumber },
-      responseType: fh.rest.identity.LoginResponse,
-    })
-    if (typeof session.sessionToken !== 'string') {
-      console.warn('[harness] the account could not be signed in for the signed-in captures')
-      return nothing
-    }
+  const authorized = { ...headers, Authorization: `Bearer ${session.sessionToken}` }
+  const conversations = await firstPartyRequest(`${origin}/api/v1/conversations`, {
+    headers: authorized,
+    responseType: fh.rest.chat.ConversationListResponse,
+    responseShape: 'items',
+  })
+  const contacts = await firstPartyRequest(`${origin}/api/v1/contacts`, {
+    headers: authorized,
+    responseType: fh.rest.identity.ContactsResponse,
+    responseShape: 'items',
+  })
 
-    const authorized = { ...headers, Authorization: `Bearer ${session.sessionToken}` }
-    const conversations = await firstPartyRequest(`${origin}/api/v1/conversations`, {
-      headers: authorized,
-      responseType: fh.rest.chat.ConversationListResponse,
-      responseShape: 'items',
-    })
-    const contacts = await firstPartyRequest(`${origin}/api/v1/contacts`, {
-      headers: authorized,
-      responseType: fh.rest.identity.ContactsResponse,
-      responseShape: 'items',
-    })
-
-    const contact = contacts.at(0)
-    const group = await resolveHarnessGroup(origin, authorized, conversations)
-    const channel = await resolveHarnessChannel(origin, authorized, conversations)
-    const inviteToken =
-      group === null ? null : await createHarnessInvite(origin, authorized, group.id)
-    return {
-      inviteToken,
-      // A direct conversation, not merely the first one that is not Saved: the
-      // chat captures expect the peer's name, and the group made below would
-      // otherwise sort above it and be opened instead.
-      conversationId:
-        conversations.find((entry) => entry.kind === 'direct')?.id ??
-        conversations.find((entry) => entry.kind !== 'saved')?.id ??
-        null,
-      contactFhNumber: contact?.fhNumber ?? null,
-      contactName: contact?.username ?? null,
-      groupId: group?.id ?? null,
-      groupTitle: group?.title ?? null,
-      channelId: channel?.id ?? null,
-      channelTitle: channel?.title ?? null,
-    }
-  } catch (error) {
-    console.warn('[harness] could not pick a conversation to open', error)
-    return nothing
+  const contact = contacts.at(0)
+  const group = await resolveHarnessGroup(origin, authorized, conversations)
+  const channel = await resolveHarnessChannel(origin, authorized, conversations)
+  const inviteToken = await createHarnessInvite(origin, authorized, group.id)
+  return {
+    inviteToken,
+    // A direct conversation, not merely the first one that is not Saved: the
+    // chat captures expect the peer's name, and the group made below would
+    // otherwise sort above it and be opened instead.
+    conversationId:
+      conversations.find((entry) => entry.kind === 'direct')?.id ??
+      conversations.find((entry) => entry.kind !== 'saved')?.id ??
+      null,
+    contactFhNumber: contact?.fhNumber ?? null,
+    contactName: contact?.username ?? null,
+    groupId: group.id,
+    groupTitle: group.title,
+    channelId: channel.id,
+    channelTitle: channel.title,
   }
 }
 
@@ -562,8 +544,7 @@ async function resolveHarnessGroup(origin, authorized, conversations) {
   })
 
   if (typeof created.conversationId !== 'string') {
-    console.warn('[harness] the harness group could not be created', created)
-    return null
+    throw new Error(`[harness] the harness group response did not include a conversation id: ${JSON.stringify(created)}`)
   }
   return { id: created.conversationId, title: HARNESS_GROUP_TITLE }
 }
@@ -592,8 +573,7 @@ async function resolveHarnessChannel(origin, authorized, conversations) {
   })
 
   if (typeof created.conversationId !== 'string') {
-    console.warn('[harness] the harness channel could not be created', created)
-    return null
+    throw new Error(`[harness] the harness channel response did not include a conversation id: ${JSON.stringify(created)}`)
   }
   return { id: created.conversationId, title: HARNESS_CHANNEL_TITLE }
 }
@@ -616,8 +596,7 @@ async function createHarnessInvite(origin, authorized, groupId) {
   })
 
   if (typeof invite.token !== 'string') {
-    console.warn('[harness] no invite for the harness group could be made', invite)
-    return null
+    throw new Error(`[harness] the harness invite response did not include a token: ${JSON.stringify(invite)}`)
   }
   return invite.token
 }
@@ -765,7 +744,23 @@ VITE_WS_URL=ws://127.0.0.1:${UI_PORT}/ws
     const origin = `http://127.0.0.1:${UI_PORT}`
     await waitForHttp(origin)
 
-    const targets = await resolveHarnessTargets(origin, smokeAccount)
+    let targets
+    try {
+      targets = await resolveHarnessTargets(origin, smokeAccount)
+    } catch (error) {
+      failures += 1
+      console.error('[harness] signed-in capture targets could not be resolved', error)
+      targets = {
+        conversationId: null,
+        contactFhNumber: null,
+        contactName: null,
+        groupId: null,
+        groupTitle: null,
+        channelId: null,
+        channelTitle: null,
+        inviteToken: null,
+      }
+    }
     const chatId = targets.conversationId
     // Signed in, with a couple of days of local history already stored, so the
     // transcript, its separators and the pinned banner have something to render.
@@ -1534,6 +1529,10 @@ VITE_WS_URL=ws://127.0.0.1:${UI_PORT}/ws
 
     const only = process.argv[3]
     const selected = captures.filter((capture) => only === undefined || capture.label.includes(only))
+    if (only !== undefined && selected.length === 0) {
+      console.error(`[harness] no UI captures match filter "${only}"`)
+      failures += 1
+    }
 
     for (const capture of selected) {
       const screenshotPath = join(here, '.tmp', `${capture.label}.png`)
@@ -1587,6 +1586,10 @@ VITE_WS_URL=ws://127.0.0.1:${UI_PORT}/ws
       await writeFile(join(here, '.tmp', `${capture.label}.html`), result.dom)
 
       console.log(`--- ${capture.label} ---${result.ready ? '' : ' (screen never became ready)'}`)
+      if (!result.ready) {
+        console.log(`  FAIL readiness predicate timed out: ${capture.ready}`)
+        failures += 1
+      }
       for (const expected of capture.expect) {
         const passed = result.dom.includes(expected)
         console.log(`  ${passed ? 'PASS' : 'FAIL'} contains "${expected}"`)

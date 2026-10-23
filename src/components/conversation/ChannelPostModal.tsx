@@ -19,9 +19,15 @@ export function ChannelPostModal({ account, post, onClose }: { account: Account;
     const [detail, reactions] = await Promise.all([getChannelPost(current, post.id), listPostReactions(current, post.id)])
     return { detail, reactions }
   }, [post.id])
-  const data = useAccountResource(account, load, post.id)
+  const data = useAccountResource(account, load, post.id, { cacheScope: 'channel-post-detail-and-reactions' })
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
+  const reactionPageKey = JSON.stringify(data.data?.reactions.map((reaction) => [
+    reaction.actorType,
+    reaction.actorId,
+    reaction.emoji,
+    reaction.createdAt,
+  ]) ?? [])
   async function react(emoji: string | null): Promise<void> {
     if (lock.current) return
     lock.current = true; setBusy(true)
@@ -41,7 +47,7 @@ export function ChannelPostModal({ account, post, onClose }: { account: Account;
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => { void react(null) }}>{t('channelFeed.removeReaction')}</Button>
       </div>
       {data.error ? <PanelError message={data.error} onRetry={data.reload} /> : data.data === null ? <PanelSkeleton /> : <>
-        <ReactionPages account={account} postId={post.id} firstPage={data.data.reactions} />
+        <ReactionPages key={reactionPageKey} account={account} postId={post.id} firstPage={data.data.reactions} />
       </>}
     </div>
   </Modal>
@@ -59,7 +65,7 @@ function ReactionPages({ account, postId, firstPage }: { account: Account; postI
   useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const names = useSenderNames(account, rows.filter((row) => row.actorType === 'account').map((row) => row.actorId), rows.length)
   async function more(): Promise<void> {
-    if (lock.current || !last || !hasOlder) return
+    if (!active.current || lock.current || !last || !hasOlder) return
     lock.current = true; setBusy(true)
     try {
       const page = await listPostReactions(account, postId, { beforeCreatedAt: last.createdAt, beforeActorId: last.actorId })
@@ -69,7 +75,10 @@ function ReactionPages({ account, postId, firstPage }: { account: Account; postI
       setLast(page.at(-1)); setHasOlder(page.length >= REACTIONS_PAGE_SIZE); setError(null)
     } catch (cause) {
       if (active.current) setError(cause instanceof Error ? cause.message : String(cause))
-    } finally { lock.current = false; if (active.current) setBusy(false) }
+    } finally {
+      lock.current = false
+      if (active.current) setBusy(false)
+    }
   }
   return <>
     {rows.length === 0 ? <p className="text-sm text-fg-muted">{t('channelFeed.noReactions')}</p> : null}

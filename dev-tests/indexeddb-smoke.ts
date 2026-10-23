@@ -48,6 +48,21 @@ const CONV_A3 = 'conv-a3'
 const CONV_B1 = 'conv-b1'
 const SETTING_KEY = 'smoke.cursor'
 const SETTING_VALUE = 'cursor-42'
+const EXPECTED_OBJECT_STORES = [
+  'accounts',
+  'attachments',
+  'conversations',
+  'crypto_state',
+  'devices_cache',
+  'history_progress',
+  'local_pinned',
+  'media_cache',
+  'messages',
+  'pinned',
+  'poll_metadata',
+  'poll_option_texts',
+  'settings',
+]
 
 const checks: Check[] = []
 
@@ -208,16 +223,7 @@ async function runWriteChecks(): Promise<void> {
   const storeNames = [...database.objectStoreNames].sort()
   check(
     'schema creates every object store',
-    sameList(storeNames, [
-      'accounts',
-      'attachments',
-      'conversations',
-      'crypto_state',
-      'devices_cache',
-      'messages',
-      'pinned',
-      'settings',
-    ]),
+    sameList(storeNames, EXPECTED_OBJECT_STORES),
     storeNames.join(','),
   )
 
@@ -592,6 +598,8 @@ async function runWriteChecks(): Promise<void> {
   )
 
   // --- purge ---
+  await database.put('history_progress', { accountId: ACCOUNT_A, envelopeId: 'history-a' })
+  await database.put('history_progress', { accountId: ACCOUNT_B, envelopeId: 'history-b' })
   await purgeAccount(ACCOUNT_A)
   check('purge removes the account record', (await getAccount(ACCOUNT_A)) === null)
   check('purge removes its conversations', (await listConversations(ACCOUNT_A)).length === 0)
@@ -600,13 +608,19 @@ async function runWriteChecks(): Promise<void> {
   check('purge removes its pins', (await listPinned(ACCOUNT_A, CONV_A1)).length === 0)
   check('purge removes its device cache', (await getCachedDevices(ACCOUNT_A, 'peer-1')) === null)
   check('purge removes its attachments', (await getAttachment(ACCOUNT_A, 'att-1')) === null)
+  check('purge removes its HTTP history progress', (await database.get('history_progress', [ACCOUNT_A, 'history-a'])) === undefined)
+  check('purge leaves other-account HTTP history progress alone', (await database.get('history_progress', [ACCOUNT_B, 'history-b'])) !== undefined)
   check('purge leaves the other account alone', (await listAccounts()).length === 1)
   check('and leaves its data alone', (await getMessage(ACCOUNT_B, 'eb1')) !== null)
 }
 
 async function runVerifyChecks(): Promise<void> {
   const database = await openDatabase()
-  check('the database survives a page load', [...database.objectStoreNames].length === 8)
+  check(
+    'the database schema survives a page load',
+    sameList([...database.objectStoreNames].sort(), EXPECTED_OBJECT_STORES),
+    [...database.objectStoreNames].join(','),
+  )
   check('the purged account stayed purged', (await getAccount(ACCOUNT_A)) === null)
   check('its conversations stayed gone', (await listConversations(ACCOUNT_A)).length === 0)
   check('its crypto state stayed gone', (await loadSnapshot(ACCOUNT_A)) === null)

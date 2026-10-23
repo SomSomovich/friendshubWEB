@@ -34,11 +34,20 @@ export type ChatSearch = {
 /** A finished search, tagged with the text it was run for. */
 type SearchResult = {
   needle: string
+  revision: number
   results: MessageRecord[]
   index: number
 }
 
-const NO_RESULT: SearchResult = { needle: '', results: [], index: -1 }
+const NO_RESULT: SearchResult = { needle: '', revision: -1, results: [], index: -1 }
+
+export function searchResultMatches(result: Pick<SearchResult, 'needle' | 'revision'>, needle: string, revision: number): boolean {
+  return result.needle === needle && result.revision === revision
+}
+
+export function visibleSearchResult(result: SearchResult, needle: string, revision: number): SearchResult {
+  return searchResultMatches(result, needle, revision) ? result : NO_RESULT
+}
 
 export function useChatSearch(
   account: Account,
@@ -57,8 +66,8 @@ export function useChatSearch(
   // The stored answer belongs to the text it was searched for. Anything else is
   // still being looked up, which is also what `searching` means — so neither
   // needs its own piece of state, and a cleared query can never show old hits.
-  const settled = state.needle === needle ? state : NO_RESULT
-  const searching = needle.length > 0 && state.needle !== needle
+  const settled = visibleSearchResult(state, needle, messagesVersion)
+  const searching = needle.length > 0 && !searchResultMatches(state, needle, messagesVersion)
 
   useEffect(() => {
     if (!active || needle.length === 0) {
@@ -70,13 +79,13 @@ export function useChatSearch(
       void searchMessages(account.id, conversationId, needle, MAX_RESULTS)
         .then((results) => {
           if (!cancelled) {
-            setState({ needle, results, index: results.length > 0 ? 0 : -1 })
+            setState({ needle, revision: messagesVersion, results, index: results.length > 0 ? 0 : -1 })
           }
         })
         .catch((error: unknown) => {
           console.error('[chat] the search failed', error)
           if (!cancelled) {
-            setState({ needle, results: [], index: -1 })
+            setState({ needle, revision: messagesVersion, results: [], index: -1 })
           }
         })
     }, DEBOUNCE_MS)

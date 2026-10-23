@@ -36,14 +36,29 @@ export function historyChunks(transferId: string, conversationId: string, itemKi
 
 type Assembly = { count: number; parts: Map<number, Uint8Array>; size: number; updatedAt: number }
 const assemblies = new Map<string, Assembly>()
+function assemblyKey(accountId: string, sourceDevice: number, chunk: HistoryChunk): string {
+  return `${accountId}:${sourceDevice}:${chunk.transfer_id}:${chunk.conversation_id}:${chunk.item_kind}:${chunk.item_id}`
+}
+
 export function clearHistoryFragments(accountId: string): void {
   for (const key of assemblies.keys()) if (key.startsWith(`${accountId}:`)) assemblies.delete(key)
 }
+
+/** Releases a completed item only after its caller has committed it locally. */
+export function acknowledgeHistoryItem(accountId: string, sourceDevice: number, chunk: HistoryChunk): void {
+  assemblies.delete(assemblyKey(accountId, sourceDevice, chunk))
+}
+
+/** Releases a completed assembly rejected by deterministic item validation. */
+export function discardHistoryItem(accountId: string, sourceDevice: number, chunk: HistoryChunk): void {
+  assemblies.delete(assemblyKey(accountId, sourceDevice, chunk))
+}
+
 /** Incomplete items stay in memory; completed records are durably imported before ACK. */
 export function assembleHistoryChunk(accountId: string, sourceDevice: number, chunk: HistoryChunk): unknown | undefined {
   const now = Date.now()
   for (const [key, value] of assemblies) if (now - value.updatedAt > 10 * 60_000) assemblies.delete(key)
-  const key = `${accountId}:${sourceDevice}:${chunk.transfer_id}:${chunk.conversation_id}:${chunk.item_kind}:${chunk.item_id}`
+  const key = assemblyKey(accountId, sourceDevice, chunk)
   const assembly = assemblies.get(key) ?? { count: chunk.part_count, parts: new Map(), size: 0, updatedAt: now }
   if (assembly.count !== chunk.part_count) throw new Error('inconsistent history fragment count')
   if (!assemblies.has(key) && assemblies.size >= 32) throw new Error('too many incomplete history items')
@@ -64,6 +79,15 @@ export function assembleHistoryChunk(accountId: string, sourceDevice: number, ch
     combined.set(bytes, offset)
     offset += bytes.length
   }
-  assemblies.delete(key)
-  return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(combined))
+  try {
+    const item: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(combined))
+    if (!isRecord(item)) throw new Error('invalid history item')
+    return item
+  } catch (error) {
+    // A malformed completed payload can never become valid on redelivery. Drop
+    // only this terminally invalid assembly; valid items remain until ACK so a
+    // transient IndexedDB failure can retry the same complete payload.
+    assemblies.delete(key)
+    throw error
+  }
 }

@@ -36,6 +36,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture }: CameraCaptureD
   const pressingRef = useRef(false)
   const startingVideoRef = useRef(false)
   const suppressClickRef = useRef(false)
+  const captureGenerationRef = useRef(0)
 
   const [cameraReady, setCameraReady] = useState(false)
   const [recording, setRecording] = useState(false)
@@ -138,6 +139,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture }: CameraCaptureD
 
     return () => {
       cancelled = true
+      captureGenerationRef.current += 1
       discardCapture()
       stopAudio()
       stopCamera()
@@ -160,15 +162,22 @@ export function CameraCaptureDialog({ open, onClose, onCapture }: CameraCaptureD
       return
     }
     context.drawImage(video, 0, 0, canvas.width, canvas.height)
+    const generation = captureGenerationRef.current
 
     const blob = await new Promise<Blob | null>((resolve) => {
       canvas.toBlob(resolve, 'image/jpeg', 0.92)
     })
+    if (captureGenerationRef.current !== generation) return
     if (blob === null || blob.size === 0) {
       setError('photo')
       return
     }
     onCapture(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }))
+    close()
+  }
+
+  function close(): void {
+    captureGenerationRef.current += 1
     onClose()
   }
 
@@ -227,7 +236,7 @@ export function CameraCaptureDialog({ open, onClose, onCapture }: CameraCaptureD
         const blob = new Blob(capture.chunks, { type: recorder.mimeType || mimeType })
         const extension = blob.type.includes('mp4') ? 'mp4' : 'webm'
         onCapture(new File([blob], `camera-${Date.now()}.${extension}`, { type: blob.type }))
-        onClose()
+        close()
       })
 
       recorder.start(TIME_SLICE_MS)
@@ -317,11 +326,11 @@ export function CameraCaptureDialog({ open, onClose, onCapture }: CameraCaptureD
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={t('chat.camera.title')}
       size="lg"
       footer={
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" onClick={close}>
           {t('common.cancel')}
         </Button>
       }

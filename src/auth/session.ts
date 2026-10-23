@@ -343,9 +343,15 @@ export async function signOutAccount(account: Account): Promise<void> {
  * server-side session, and the follow-up `POST /logout` would only earn a 401.
  */
 export async function forgetAccount(account: Account): Promise<void> {
-  // Recordings still on their way belong to the session that is ending, and the
-  // object URLs they hold would otherwise outlive the account by a tab's life.
-  usePendingVoiceStore.getState().clear()
+  const activeAccountId = useUiStore.getState().activeAccountId
+  const ownsActiveSession = activeAccountId === null
+    ? connectedAccountId() === account.id
+    : activeAccountId === account.id
+  if (ownsActiveSession) {
+    // Pending recordings belong to the account the user is currently using.
+    // Forgetting a stored but inactive account must not revoke its object URLs.
+    usePendingVoiceStore.getState().clear()
+  }
 
   if (connectedAccountId() === account.id) {
     await disconnectConnection()

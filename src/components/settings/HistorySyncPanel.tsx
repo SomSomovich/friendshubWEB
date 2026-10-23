@@ -20,6 +20,7 @@ export function HistorySyncPanel({ account }: { account: Account }) {
   const devices = useAccountResource(account, listOwnDevices)
   const conversations = useStore(requireAccountStore(account.id), (state) => state.conversations)
   const progress = useHistorySyncStore((state) => state.accounts[account.id])
+  const syncableIds = syncableConversationIds(conversations)
   const [target, setTarget] = useState(() => progress ? String(progress.sourceDevice) : '')
   const submitting = useRef(false)
   const running = progress?.status === 'requesting' || progress?.status === 'receiving'
@@ -39,7 +40,7 @@ export function HistorySyncPanel({ account }: { account: Account }) {
     try {
       const client = requireActiveClient()
       if (!client.isConnected) throw new Error(t('historySync.offline'))
-      const ids = conversations.filter((conversation) => conversation.kind !== 'channel').map((conversation) => conversation.id)
+      const ids = syncableConversationIds(conversations)
       if (ids.length === 0) return
       clearHistoryTransfers(account.id)
       useHistorySyncStore.getState().start(account.id, source, ids)
@@ -62,7 +63,8 @@ export function HistorySyncPanel({ account }: { account: Account }) {
             ))}
           </select>
         </label>
-        <Button className="self-start" size="sm" loading={running} disabled={!target || conversations.length === 0} onClick={() => { void request() }}>{t('historySync.request')}</Button>
+        <Button className="self-start" size="sm" loading={running} disabled={!target || syncableIds.length === 0} onClick={() => { void request() }}>{t('historySync.request')}</Button>
+        {conversations.length > 0 && syncableIds.length === 0 ? <p className="text-xs text-fg-muted">{t('historySync.noSyncableConversations')}</p> : null}
       </>}
     {progress ? <p role="status" className="text-xs text-fg-muted">
       {progress.status === 'error' ? progress.error : progress.status === 'complete'
@@ -70,4 +72,8 @@ export function HistorySyncPanel({ account }: { account: Account }) {
         : t('historySync.progress', { count: progress.received, done: progress.completed.length, total: progress.pending.length })}
     </p> : null}
   </SettingsCard>
+}
+
+function syncableConversationIds(conversations: readonly { id: string; kind: string }[]): string[] {
+  return conversations.filter((conversation) => conversation.kind !== 'channel').map((conversation) => conversation.id)
 }

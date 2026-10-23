@@ -45,6 +45,7 @@ const ACCOUNT_SCOPED_STORES = [
   'pinned',
   'local_pinned',
   'devices_cache',
+  'history_progress',
   'media_cache',
   'poll_option_texts',
   'poll_metadata',

@@ -99,6 +99,7 @@ export function ChatFolderDialog({
             autoFocus
             maxLength={64}
             value={name}
+            disabled={busy}
             onChange={(event) => setName(event.target.value)}
             placeholder={t('chatFolders.namePlaceholder')}
             className="h-10 rounded-lg border border-border bg-bg px-3 text-sm font-normal text-fg placeholder:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -117,6 +118,7 @@ export function ChatFolderDialog({
                     <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 transition-colors duration-150 hover:bg-bg-hover">
                       <CheckboxControl
                         checked={checked}
+                        disabled={busy}
                         onChange={() => setSelected((current) => checked
                           ? current.filter((id) => id !== row.conversation.id)
                           : [...current, row.conversation.id])}

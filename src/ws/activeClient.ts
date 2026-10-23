@@ -11,17 +11,36 @@ import type { WsClientLike } from './client'
  */
 
 let activeClient: WsClientLike | null = null
+let activeAccountId: string | null = null
 const listeners = new Set<() => void>()
 
-export function setActiveClient(client: WsClientLike | null): void {
-  if (activeClient === client) return
+export function setActiveClient(client: WsClientLike | null, accountId: string | null = null): void {
+  if (activeClient === client && activeAccountId === (client === null ? null : accountId)) return
   activeClient = client
+  activeAccountId = client === null ? null : accountId
   for (const listener of listeners) listener()
 }
 
 /** The active connection, or `null` when no account is connected. */
 export function getActiveClientOrNull(): WsClientLike | null {
   return activeClient
+}
+
+/** Account id bound to the current socket, or null when there is no socket. */
+export function getActiveClientAccountId(): string | null {
+  return activeClient === null ? null : activeAccountId
+}
+
+/** Rejects stale account stores while the singleton socket is being replaced. */
+export function assertActiveClientAccount(accountId: string): void {
+  if (activeClient !== null && activeAccountId !== accountId) {
+    throw new Error('[ws] the active connection belongs to another account')
+  }
+}
+
+/** Prevents a stale screen from using the one socket after an account switch. */
+export function isActiveClientForAccount(accountId: string): boolean {
+  return activeClient !== null && activeAccountId === accountId
 }
 
 export function subscribeActiveClient(listener: () => void): () => void {
@@ -40,4 +59,11 @@ export function requireActiveClient(): WsClientLike {
     throw new Error('[ws] no active connection: connect an account before sending')
   }
   return activeClient
+}
+
+/** Requires the socket for a specific account, including after async preparation. */
+export function requireActiveClientForAccount(accountId: string): WsClientLike {
+  const client = requireActiveClient()
+  assertActiveClientAccount(accountId)
+  return client
 }

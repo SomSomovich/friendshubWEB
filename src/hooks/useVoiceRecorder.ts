@@ -15,12 +15,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 /** Below this there is nothing to send, and it is almost always a mis-tap. */
 const MIN_DURATION_MS = 500
 const TIME_SLICE_MS = 250
+export type VoiceRecorderError = 'unsupported' | 'permission' | 'unavailable'
 
 export type VoiceRecording = {
   recording: boolean
   /** Whole seconds since the press, for the timer next to the microphone. */
   seconds: number
-  start: () => Promise<void>
+  start: () => Promise<boolean>
+  error: VoiceRecorderError | null
   /** Stops and discards. Nothing is returned, and no blob leaves the recorder. */
   cancel: () => void
   /** Stops and returns what was recorded, or `null` if there is nothing usable. */
@@ -30,6 +32,7 @@ export type VoiceRecording = {
 export function useVoiceRecorder(): VoiceRecording {
   const [recording, setRecording] = useState(false)
   const [seconds, setSeconds] = useState(0)
+  const [error, setError] = useState<VoiceRecorderError | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef = useRef<Blob[]>([])
   const startedAtRef = useRef(0)
@@ -62,38 +65,48 @@ export function useVoiceRecorder(): VoiceRecording {
 
   const start = useCallback(async () => {
     if (recorderRef.current !== null) {
-      return
+      return false
     }
 
     const generation = ++startGenerationRef.current
     let stream: MediaStream | null = null
+    setError(null)
+    if (navigator.mediaDevices?.getUserMedia === undefined || typeof MediaRecorder === 'undefined') {
+      setError('unsupported')
+      return false
+    }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       if (generation !== startGenerationRef.current) {
         stream.getTracks().forEach((track) => track.stop())
-        return
+        return false
       }
       const mimeType = preferredMimeType()
       const recorder = new MediaRecorder(stream, mimeType === null ? undefined : { mimeType })
 
-      chunksRef.current = []
+      const chunks: Blob[] = []
+      chunksRef.current = chunks
       cancelledRef.current = false
       startedAtRef.current = Date.now()
 
       recorder.addEventListener('dataavailable', (event) => {
         if (event.data.size > 0) {
-          chunksRef.current.push(event.data)
+          chunks.push(event.data)
         }
       })
 
       recorder.start(TIME_SLICE_MS)
       recorderRef.current = recorder
       setRecording(true)
+      return true
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop())
-      if (generation !== startGenerationRef.current) return
+      if (generation !== startGenerationRef.current) return false
       console.warn('[voice] the microphone could not be opened', error)
+      const name = error instanceof Error ? error.name : ''
+      setError(name === 'NotAllowedError' || name === 'SecurityError' ? 'permission' : 'unavailable')
       release()
+      return false
     }
   }, [release])
 
@@ -138,7 +151,7 @@ export function useVoiceRecorder(): VoiceRecording {
   // Leaving the screen mid-recording must not leave the microphone on.
   useEffect(() => cancel, [cancel])
 
-  return { recording, seconds, start, cancel, finish }
+  return { recording, seconds, start, error, cancel, finish }
 }
 
 /** The first container this browser admits to supporting. */

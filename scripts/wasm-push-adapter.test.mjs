@@ -217,14 +217,26 @@ test('forwards browser API operations and resolves upload only after full receip
     upload_envelopes: async (batch) => {
       sentBatch = batch
       harness.emit('receipt', {
-        envelopeIds: [firstId, secondId], serverTimestamps: [456, 456],
+        envelopeIds: [firstId], serverTimestamps: [456],
       })
     },
   })
   const adapter = new WasmPushClient(harness.client, { receiptTimeoutMs: 20 })
-  const timestamp = await adapter.uploadEnvelopesAndWaitForReceipt([
+  let outcome = 'pending'
+  const pending = adapter.uploadEnvelopesAndWaitForReceipt([
     envelopeUpload(firstId), envelopeUpload(secondId),
-  ])
+  ]).then((timestamp) => {
+    outcome = 'resolved'
+    return timestamp
+  }, (error) => {
+    outcome = 'rejected'
+    throw error
+  })
+
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(outcome, 'pending', 'one envelope receipt must not complete a two-envelope upload')
+  harness.emit('receipt', { envelopeIds: [secondId], serverTimestamps: [457] })
+  const timestamp = await pending
 
   assert.equal(timestamp, 456)
   assert.deepEqual(sentBatch, [envelopeUpload(firstId), envelopeUpload(secondId)])
@@ -236,9 +248,14 @@ test('forwards browser API operations and resolves upload only after full receip
 })
 
 test('disconnect rejects a receipt wait and empty uploads return without contacting core', async () => {
-  const harness = pushHarness({ upload_envelopes: () => new Promise(() => {}) })
+  let uploadCalls = 0
+  const harness = pushHarness({ upload_envelopes: () => {
+    uploadCalls += 1
+    return new Promise(() => {})
+  } })
   const adapter = new WasmPushClient(harness.client, { receiptTimeoutMs: 100 })
   assert.equal(await adapter.uploadEnvelopesAndWaitForReceipt([]), null)
+  assert.equal(uploadCalls, 0, 'empty batches must not dispatch upload_envelopes')
 
   const pending = adapter.uploadEnvelopesAndWaitForReceipt([envelopeUpload(firstId)])
   harness.emit('disconnected', { reason: 'network lost', final: false })

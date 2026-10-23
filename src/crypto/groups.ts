@@ -2,7 +2,7 @@ import { getConversation } from '../api/conversations'
 import type { Account, Envelope } from '../types'
 import { utf8ToHex } from '../utils/hex'
 import { createSenderKeyDistribution } from '../wasm'
-import { requireActiveClient } from '../ws/activeClient'
+import { requireActiveClientForAccount } from '../ws/activeClient'
 import { ENVELOPE_TYPE_SENDER_KEY } from '../ws/envelopeTypes'
 import { buildEnvelope, encryptForDevice, resolvePeerDevices } from './envelopes'
 import { persistSnapshot } from './snapshot'
@@ -114,7 +114,7 @@ async function distributeSenderKey(
   }
 
   if (envelopes.length > 0) {
-    await requireActiveClient().uploadEnvelopes(envelopes)
+    await requireActiveClientForAccount(account.id).uploadEnvelopes(envelopes)
     await persistSnapshot(account.id)
   }
 }

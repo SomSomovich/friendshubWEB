@@ -7,7 +7,7 @@ export function mergeBotMessages(current: BotMessage[], incoming: BotMessage[]):
     const cachedDeletionIsNewer = cached?.deletedAt != null && !message.isDeleted
     const cachedEditIsNewer = cached?.editedAt != null &&
       (message.editedAt == null || cached.editedAt > message.editedAt)
-    if (!cachedDeletionIsNewer && !cachedEditIsNewer) {
+    if (message.isDeleted || (!cachedDeletionIsNewer && !cachedEditIsNewer)) {
       messages.set(message.id, message)
     }
   }

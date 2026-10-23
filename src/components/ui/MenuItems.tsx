@@ -12,6 +12,8 @@ export type MenuReaction = {
   label: string
   /** True when this account has already reacted with it. */
   active?: boolean
+  /** The account's current reaction state has not loaded yet. */
+  disabled?: boolean
   onSelect: () => void
 }
 
@@ -91,6 +93,7 @@ export function MenuItems({ items, reactions, onDone, className }: MenuItemsProp
               role="menuitem"
               aria-label={reaction.label}
               aria-pressed={reaction.active === true}
+              disabled={reaction.disabled === true}
               onClick={() => {
                 onDone()
                 reaction.onSelect()
@@ -98,6 +101,7 @@ export function MenuItems({ items, reactions, onDone, className }: MenuItemsProp
               className={cn(
                 'flex size-8 cursor-pointer items-center justify-center rounded-lg text-lg leading-none transition-colors duration-150',
                 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
+                'disabled:cursor-not-allowed disabled:opacity-50',
                 reaction.active === true
                   ? 'bg-accent/25 ring-1 ring-accent'
                   : 'hover:bg-bg-hover',

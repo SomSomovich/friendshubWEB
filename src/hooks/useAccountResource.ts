@@ -10,6 +10,16 @@ export type AccountResourceOptions = {
   staleWhileRevalidate?: boolean
   /** A 404 means the saved resource is no longer visible to this account. */
   clearCacheOnNotFound?: boolean
+  /** Stable namespace for persisted values when one resource id has several shapes. */
+  cacheScope?: string
+}
+
+export function accountResourceCacheKey(
+  account: Pick<Account, 'id'>,
+  resourceId: string,
+  cacheScope: string,
+): string {
+  return `resource-cache:${account.id}:${cacheScope}:${resourceId}`
 }
 
 /** Remote panels never display another account's data while a new read is pending. */
@@ -20,7 +30,11 @@ export function useAccountResource<T>(
   options: AccountResourceOptions = {},
 ) {
   const key = account === null ? `no-account:${resourceId}` : `${account.id}:${account.sessionToken}:${resourceId}`
-  const cacheKey = account === null ? null : `resource-cache:${account.id}:${load.name || 'resource'}:${resourceId}`
+  const cacheKey = account === null ? null : accountResourceCacheKey(
+    account,
+    resourceId,
+    options.cacheScope ?? (load.name || 'resource'),
+  )
   const staleWhileRevalidate = options.staleWhileRevalidate ?? true
   const clearCacheOnNotFound = options.clearCacheOnNotFound ?? true
   const [result, setResult] = useState<{

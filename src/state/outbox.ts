@@ -91,6 +91,13 @@ export async function removeFromOutbox(accountId: string, id: string): Promise<v
   )
 }
 
+/** Drops messages whose conversation can no longer accept deliveries. */
+export async function removeConversationFromOutbox(accountId: string, conversationId: string): Promise<void> {
+  await withOutboxLock(accountId, () => updateSetting(key(accountId), (raw) =>
+    JSON.stringify(parseOutbox(raw).filter((item) => item.conversationId !== conversationId)),
+  ))
+}
+
 export async function setOutboxMessageId(accountId: string, id: string, messageId: string): Promise<void> {
   await updateSetting(key(accountId), (raw) => JSON.stringify(
     parseOutbox(raw).map((item) => item.id === id ? { ...item, messageId } : item),
@@ -102,17 +109,19 @@ export function runOutboxFlush(accountId: string, work: () => Promise<void>): Pr
   const existing = activeFlushes.get(accountId)
   if (existing !== undefined) return existing
 
-  let flush: Promise<void>
-  if (typeof navigator !== 'undefined' && navigator.locks) {
-    flush = navigator.locks.request(`friendshub_outbox_${accountId}`, () => work())
-  } else {
-    flush = Promise.resolve().then(work)
-  }
+  const flush = withOutboxLock(accountId, work)
   const tracked = flush.finally(() => {
     if (activeFlushes.get(accountId) === tracked) activeFlushes.delete(accountId)
   })
   activeFlushes.set(accountId, tracked)
   return tracked
+}
+
+function withOutboxLock<T>(accountId: string, work: () => Promise<T>): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks) {
+    return navigator.locks.request(`friendshub_outbox_${accountId}`, () => work())
+  }
+  return Promise.resolve().then(work)
 }
 
 function isOutboxItem(value: unknown): value is OutboxItem {

@@ -16,6 +16,21 @@ import type { Account } from '../types'
 
 const READ_DEBOUNCE_MS = 1_500
 
+type LocalReadActions = {
+  markRead: (conversationId: string, at?: number) => Promise<void>
+}
+
+/** Advances only this browser's unread marker through the newest visible item. */
+export function markVisibleMessagesRead(
+  actions: LocalReadActions,
+  conversationId: string,
+  newestIncomingAt: number | null,
+): void {
+  if (newestIncomingAt !== null) {
+    void actions.markRead(conversationId, newestIncomingAt)
+  }
+}
+
 export function useReadReceipts(
   account: Account,
   conversationId: string,
@@ -63,7 +78,7 @@ export function useReadReceipts(
     if (newestIncomingAt === null || document.visibilityState !== 'visible') {
       return
     }
-    void store.getState().actions.markRead(conversationId)
+    markVisibleMessagesRead(store.getState().actions, conversationId, newestIncomingAt)
   }, [store, conversationId, newestIncomingAt])
 
   useEffect(() => {
@@ -103,7 +118,7 @@ export function useReadReceipts(
       // there with an unread badge on its own row — the reader looking straight
       // at the message it was counting.
       if (newestIncomingAt !== null) {
-        void store.getState().actions.markRead(conversationId)
+        markVisibleMessagesRead(store.getState().actions, conversationId, newestIncomingAt)
         void markConversationRead(account, conversationId).catch((error: unknown) => {
           console.warn('[read] the read marker could not be reported after returning', error)
         })

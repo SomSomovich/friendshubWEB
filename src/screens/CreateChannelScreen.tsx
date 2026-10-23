@@ -69,6 +69,7 @@ function ChannelWizard({ account }: { account: Account }) {
   })
   const [discussion, setDiscussion] = useState<Discussion>({ kind: 'none' })
   const [busy, setBusy] = useState(false)
+  const [pendingConversationId, setPendingConversationId] = useState<string | null>(null)
 
   const channelHandleCheck = useHandleAvailability(account, info.handle, info.handle.trim().length > 0)
   const groupHandleCheck = useHandleAvailability(
@@ -100,6 +101,12 @@ function ChannelWizard({ account }: { account: Account }) {
   async function submit(): Promise<void> {
     setBusy(true)
     try {
+      if (pendingConversationId !== null) {
+        const refreshed = await store.getState().actions.loadConversations()
+        if (!refreshed) throw new Error(store.getState().error ?? 'The created channel could not be loaded.')
+        void navigate(chatPath(pendingConversationId), { replace: true })
+        return
+      }
       const channel = await createChannel(account, {
         title,
         description: info.description.trim().length === 0 ? null : info.description.trim(),
@@ -122,7 +129,9 @@ function ChannelWizard({ account }: { account: Account }) {
         toast.notify({ kind: 'error', message: t('createChannel.linkFailed') })
       }
 
-      await store.getState().actions.loadConversations()
+      setPendingConversationId(channel.conversationId)
+      const refreshed = await store.getState().actions.loadConversations()
+      if (!refreshed) throw new Error(store.getState().error ?? 'The created channel could not be loaded.')
       void navigate(chatPath(channel.conversationId), { replace: true })
     } catch (cause) {
       fail(cause)

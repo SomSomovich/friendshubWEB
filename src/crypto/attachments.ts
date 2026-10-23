@@ -15,7 +15,7 @@ import type { Account } from '../types'
 import { asBinaryPayload } from '../utils/bytes'
 import { utf8ToHex } from '../utils/hex'
 import { generateAttachmentKey, openChunk, sealChunk } from '../wasm'
-import { requireActiveClient } from '../ws/activeClient'
+import { requireActiveClientForAccount } from '../ws/activeClient'
 import { ENVELOPE_TYPE_ATTACHMENT_KEY } from '../ws/envelopeTypes'
 import { buildEnvelope, encryptForDevice, resolvePeerDevices } from './envelopes'
 import { persistSnapshot } from './snapshot'
@@ -202,7 +202,7 @@ export async function sendAttachmentKey(
   }
 
   if (envelopes.length > 0) {
-    await requireActiveClient().uploadEnvelopes(envelopes)
+    await requireActiveClientForAccount(account.id).uploadEnvelopes(envelopes)
     await persistSnapshot(account.id)
   }
 

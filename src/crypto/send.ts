@@ -6,7 +6,7 @@ import type { Account, Envelope, ForwardRef, MessageStatus, ReplyRef } from '../
 import { nowSeconds } from '../utils/time'
 import { uuidV7 } from '../utils/uuid'
 import { groupEncrypt } from '../wasm'
-import { requireActiveClient } from '../ws/activeClient'
+import { requireActiveClientForAccount } from '../ws/activeClient'
 import { ENVELOPE_TYPE_MESSAGE } from '../ws/envelopeTypes'
 import {
   buildEnvelope,
@@ -110,7 +110,7 @@ export async function sendMessage(
   )
   envelopes.push(...(await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, target.conversationId, envelopeOptions)))
 
-  const serverTimestamp = await uploadBatch(envelopes)
+  const serverTimestamp = await uploadBatch(account.id, envelopes)
   if (serverTimestamp === null) {
     throw new Error('[crypto] the message was not confirmed because no envelope was uploaded')
   }
@@ -178,9 +178,12 @@ export async function sendGroupMessage(
       )
     }
   }
+  if (envelopes.length === 0) {
+    throw new Error('[crypto] group message has no active member devices to deliver to')
+  }
   envelopes.push(...(await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, conversationId, envelopeOptions)))
 
-  const serverTimestamp = await uploadBatch(envelopes)
+  const serverTimestamp = await uploadBatch(account.id, envelopes)
   if (serverTimestamp === null) {
     throw new Error('[crypto] the message was not confirmed because no envelope was uploaded')
   }
@@ -226,7 +229,7 @@ export async function sendToSaved(
   const envelopes = await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, saved)
   let serverTimestamp: number | null = null
   if (envelopes.length > 0) {
-    serverTimestamp = await uploadBatch(envelopes)
+    serverTimestamp = await uploadBatch(account.id, envelopes)
   }
 
   const message = buildLocalMessageRecord(account, {
@@ -347,9 +350,9 @@ export async function ownDeviceCopies(
  * is skipped: the server has nothing to acknowledge, and the call would only
  * cost a round trip.
  */
-async function uploadBatch(envelopes: Envelope[]): Promise<number | null> {
+async function uploadBatch(accountId: string, envelopes: Envelope[]): Promise<number | null> {
   if (envelopes.length === 0) {
     return null
   }
-  return requireActiveClient().uploadEnvelopesAndWaitForReceipt(envelopes)
+  return requireActiveClientForAccount(accountId).uploadEnvelopesAndWaitForReceipt(envelopes)
 }

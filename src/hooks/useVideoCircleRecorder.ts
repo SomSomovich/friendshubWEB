@@ -9,6 +9,33 @@ const MIN_DURATION_MS = 500
 type FacingMode = 'user' | 'environment'
 type VideoCircleError = 'unsupported' | 'permission' | 'unavailable' | 'switch'
 
+type MutableRef<T> = { current: T }
+
+type VideoRecorderSession = {
+  recorderRef: MutableRef<MediaRecorder | null>
+  chunksRef: MutableRef<Blob[]>
+  cancelledRef: MutableRef<boolean>
+  releaseStreams: () => void
+  setRecording: (recording: boolean) => void
+  setSeconds: (seconds: number) => void
+}
+
+export function resetVideoRecorderSession({
+  recorderRef,
+  chunksRef,
+  cancelledRef,
+  releaseStreams,
+  setRecording,
+  setSeconds,
+}: VideoRecorderSession): void {
+  recorderRef.current = null
+  cancelledRef.current = true
+  chunksRef.current = []
+  releaseStreams()
+  setRecording(false)
+  setSeconds(0)
+}
+
 export type VideoCircleRecording = {
   recording: boolean
   seconds: number
@@ -201,6 +228,16 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
         if (!cancelledRef.current) {
           console.warn('[video-note] the recorder reported an error', event)
           setError('unavailable')
+          if (recorderRef.current === recorder) {
+            if (recorder.state !== 'inactive') {
+              try {
+                recorder.stop()
+              } catch (cause) {
+                console.warn('[video-note] the failed recorder could not be stopped', cause)
+              }
+            }
+            resetVideoRecorderSession({ recorderRef, chunksRef, cancelledRef, releaseStreams, setRecording, setSeconds })
+          }
         }
       })
 
@@ -239,7 +276,11 @@ export function useVideoCircleRecorder(videoRef: RefObject<HTMLVideoElement | nu
   const finish = useCallback(async (): Promise<Blob | null> => {
     cameraSwitchGenerationRef.current += 1
     const recorder = recorderRef.current
-    if (recorder === null || recorder.state === 'inactive') {
+    if (recorder === null) {
+      return null
+    }
+    if (recorder.state === 'inactive') {
+      resetVideoRecorderSession({ recorderRef, chunksRef, cancelledRef, releaseStreams, setRecording, setSeconds })
       return null
     }
 

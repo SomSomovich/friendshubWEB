@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
+import type { ChannelPost } from '../api/channel_posts'
 import { listContacts } from '../api/contacts'
 import { subscribeRestCacheUpdates } from '../api/restCache'
 import { getOrCreateSavedConversation } from '../crypto/saved'
@@ -62,6 +63,8 @@ export function useChatList(account: Account): ChatListState {
   // Bumped by the send and receive paths, so a message written to a background
   // conversation refreshes this list without a polling loop.
   const messagesVersion = useStore(store, (state) => state.messagesVersion)
+  const channelPostRevision = useStore(useChannelPostsStore, (state) =>
+    channelPostPreviewRevision(account.id, conversations, state.feeds))
 
   // The conversation list comes from the server; nothing else loads it, and a
   // failure is the store's to report, so it is not awaited here.
@@ -158,7 +161,7 @@ export function useChatList(account: Account): ChatListState {
     return () => {
       cancelled = true
     }
-  }, [account, conversations, messagesVersion, muteClock, reloadToken, t])
+  }, [account, conversations, messagesVersion, channelPostRevision, muteClock, reloadToken, t])
 
   const reload = useCallback(() => {
     setReloadToken((value) => value + 1)
@@ -166,6 +169,24 @@ export function useChatList(account: Account): ChatListState {
 
   const belongsToAccount = rowsAccountId === account.id
   return { rows: belongsToAccount ? sortRows(rows) : [], loading: loading || !belongsToAccount, error: belongsToAccount ? error : null, reload }
+}
+
+/**
+ * A compact subscription key for fields that can change the sidebar's channel
+ * preview. Post edits keep the post id stable, so the preview text and
+ * attachment list must participate in the subscribed value too.
+ */
+export function channelPostPreviewRevision(
+  accountId: string,
+  conversations: readonly Pick<ConversationRecord, 'id' | 'kind'>[],
+  feeds: Record<string, readonly Pick<ChannelPost, 'id' | 'text' | 'attachmentIds'>[] | undefined>,
+): string {
+  return JSON.stringify(conversations
+    .filter((conversation) => conversation.kind === 'channel')
+    .map((conversation) => {
+      const post = feeds[channelFeedKey(accountId, conversation.id)]?.[0]
+      return [conversation.id, post?.id ?? null, post?.text ?? null, post?.attachmentIds ?? null]
+    }))
 }
 
 /**

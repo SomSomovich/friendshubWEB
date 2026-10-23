@@ -287,6 +287,11 @@
       "recordHint": "Hold to record, tap for a video circle",
       "recordingHint": "Release to send",
       "cancel": "Discard the recording",
+      "error": {
+        "unsupported": "Voice recording is not supported by this browser.",
+        "permission": "Allow microphone access in your browser.",
+        "unavailable": "Could not start voice recording."
+      },
       "play": "Play",
       "pause": "Pause",
       "seek": "Playback position",
@@ -513,6 +518,8 @@
       "joined": "You have joined the chat",
       "failed": "The invite did not work",
       "failedHint": "The link may have been revoked or already used.",
+      "syncFailed": "You joined, but the chat list has not refreshed",
+      "syncFailedHint": "Check your connection and retry loading the chat before opening it.",
       "toChats": "Go to the chat list"
     },
     "management": {
@@ -1180,6 +1187,7 @@
     "source": "Device with history",
     "choose": "Choose a device",
     "request": "Load history",
+    "noSyncableConversations": "Channel history is loaded from the server and cannot be transferred from another device.",
     "offline": "Connect to the server before syncing history.",
     "timeout": "The transfer stopped or the device did not respond. Keep it online and try again. Messages already imported are kept.",
     "complete_one": "History loaded. Added {{count}} message.",

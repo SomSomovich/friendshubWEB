@@ -64,6 +64,7 @@ function GroupWizard({ account, expiresInSeconds }: { account: Account; expiresI
   const [contacts, setContacts] = useState<Contact[]>([])
   const [contactsLoading, setContactsLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [pendingConversationId, setPendingConversationId] = useState<string | null>(null)
 
   const handleCheck = useHandleAvailability(account, info.handle, info.handle.trim().length > 0)
 
@@ -110,6 +111,13 @@ function GroupWizard({ account, expiresInSeconds }: { account: Account; expiresI
   async function submit(): Promise<void> {
     setBusy(true)
     try {
+      if (pendingConversationId !== null) {
+        const store = requireAccountStore(account.id)
+        const refreshed = await store.getState().actions.loadConversations()
+        if (!refreshed) throw new Error(store.getState().error ?? 'The created group could not be loaded.')
+        void navigate(chatPath(pendingConversationId), { replace: true })
+        return
+      }
       const created = await createGroup(account, {
         title,
         description: info.description.trim().length === 0 ? null : info.description.trim(),
@@ -155,7 +163,10 @@ function GroupWizard({ account, expiresInSeconds }: { account: Account; expiresI
         }
       }
 
-      await requireAccountStore(account.id).getState().actions.loadConversations()
+      setPendingConversationId(created.conversationId)
+      const store = requireAccountStore(account.id)
+      const refreshed = await store.getState().actions.loadConversations()
+      if (!refreshed) throw new Error(store.getState().error ?? 'The created group could not be loaded.')
       void navigate(chatPath(created.conversationId), { replace: true })
     } catch (cause) {
       fail(cause)

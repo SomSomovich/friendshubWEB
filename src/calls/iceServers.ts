@@ -21,8 +21,6 @@ import { nowMillis } from '../utils/time'
 const REFRESH_MARGIN_MS = 60_000
 /** Used when the response carries no usable TTL; the credentials still work. */
 const FALLBACK_TTL_MS = 10 * 60_000
-/** Never cache for less than this, or a tiny TTL would mean a fetch per call. */
-const MIN_CACHE_MS = 30_000
 
 type CacheEntry = {
   accountId: string
@@ -69,12 +67,20 @@ export async function getIceServersFor(account: Account): Promise<RTCIceServer[]
 
 async function fetchIceServers(account: Account): Promise<RTCIceServer[]> {
   const response = await callCoreApi<IceServersResponse>('getIceServers', [], { account })
-  const ttlMs = response.ttlSeconds > 0 ? response.ttlSeconds * 1_000 : FALLBACK_TTL_MS
+  const refreshAt = iceServerRefreshAt(response.ttlSeconds, nowMillis())
 
   cache = {
     accountId: account.id,
     servers: response.iceServers,
-    refreshAt: nowMillis() + Math.max(ttlMs - REFRESH_MARGIN_MS, MIN_CACHE_MS),
+    refreshAt,
   }
   return cache.servers
+}
+
+/** Refresh before credentials expire; a short TTL is deliberately not cached. */
+export function iceServerRefreshAt(ttlSeconds: number, now: number): number {
+  const ttlMs = Number.isFinite(ttlSeconds) && ttlSeconds > 0
+    ? ttlSeconds * 1_000
+    : FALLBACK_TTL_MS
+  return now + Math.max(0, ttlMs - REFRESH_MARGIN_MS)
 }

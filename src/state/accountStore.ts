@@ -31,7 +31,7 @@ import type { BotMessage } from '../api/bots'
 import type { Account, Envelope } from '../types'
 import { nowSeconds } from '../utils/time'
 import { uuidV7 } from '../utils/uuid'
-import { getActiveClientOrNull, requireActiveClient } from '../ws/activeClient'
+import { assertActiveClientAccount, getActiveClientOrNull, requireActiveClient } from '../ws/activeClient'
 import { clearIdentityChanges, type IdentityChange } from '../wasm'
 import type { PresenceEvent, ConversationUpdatedEvent } from '../ws/events'
 import { TYPING_TTL_SECONDS, withTyping, type TypingState } from '../utils/typing'
@@ -117,7 +117,7 @@ export type AccountStoreState = {
 }
 
 export type AccountActions = {
-  loadConversations: () => Promise<void>
+  loadConversations: () => Promise<boolean>
   openConversation: (conversationId: string) => Promise<void>
   /** Stops treating a conversation as open, so late envelopes do not touch it. */
   closeConversation: (conversationId: string) => void
@@ -157,7 +157,7 @@ export type AccountActions = {
    * there until something else happens to refresh the list, which is exactly
    * what made "open the conversation and read it" leave a "1" behind.
    */
-  markRead: (conversationId: string) => Promise<void>
+  markRead: (conversationId: string, at?: number) => Promise<void>
   conversationUpdated: (event: ConversationUpdatedEvent) => void
   setPresence: (event: PresenceEvent) => void
   /** Records that `accountId` is typing in a conversation, for a few seconds. */
@@ -227,21 +227,17 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
         // round trip — then the server's answer replaces it. Private groups and
         // channels are deliberately omitted until this session confirms current
         // membership; an IndexedDB row can outlive that membership.
-        const cached = await readConversations(account.id)
-        if (get().conversations.length === 0) {
-          set({
-            conversations: cached.filter((conversation) => conversation.kind === 'direct' || conversation.kind === 'saved'),
-            loadingConversations: true,
-          })
-        } else {
-          set({ loadingConversations: true })
-        }
-
+        set({ loadingConversations: true })
         try {
+          const cached = await readConversations(account.id)
+          if (get().conversations.length === 0) {
+            set({ conversations: cached.filter((conversation) => conversation.kind === 'direct' || conversation.kind === 'saved') })
+          }
           const fetched = await listConversations(account)
           const records = fetched.map((conversation) => ({ ...conversation, accountId: account.id }))
           await saveConversations(records)
           set({ conversations: records, loadingConversations: false, error: null })
+          return true
         } catch (error) {
           // A failed membership sync cannot validate cached private rows.
           set({
@@ -249,6 +245,7 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
             loadingConversations: false,
             error: describe(error),
           })
+          return false
         }
       },
 
@@ -354,6 +351,7 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
         if (conversationId === null) {
           throw new Error('[state] no conversation is open')
         }
+        assertActiveClientAccount(account.id)
 
         set({ sending: true, error: null })
         try {
@@ -377,6 +375,7 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
         if (activeConversationId === null) {
           throw new Error('[state] no conversation is open')
         }
+        assertActiveClientAccount(account.id)
 
         if (sendAt !== undefined && getActiveClientOrNull()?.isConnected !== true) {
           throw new Error(i18n.t('chat.scheduled.offline'))
@@ -463,7 +462,8 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
        * not there would only bury the one useful error. Whatever is left stays
        * queued for the next attempt.
        */
-      flushOutbox() {
+      async flushOutbox() {
+        assertActiveClientAccount(account.id)
         return runOutboxFlush(account.id, async () => {
           const queue = await listOutbox(account.id)
           if (queue.length === 0) {
@@ -522,6 +522,7 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
       },
 
       async sendToSaved(plaintext) {
+        assertActiveClientAccount(account.id)
         set({ sending: true, error: null })
         try {
           const result = await sendSavedMessage(account, { text: plaintext })
@@ -540,6 +541,7 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
       },
 
       async sendVoice(blob, name) {
+        assertActiveClientAccount(account.id)
         const { activeConversationId } = get()
         if (activeConversationId === null) {
           throw new Error('[state] no conversation is open')
@@ -601,6 +603,7 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
         ) {
           return
         }
+        assertActiveClientAccount(account.id)
         const localId = message.attachments[0]
         if (localId === undefined || !localId.startsWith('local:')) {
           return
@@ -724,9 +727,9 @@ export function createAccountStore(initialAccount: Account): StoreApi<AccountSto
         })
       },
 
-      async markRead(conversationId) {
+      async markRead(conversationId, at) {
         try {
-          await markConversationRead(account.id, conversationId)
+          await markConversationRead(account.id, conversationId, at)
         } catch (error) {
           // Bookkeeping, and nothing the caller could do about it: a marker that
           // could not be saved costs a badge until the next write, and an

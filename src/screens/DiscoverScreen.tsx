@@ -48,6 +48,7 @@ function Directory({ account, kind }: { account: Account; kind: 'group' | 'chann
   const [found, setFound] = useState<Entry[] | null>(null)
   const [inaccessibleIds, setInaccessibleIds] = useState<Set<string>>(() => new Set())
   const [busy, setBusy] = useState(false)
+  const pendingRefreshRef = useRef<string | null>(null)
   const submitting = useRef(false)
   const [lookupError, setLookupError] = useState<string | null>(null)
   const handle = normalizeHandle(query.replace(/^@/, ''))
@@ -75,9 +76,14 @@ function Directory({ account, kind }: { account: Account; kind: 'group' | 'chann
     try {
       const store = requireAccountStore(account.id)
       if (!store.getState().conversations.some((conversation) => conversation.id === entry.conversationId)) {
-        await (kind === 'group' ? joinGroup : subscribeChannel)(account, entry.conversationId)
-        await store.getState().actions.loadConversations()
+        if (pendingRefreshRef.current !== entry.conversationId) {
+          await (kind === 'group' ? joinGroup : subscribeChannel)(account, entry.conversationId)
+          pendingRefreshRef.current = entry.conversationId
+        }
+        const refreshed = await store.getState().actions.loadConversations()
+        if (!refreshed) throw new Error(store.getState().error ?? 'The joined conversation could not be loaded.')
       }
+      pendingRefreshRef.current = null
       void navigate(chatPath(entry.conversationId))
     } catch (cause) { fail(cause) }
     finally { submitting.current = false; setBusy(false) }

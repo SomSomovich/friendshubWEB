@@ -35,7 +35,7 @@ export function ChannelPostCard({ account, post, authorName, canManage, discussi
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const load = useCallback((current: Account) => listAllPostReactions(current, post.id), [post.id])
-  const resource = useAccountResource(account, load, post.id)
+  const resource = useAccountResource(account, load, post.id, { cacheScope: 'channel-post-reactions' })
   const reactionRows = resource.data ?? []
   const current = ownReaction(reactionRows, account.id)
   const longPress = useLongPress((x, y) => setMenu({ x, y }))
@@ -104,7 +104,7 @@ export function ChannelPostCard({ account, post, authorName, canManage, discussi
   }, [account, post.id])
 
   async function toggleReaction(emoji: string): Promise<void> {
-    if (lock.current) return
+    if (lock.current || resource.data === null) return
     lock.current = true
     setBusy(true)
     try {
@@ -130,6 +130,7 @@ export function ChannelPostCard({ account, post, authorName, canManage, discussi
     emoji,
     label: t('chat.reactions.reactWith', { emoji }),
     active: current === emoji,
+    disabled: busy || resource.data === null,
     onSelect: () => { void toggleReaction(emoji) },
   }))
 
@@ -143,7 +144,7 @@ export function ChannelPostCard({ account, post, authorName, canManage, discussi
         </div>
         <p className="whitespace-pre-wrap break-words text-sm leading-6 text-fg [overflow-wrap:anywhere]">{post.text}</p>
         {post.attachmentIds.length === 0 ? null : <div className="flex flex-col gap-2">{post.attachmentIds.map((id, index) => <ChannelAttachment key={id} account={account} attachmentId={id} index={index + 1} />)}</div>}
-        <MessageReactions reactions={reactions} labelFor={(reaction) => t('chat.reactions.toggle', { emoji: reaction.emoji, n: reaction.count })} onToggle={(emoji) => { void toggleReaction(emoji) }} />
+        <MessageReactions reactions={reactions} labelFor={(reaction) => t('chat.reactions.toggle', { emoji: reaction.emoji, n: reaction.count })} onToggle={(emoji) => { void toggleReaction(emoji) }} disabled={busy || resource.data === null} />
       </div>
       {discussionEnabled ? <button type="button" onClick={onDiscussion} className="flex min-h-10 items-center gap-2 border-t border-border px-4 py-2 text-left text-sm text-fg-muted transition-colors hover:bg-bg-hover hover:text-fg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
         <MessageSquare className="size-4 shrink-0" aria-hidden />

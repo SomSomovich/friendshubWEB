@@ -11,6 +11,7 @@ import { ConversationSettingsScreen } from '../src/screens/conversation/Conversa
 import { CallHistoryScreen } from '../src/screens/CallHistoryScreen'
 import { DiscoverScreen } from '../src/screens/DiscoverScreen'
 import { listContacts } from '../src/api/contacts'
+import { API_BASE_URL } from '../src/api/config'
 import { getAccountStore } from '../src/state/accountRegistry'
 import { useUiStore } from '../src/state/uiStore'
 import { attachmentPreviewKind } from '../src/utils/attachmentPreview'
@@ -42,6 +43,7 @@ let publishAllowed = true
 let failNextPost = false
 let reaction: string | null = '👍'
 const chunks = new Map<number, Uint8Array>()
+const mockFetchCalls: string[] = []
 const originalFetch = globalThis.fetch.bind(globalThis)
 function withResponseUrl(response: Response, url: string): Response {
   Object.defineProperty(response, 'url', { configurable: true, value: url })
@@ -51,20 +53,35 @@ let fields = [{ label: 'GitHub', value: '@example' }]
 let contacts = [{ target_account_id: peerId, user_id: 2, fh_number: 'FH0000002', username: 'Peer', local_username: 'Друг', avatar_url: null }]
 let bots = [{ id: botId, token_prefix: 'fhbot_prefix', created_at: 1000, updated_at: 1000, handle: 'examplebot' }]
 let calls = [{ id: 'call', peer_account_id: peerId, direction: 'outgoing', status: 'completed', started_at: 1000, ended_at: 1060 }]
-globalThis.fetch = async (input, options) => {
-  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href)
+const mockFetch: typeof fetch = async (input, options) => {
+  const request = input instanceof Request ? input : null
+  const url = new URL(
+    typeof input === 'string' ? input : input instanceof URL ? input.href : request?.url ?? input.url,
+    location.href,
+  )
+  if (url.protocol === 'data:') return originalFetch(input, options)
+  const method = options?.method ?? request?.method ?? 'GET'
+  mockFetchCalls.push(`${method} ${url.origin === 'null' ? `${url.protocol}//` : url.href}${request === null ? ' init' : ' Request'}`)
+  if (url.origin !== location.origin) throw new Error(`Unexpected cross-origin browser-test request: ${url.href}`)
   if (url.pathname === '/result') return originalFetch(input, options)
   const path = url.pathname.replace(/^\/api\/v1/, '')
-  const method = options?.method ?? 'GET'
+  let bodyInit = options?.body
+  if (bodyInit === undefined && request !== null && request.body !== null) {
+    bodyInit = await request.clone().arrayBuffer()
+  }
   if (path.startsWith('/raw-chunk/')) {
     const index = Number(path.split('/').at(-1))
-    if (method === 'PUT') { chunks.set(index, new Uint8Array(options!.body as Uint8Array)); return new Response(null, { status: 204 }) }
+    if (method === 'PUT') {
+      if (bodyInit === undefined || bodyInit === null) throw new Error('Raw chunk PUT is missing its request body')
+      chunks.set(index, new Uint8Array(await new Response(bodyInit).arrayBuffer()))
+      return new Response(null, { status: 204 })
+    }
     return new Response(new Blob([chunks.get(index)!.slice()]))
   }
   const context = protobufContextForRequest(method, url.href, `${url.origin}/api/v1`)
-  const requestBytes = options?.body === undefined
+  const requestBytes = bodyInit === undefined || bodyInit === null
     ? null
-    : new Uint8Array(await new Response(options.body as BodyInit).arrayBuffer())
+    : new Uint8Array(await new Response(bodyInit).arrayBuffer())
   const body = requestBytes === null
     ? null
     : context === null
@@ -122,7 +139,10 @@ globalThis.fetch = async (input, options) => {
   else if (path === `/groups/${groupId}`) value = { conversation_id: groupId, title: group.title, description: 'Описание с сервера', is_public: false, owner_account_id: accountId, handle: 'workgroup', handle_normalized: 'workgroup', member_count: 2, created_at: 1000, updated_at: 1000 }
   else if (path === `/groups/${groupId}/members`) value = [{ account_id: accountId, role: 'owner', permissions: 1023, muted_until: null, joined_at: 1000 }, { account_id: peerId, role: 'member', permissions: 0, muted_until: null, joined_at: 1000 }]
   else if (path === `/conversations/${groupId}/invites`) value = []
-  else if (path === '/conversations') value = [{ ...group, member_count: 2, created_at: 1000, updated_at: 1000, last_envelope_at: 1000, archived_at: null, muted_until: null }]
+  else if (path === '/conversations') value = [
+    { ...group, member_count: 2, created_at: 1000, updated_at: 1000, last_envelope_at: 1000, archived_at: null, muted_until: null },
+    { id: channelId, kind: 'channel', title: channel.title, avatarUrl: null, member_count: 2, created_at: 1000, updated_at: 1000, last_envelope_at: 1000, archived_at: null, muted_until: null },
+  ]
   else if (path === '/calls') value = calls
   else if (path === '/calls/call' && method === 'DELETE') { calls = []; return new Response(null, { status: 204 }) }
   else if (path === '/security/events') value = [{ id: 'event', event_type: 'login_ok', ip_address: '127.0.0.1', user_agent: 'Local test', metadata: null, created_at: 1000 }]
@@ -135,10 +155,16 @@ globalThis.fetch = async (input, options) => {
     headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE },
   })
 }
+globalThis.fetch = mockFetch
+window.fetch = mockFetch
 const checks: string[] = []
 const host = document.createElement('div')
 host.style.width = '375px'; host.style.height = '812px'; host.className = 'flex flex-col'; document.body.append(host)
 const root = createRoot(host)
+Object.defineProperty(window, '__fhMockDebug', {
+  configurable: true,
+  value: { apiBaseUrl: API_BASE_URL, fetchCalls: mockFetchCalls, requests },
+})
 function check(value: unknown, message: string): asserts value { if (!value) throw new Error(message); checks.push(message) }
 async function waitFor(condition: () => boolean, label: string) {
   const until = Date.now() + 8000
@@ -161,6 +187,7 @@ function inputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }
 async function run() {
+  check(new URL(API_BASE_URL, location.href).origin === location.origin, 'REST client targets the local smoke origin')
   const apiBase = `${location.origin}/api/v1`
   const vapidContext = protobufContextForRequest('GET', `${apiBase}/push/vapid`, apiBase)
   check(vapidContext !== null, 'VAPID response has a protobuf REST route')
@@ -240,6 +267,10 @@ async function run() {
   await waitFor(() => document.body.innerText.includes('Друг') && document.body.innerText.includes('01:00'), 'call history')
   ;(host.querySelector('button[aria-label="Удалить запись"]') as HTMLButtonElement).click()
   await waitFor(() => !!document.querySelector('[role="dialog"]'), 'delete call confirmation')
+  check(
+    calls.length === 1 && !requests.some((request) => request.path === '/calls/call' && request.method === 'DELETE'),
+    'opening call deletion confirmation does not delete the call',
+  )
   button('Удалить').click()
   await waitFor(() => calls.length === 0, 'delete call')
   check(true, 'call history resolves peer names, displays duration and deletes only after confirmation')
@@ -362,7 +393,11 @@ async function run() {
   ;(document.querySelector('[role="menu"] button[aria-label*="❤️"]') as HTMLButtonElement).click()
   await waitFor(() => requests.some((request) => request.path.endsWith('/reactions') && request.method === 'POST' && request.body?.emoji === '❤️'), 'post reaction sent')
   await waitFor(() => requests.filter((request) => request.path.endsWith('/reactions') && request.method === 'GET').length > reactionCountBefore, 'post reaction list refreshes')
-  check(true, 'channel reaction list requests the confirmed single page of 200')
+  const refreshedReactionPage = requests.filter((request) => request.path.endsWith('/reactions') && request.method === 'GET').at(-1)
+  check(
+    refreshedReactionPage !== undefined && new URLSearchParams(refreshedReactionPage.query).get('limit') === '200',
+    'channel reaction list requests the confirmed single page of 200',
+  )
   firstPostCard.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 120, clientY: 120 }))
   await waitFor(() => !!document.querySelector('[role="menu"] button'))
   button('Удалить публикацию').click()
@@ -376,6 +411,7 @@ async function run() {
   await waitFor(() => requests.filter((request) => request.path.endsWith('/can-publish')).length >= 3, 'subscriber permissions loaded')
   await new Promise((resolve) => setTimeout(resolve, 100))
   check(!host.querySelector('textarea') && ![...host.querySelectorAll('button')].some((element) => element.textContent === 'Опубликовать'), 'channel subscriber has no publication composer')
+  await waitFor(() => !!host.querySelector('article'), 'subscriber channel posts')
   const subscriberPostCard = host.querySelector('article')!
   subscriberPostCard.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 120, clientY: 120 }))
   await waitFor(() => !!document.querySelector('[role="menu"]'))
@@ -388,4 +424,4 @@ async function run() {
   return checks
 }
 void run().then((passed) => originalFetch('/result', { method: 'POST', body: JSON.stringify({ ok: true, checks: passed }) }))
-  .catch((error: unknown) => originalFetch('/result', { method: 'POST', body: JSON.stringify({ ok: false, error: error instanceof Error ? `${error.message}\n${error.stack}` : String(error), checks }) }))
+  .catch((error: unknown) => originalFetch('/result', { method: 'POST', body: JSON.stringify({ ok: false, error: error instanceof Error ? `${error.message}\n${error.stack}` : String(error), checks, debug: (window as Window & { __fhMockDebug?: unknown }).__fhMockDebug }) }))

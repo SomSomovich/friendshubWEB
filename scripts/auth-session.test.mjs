@@ -18,7 +18,7 @@ async function harness(options = {}, shared) {
   const state = shared ?? {
     settings: new Map([[`device_number:${FH}`, '3']]), storage: new Map(),
     snapshot: options.restored ?? false, saved: [], calls: [], revoked: [],
-    registrations: 0, uploads: 0, snapshots: 0, deleted: 0,
+    registrations: 0, uploads: 0, snapshots: 0, deleted: 0, voiceClears: 0,
   }
   const stubs = {
     '../api/errors': { ApiError: TestApiError },
@@ -58,12 +58,12 @@ async function harness(options = {}, shared) {
     },
     '../storage/crypto_state': { deleteSnapshot: async () => { state.snapshot = false; state.deleted++ } },
     '../state/accountRegistry': { destroyAccountStore() {}, getAccountStore() {}, refreshAccountStore() {} },
-    '../state/pendingVoiceStore': { usePendingVoiceStore: { getState: () => ({ clear() {} }) } },
+    '../state/pendingVoiceStore': { usePendingVoiceStore: { getState: () => ({ clear() { state.voiceClears++ } }) } },
     '../state/connection': {
-      DEVICE_LABEL: 'Web', connectedAccountId: () => null,
+      DEVICE_LABEL: 'Web', connectedAccountId: () => options.connectedAccountId ?? null,
       disconnectConnection: async () => {}, ensureConnected: async () => {},
     },
-    '../state/uiStore': { useUiStore: { getState: () => ({ setActiveAccount() {} }) } },
+    '../state/uiStore': { useUiStore: { getState: () => ({ activeAccountId: options.activeAccountId ?? null, setActiveAccount() {} }) } },
     '../storage/accounts': {
       listAccounts: async () => [], purgeAccount: async () => {},
       saveAccount: async (account) => { state.saved.push(account) },
@@ -227,6 +227,26 @@ test('expired and legacy unbound challenges never hit the 2FA endpoint', async (
     await assert.rejects(auth.startLoginWithTotp('old', '123456', FH))
   }
   assert.equal(operations(state, 'loginWithTotp').length, 0)
+})
+
+test('forgetting an inactive account preserves active-session voice recordings', async () => {
+  const { auth, state } = await harness({
+    connectedAccountId: 'inactive-account', activeAccountId: 'active-account',
+  })
+  await auth.forgetAccount({ id: 'inactive-account', sessionToken: 'inactive', deviceNumber: 2 })
+  assert.equal(state.voiceClears, 0)
+})
+
+test('forgetting the connected account clears its session voice recordings', async () => {
+  const { auth, state } = await harness({ connectedAccountId: 'active-account' })
+  await auth.forgetAccount({ id: 'active-account', sessionToken: 'active', deviceNumber: 2 })
+  assert.equal(state.voiceClears, 1)
+})
+
+test('forgetting the selected account clears pending voice recordings while offline', async () => {
+  const { auth, state } = await harness({ activeAccountId: 'active-account' })
+  await auth.forgetAccount({ id: 'active-account', sessionToken: 'active', deviceNumber: 2 })
+  assert.equal(state.voiceClears, 1)
 })
 
 test('an invalid code can be corrected on its still active challenge', async () => {

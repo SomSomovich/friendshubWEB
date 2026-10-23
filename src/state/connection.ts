@@ -164,7 +164,7 @@ async function beginConnection(account: Account, generation: number): Promise<Ac
   }
 
   active = entry
-  setActiveClient(client)
+  setActiveClient(client, account.id)
   detachFatal = client.on('fatal', () => {
     if (active !== entry) return
     void teardownConnection(entry).catch((error: unknown) => {

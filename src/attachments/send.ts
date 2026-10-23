@@ -4,7 +4,7 @@ import { ownDeviceCopies } from '../crypto/send'
 import { encodePayload, type AttachmentKeyPayload } from '../crypto/payloads'
 import { persistSnapshot } from '../crypto/snapshot'
 import { ENVELOPE_TYPE_ATTACHMENT_KEY } from '../ws/envelopeTypes'
-import { requireActiveClient } from '../ws/activeClient'
+import { requireActiveClientForAccount } from '../ws/activeClient'
 import { pairwiseFanout, resolvePeerDevices } from '../crypto/envelopes'
 import { fileToWebp, MESSAGE_IMAGE } from '../utils/image'
 import type { Account, Envelope } from '../types'
@@ -178,7 +178,7 @@ async function broadcastKey(
   }
 
   if (envelopes.length > 0) {
-    await requireActiveClient().uploadEnvelopes(envelopes)
+    await requireActiveClientForAccount(account.id).uploadEnvelopes(envelopes)
     await persistSnapshot(account.id)
   }
 }

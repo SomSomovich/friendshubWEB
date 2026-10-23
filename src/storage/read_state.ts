@@ -1,5 +1,5 @@
 import { nowSeconds } from '../utils/time'
-import { getSetting, setSetting, updateSetting } from './settings'
+import { getSetting, updateSetting } from './settings'
 
 /**
  * Local per-conversation bookkeeping: how far this device has read, and which
@@ -57,7 +57,7 @@ export async function markConversationRead(
 ): Promise<void> {
   await updateSetting(readStateKey(accountId), (raw) => {
     const state = parseReadState(raw)
-    state[conversationId] = at
+    state[conversationId] = Math.max(state[conversationId] ?? 0, at)
     return JSON.stringify(state)
   })
 }
@@ -88,6 +88,10 @@ function peerCacheKey(accountId: string): string {
  */
 export async function loadPeerCache(accountId: string): Promise<Record<string, string>> {
   const raw = await getSetting(peerCacheKey(accountId))
+  return parsePeerCache(raw)
+}
+
+function parsePeerCache(raw: string | null): Record<string, string> {
   if (raw === null) {
     return {}
   }
@@ -110,9 +114,11 @@ export async function loadPeerCache(accountId: string): Promise<Record<string, s
 }
 
 export async function rememberPeer(accountId: string, conversationId: string, peerAccountId: string): Promise<void> {
-  const cache = await loadPeerCache(accountId)
-  cache[conversationId] = peerAccountId
-  await setSetting(peerCacheKey(accountId), JSON.stringify(cache))
+  await updateSetting(peerCacheKey(accountId), (raw) => {
+    const cache = parsePeerCache(raw)
+    cache[conversationId] = peerAccountId
+    return JSON.stringify(cache)
+  })
 }
 
 /**

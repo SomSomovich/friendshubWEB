@@ -19,6 +19,7 @@ import { refreshPins } from './pins'
 import { triggerNudgeEffect } from '../utils/nudge'
 import { isMuteActive } from '../utils/time'
 import { cleanupExpiredConversation } from './expiredConversation'
+import { requestConversationIfUnknown } from './conversationRefresh'
 
 /**
  * Wires one WebSocket to one account's store.
@@ -56,6 +57,7 @@ export function attachClientToAccount(client: WsClientLike, account: Account): (
   // WASM module, which has no lock of its own.
   let chain: Promise<void> = Promise.resolve()
   let disposed = false
+  const requestedConversations = new Set<string>()
 
   const detachDelivery = client.on('delivery', ({ envelopes }) => {
     if (disposed) return
@@ -64,7 +66,7 @@ export function attachClientToAccount(client: WsClientLike, account: Account): (
         .then(async () => {
           if (disposed) return
           await runReceiveWork(account.id, () => store.getState().actions.applyEnvelope(envelope))
-          requestConversationIfUnknown(store, account.id, envelope.conversationId)
+          await requestConversationIfUnknown(store, account.id, envelope.conversationId, requestedConversations)
           await announceMessage(store, account, envelope)
         })
         .catch((error: unknown) => {
@@ -186,7 +188,7 @@ export function attachClientToAccount(client: WsClientLike, account: Account): (
       pinnedAt: previous?.pinnedAt ?? null, discussionCommentCount: previous?.discussionCommentCount ?? 0,
     }])
     store.setState((state) => ({ messagesVersion: state.messagesVersion + 1 }))
-    requestConversationIfUnknown(store, account.id, event.channelId)
+    void requestConversationIfUnknown(store, account.id, event.channelId, requestedConversations)
   })
 
   const detachFatal = client.on('fatal', ({ code }) => {
@@ -260,6 +262,7 @@ export function attachClientToAccount(client: WsClientLike, account: Account): (
   return () => {
     if (detachPromise !== null) return detachPromise
     disposed = true
+    requestedConversations.clear()
     clearInterval(prekeyTimer)
     detachDelivery()
     detachHistoryRequest()
@@ -366,40 +369,4 @@ async function announceMessage(
     body: message?.plaintext ?? '',
     muted: isMuteActive(conversation.mutedUntil),
   })
-}
-
-/**
- * Conversations already asked for during this connection.
- *
- * A message from somebody the account has never talked to arrives before its
- * conversation does — the server sends the envelope, not the list. One extra
- * sync per unknown conversation is enough; a per-connection memo keeps a burst
- * of ten messages from becoming ten requests.
- */
-const requested = new Set<string>()
-
-function requestConversationIfUnknown(
-  store: StoreApi<AccountStore>,
-  accountId: string,
-  conversationId: string | null,
-): void {
-  if (conversationId === null) {
-    return
-  }
-  if (store.getState().conversations.some((entry) => entry.id === conversationId)) {
-    return
-  }
-
-  const key = `${accountId}:${conversationId}`
-  if (requested.has(key)) {
-    return
-  }
-  requested.add(key)
-
-  void store
-    .getState()
-    .actions.loadConversations()
-    .catch((error: unknown) => {
-      console.warn('[state] could not refresh the conversation list', error)
-    })
 }

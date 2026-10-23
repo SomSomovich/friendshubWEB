@@ -5,16 +5,10 @@ import { ApiError } from '../../api/errors'
 import { cancelScheduled, listScheduled, type ScheduledEnvelope } from '../../api/scheduled'
 import { useToast } from '../../hooks/useToast'
 import type { Account } from '../../types'
+import { groupScheduled, type ScheduledMessage } from '../../utils/scheduledMessages'
 import { Button } from '../ui/Button'
 import { EmptyState } from '../ui/EmptyState'
 import { Modal } from '../ui/Modal'
-
-type ScheduledMessage = {
-  key: string
-  sendAt: number
-  createdAt: number
-  envelopeIds: string[]
-}
 
 export function ScheduledMessagesDialog({
   open,
@@ -150,16 +144,4 @@ export function ScheduledMessagesDialog({
       )}
     </Modal>
   )
-}
-
-function groupScheduled(items: ScheduledEnvelope[], conversationId: string): ScheduledMessage[] {
-  return items
-    .filter((item) => item.conversationId === conversationId)
-    .map((item) => ({
-      key: item.envelopeId,
-      sendAt: item.sendAt,
-      createdAt: item.clientTimestamp,
-      envelopeIds: [item.envelopeId],
-    }))
-    .sort((a, b) => a.sendAt - b.sendAt || a.createdAt - b.createdAt || a.key.localeCompare(b.key))
 }

@@ -79,9 +79,10 @@ export function ConversationProfileModal({
   const [busy, setBusy] = useState(false)
 
   const staff = isConversationStaff(members.self)
+  const confirmedOwner = isConfirmedOwner(members)
   // Ownership must be transferred in settings before an owner can leave.
   const canLeave = (conversation.kind === 'group' || conversation.kind === 'channel') &&
-    (members.self === null || members.self.role !== 'owner')
+    isConfirmedNonOwner(members)
 
   const title = metadata.data?.title ?? (isChannel ? t('conversation.channel') : t('conversation.group'))
   const preview = members.members.slice(0, MEMBER_PREVIEW)
@@ -225,9 +226,9 @@ export function ConversationProfileModal({
             <p className="text-xs text-pretty text-fg-muted">
               {isChannel ? t('conversation.leave.channelHint') : t('conversation.leave.groupHint')}
             </p>
-          ) : (
+          ) : confirmedOwner ? (
             <p className="text-xs text-pretty text-fg-muted">{t('conversation.leave.ownerNote')}</p>
-          )}
+          ) : null}
         </div>}
       </Modal>
 
@@ -247,6 +248,14 @@ export function ConversationProfileModal({
       />
     </>
   )
+}
+
+function isConfirmedNonOwner(state: Pick<ReturnType<typeof useConversationMembers>, 'loading' | 'failed' | 'self'>): boolean {
+  return !state.loading && !state.failed && state.self !== null && state.self.role !== 'owner'
+}
+
+function isConfirmedOwner(state: Pick<ReturnType<typeof useConversationMembers>, 'loading' | 'failed' | 'self'>): boolean {
+  return !state.loading && !state.failed && state.self?.role === 'owner'
 }
 
 /** Members shown before the list is summarised as "and N more". */

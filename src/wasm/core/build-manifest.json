@@ -1,7 +1,7 @@
 {
   "package": "friendshub-core-wasm",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "target": "wasm32-unknown-unknown",
-  "wasmSha256": "42bf05b2be8a4d7e7e4657acfd62c67c44d8928a56bd378e4ec3b1c09b6dbdfd",
-  "glueSha256": "a1d54f63894c31dc3c4ebf55771ac083054a23b4c6c2b903fe191e46b82e151d"
+  "wasmSha256": "56d4192227264a564ccfb2775e6d45b80682deb9186092f322a8c10cbb59df79",
+  "glueSha256": "922dbb794fbd47085f2d9e4b6414a3fabfe33fd67b43c3d7c9c74767374b595f"
 }

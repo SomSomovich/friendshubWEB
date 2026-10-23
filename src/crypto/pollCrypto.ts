@@ -7,7 +7,7 @@ import { groupDecrypt, groupEncrypt } from '../wasm'
 import { base64ToHex, hexToBase64 } from '../utils/base64'
 import { hexToUtf8, utf8ToHex } from '../utils/hex'
 import { nowSeconds } from '../utils/time'
-import { requireActiveClient } from '../ws/activeClient'
+import { requireActiveClientForAccount } from '../ws/activeClient'
 import { ENVELOPE_TYPE_MESSAGE } from '../ws/envelopeTypes'
 import type { Account, Envelope } from '../types'
 
@@ -121,6 +121,6 @@ async function sendPollHistoryEnvelope(
     }
   }
   envelopes.push(...await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, conversationId))
-  if (envelopes.length > 0) await requireActiveClient().uploadEnvelopes(envelopes)
+  if (envelopes.length > 0) await requireActiveClientForAccount(account.id).uploadEnvelopes(envelopes)
   await persistSnapshot(account.id)
 }

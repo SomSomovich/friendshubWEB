@@ -51,13 +51,21 @@ function describe(error: unknown): string {
   return text.slice(0, 400)
 }
 
-async function buildAccount(fhNumber: string, password: string, deviceNumber: number, tag: string): Promise<Account> {
+async function buildAccount(
+  fhNumber: string,
+  password: string,
+  deviceNumber: number,
+  tag: string,
+  onSessionReady: (credentials: Pick<Account, 'sessionToken' | 'deviceNumber'>) => void,
+): Promise<Account> {
   const session = await login(fhNumber, password, deviceNumber)
   if (session.kind !== 'session') {
     throw new Error(`login for ${tag} demanded TOTP`)
   }
 
-  const me = await getMe({ sessionToken: session.sessionToken, deviceNumber })
+  const credentials = { sessionToken: session.sessionToken, deviceNumber }
+  onSessionReady(credentials)
+  const me = await getMe(credentials)
   return {
     id: me.id,
     userId: me.userId,
@@ -92,21 +100,32 @@ async function createPushClient(): Promise<WsClientLike> {
 
 async function run(): Promise<void> {
   const password = `e2e_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+  let aliceRegistered: Awaited<ReturnType<typeof register>> | null = null
+  let bobRegistered: Awaited<ReturnType<typeof register>> | null = null
+  let aliceCredentials: Pick<Account, 'sessionToken' | 'deviceNumber'> | null = null
+  let bobCredentials: Pick<Account, 'sessionToken' | 'deviceNumber'> | null = null
+  let aliceClientForCleanup: WsClientLike | null = null
+  let bobClientForCleanup: WsClientLike | null = null
 
-  // --- two fresh accounts, each with one registered device ------------------
+  try {
+    // --- two fresh accounts, each with one registered device ------------------
 
-  const aliceRegistered = await register(password)
-  check('Alice registers', typeof aliceRegistered.id === 'string' && aliceRegistered.id.length > 0, aliceRegistered.fhNumber)
-  const alice = await buildAccount(aliceRegistered.fhNumber, password, 1, 'Alice')
-  const aliceInit = await initializeAccount(alice, 'e2e-alice')
-  check('Alice registers device 1', aliceInit.deviceNumber === 1)
-  check('Alice uploads a prekey pool', aliceInit.prekeysUploaded === 100, `${aliceInit.prekeysUploaded} keys`)
+    aliceRegistered = await register(password)
+    check('Alice registers', typeof aliceRegistered.id === 'string' && aliceRegistered.id.length > 0, aliceRegistered.fhNumber)
+    const alice = await buildAccount(aliceRegistered.fhNumber, password, 1, 'Alice', (credentials) => {
+      aliceCredentials = credentials
+    })
+    const aliceInit = await initializeAccount(alice, 'e2e-alice')
+    check('Alice registers device 1', aliceInit.deviceNumber === 1)
+    check('Alice uploads a prekey pool', aliceInit.prekeysUploaded === 100, `${aliceInit.prekeysUploaded} keys`)
 
-  const bobRegistered = await register(password)
-  check('Bob registers', typeof bobRegistered.id === 'string', bobRegistered.fhNumber)
-  const bob = await buildAccount(bobRegistered.fhNumber, password, 1, 'Bob')
-  const bobInit = await initializeAccount(bob, 'e2e-bob')
-  check('Bob registers device 1 and a prekey pool', bobInit.deviceNumber === 1 && bobInit.prekeysUploaded === 100)
+    bobRegistered = await register(password)
+    check('Bob registers', typeof bobRegistered.id === 'string', bobRegistered.fhNumber)
+    const bob = await buildAccount(bobRegistered.fhNumber, password, 1, 'Bob', (credentials) => {
+      bobCredentials = credentials
+    })
+    const bobInit = await initializeAccount(bob, 'e2e-bob')
+    check('Bob registers device 1 and a prekey pool', bobInit.deviceNumber === 1 && bobInit.prekeysUploaded === 100)
 
   // --- Alice sends a direct message to Bob ----------------------------------
 
@@ -118,11 +137,14 @@ async function run(): Promise<void> {
     `${detail.members.length} members`,
   )
 
-  const [aliceClient, bobClient] = await Promise.all([createPushClient(), createPushClient()])
-  const deliveredToBob: Envelope[] = []
-  bobClient.on('delivery', (event) => {
-    deliveredToBob.push(...event.envelopes)
-  })
+    const aliceClient = await createPushClient()
+    aliceClientForCleanup = aliceClient
+    const bobClient = await createPushClient()
+    bobClientForCleanup = bobClient
+    const deliveredToBob: Envelope[] = []
+    bobClient.on('delivery', (event) => {
+      deliveredToBob.push(...event.envelopes)
+    })
 
   setActiveClient(aliceClient)
   await aliceClient.connect(alice)
@@ -237,23 +259,45 @@ async function run(): Promise<void> {
     `${savedSend.envelopes.length} envelopes`,
   )
 
-  // --- cleanup --------------------------------------------------------------
+  } finally {
+    setActiveClient(null)
 
-  await bobClient.close()
-  await logout(alice)
-  await logout(bob)
-  await reset(alice.id)
-  await reset(bob.id)
-  check('both accounts log out and release their crypto state', true)
+    let cleanupSucceeded = true
+    const cleanup = async (label: string, action: () => Promise<unknown>): Promise<void> => {
+      try {
+        await action()
+      } catch (error) {
+        cleanupSucceeded = false
+        check(`${label} succeeds`, false, describe(error))
+      }
+    }
 
-  // In the verdict, not just the console: the runner prints the verdict, and a
-  // throwaway account whose password is only in the browser's console cannot be
-  // cleaned up afterwards.
-  check(
-    'the throwaway accounts are reported for cleanup',
-    true,
-    `Alice ${alice.fhNumber} / Bob ${bob.fhNumber}, password ${password}`,
-  )
+    if (bobClientForCleanup !== null) {
+      await cleanup('Bob push client cleanup', () => bobClientForCleanup!.close())
+    }
+    if (aliceClientForCleanup !== null) {
+      await cleanup('Alice push client cleanup', () => aliceClientForCleanup!.close())
+    }
+    if (aliceCredentials !== null) {
+      await cleanup('Alice session logout', () => logout(aliceCredentials!))
+    }
+    if (bobCredentials !== null) {
+      await cleanup('Bob session logout', () => logout(bobCredentials!))
+    }
+    if (aliceRegistered !== null) {
+      await cleanup('Alice local crypto state cleanup', () => reset(aliceRegistered!.id))
+    }
+    if (bobRegistered !== null) {
+      await cleanup('Bob local crypto state cleanup', () => reset(bobRegistered!.id))
+    }
+
+    check('initialized accounts, sessions, and push clients are cleaned up', cleanupSucceeded)
+    check(
+      'the throwaway account credentials are reported for recovery',
+      true,
+      `Alice ${aliceRegistered?.fhNumber ?? '<not registered>'} / Bob ${bobRegistered?.fhNumber ?? '<not registered>'}, password ${password}`,
+    )
+  }
 }
 
 async function main(): Promise<void> {

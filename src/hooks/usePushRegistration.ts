@@ -1,6 +1,26 @@
 import { useEffect, useRef } from 'react'
-import { ensurePushRegistered } from '../pwa/push'
+import { ensurePushRegistered, type PushOutcome } from '../pwa/push'
 import { useActiveAccount } from './useActiveAccount'
+
+export function getOrStartPushRegistration(
+  requests: Map<string, Promise<PushOutcome>>,
+  registrationKey: string,
+  start: () => Promise<PushOutcome>,
+): Promise<PushOutcome> {
+  const existing = requests.get(registrationKey)
+  if (existing !== undefined) {
+    return existing
+  }
+
+  const pending = start()
+  const request = pending.finally(() => {
+    if (requests.get(registrationKey) === request) {
+      requests.delete(registrationKey)
+    }
+  })
+  requests.set(registrationKey, request)
+  return request
+}
 
 /**
  * Re-registers this device's push subscription after a sign-in.
@@ -16,7 +36,7 @@ export function usePushRegistration(): void {
   const sessionToken = account?.sessionToken ?? null
   const deviceNumber = account?.deviceNumber ?? null
   const registeredRef = useRef<string | null>(null)
-  const inFlightRef = useRef(new Set<string>())
+  const inFlightRef = useRef(new Map<string, Promise<PushOutcome>>())
   const retryAttempts = useRef(new Map<string, number>())
 
   useEffect(() => {
@@ -42,9 +62,13 @@ export function usePushRegistration(): void {
       }, delay)
     }
     const register = (): void => {
-      if (registeredRef.current === registrationKey || inFlightRef.current.has(registrationKey)) return
-      inFlightRef.current.add(registrationKey)
-      void ensurePushRegistered(registrationAccount)
+      if (registeredRef.current === registrationKey) return
+      const request = getOrStartPushRegistration(
+        inFlightRef.current,
+        registrationKey,
+        () => ensurePushRegistered(registrationAccount),
+      )
+      void request
         .then((outcome) => {
           if (cancelled) return
           if (outcome.kind === 'subscribed' || outcome.kind === 'unsupported' ||
@@ -61,9 +85,6 @@ export function usePushRegistration(): void {
           // A device that cannot be woken still receives everything over the socket.
           console.warn('[push] the device could not be registered', error)
           scheduleRetry()
-        })
-        .finally(() => {
-          inFlightRef.current.delete(registrationKey)
         })
     }
 

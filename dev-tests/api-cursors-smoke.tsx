@@ -13,6 +13,7 @@ import { useUiStore } from '../src/state/uiStore'
 import { saveConversations } from '../src/storage/conversations'
 import { getMessages, saveMessage, saveMessages } from '../src/storage/messages'
 import { rememberPeer } from '../src/storage/read_state'
+import { API_BASE_URL } from '../src/api/config'
 import type { MessageRecord } from '../src/storage/db'
 import type { Account, Conversation } from '../src/types'
 import type { ChannelPost } from '../src/api/channel_posts'
@@ -39,7 +40,11 @@ const events = ['registered', 'login_ok', 'login_fail', 'totp_enabled', 'totp_di
 const requests: { path: string; query: URLSearchParams; method: string }[] = []
 let role = 'admin', failNextReactionPage = true, failNextSavedPage = true, joins = 0
 let releaseReactionPage: (() => void) | undefined
+let reactionPageConsumed: Promise<void> | undefined
+let markReactionPageConsumed: (() => void) | undefined
+let consumedReactionPages = 0
 let holdReactionPage = false
+const mockFetchCalls: string[] = []
 const originalFetch = globalThis.fetch.bind(globalThis)
 function withResponseUrl(response: Response, url: string): Response {
   Object.defineProperty(response, 'url', { configurable: true, value: url })
@@ -52,15 +57,23 @@ function page<T>(rows: T[], url: URL, time: (row: T) => number, id: (row: T) => 
   const eligible = timestamp === null ? rows : rows.filter((row) => time(row) < Number(timestamp) || (time(row) === Number(timestamp) && id(row) < boundary!))
   return eligible.slice(0, Number(url.searchParams.get('limit') ?? 100))
 }
-globalThis.fetch = async (input, options) => {
-  const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, location.href)
+const mockFetch: typeof fetch = async (input, options) => {
+  const request = input instanceof Request ? input : null
+  const url = new URL(
+    typeof input === 'string' ? input : input instanceof URL ? input.href : request?.url ?? input.url,
+    location.href,
+  )
+  if (url.protocol === 'data:') return originalFetch(input, options)
+  const method = options?.method ?? request?.method ?? 'GET'
+  mockFetchCalls.push(`${method} ${url.origin === 'null' ? `${url.protocol}//` : url.href}${request === null ? ' init' : ' Request'}`)
+  if (url.origin !== location.origin) throw new Error(`Unexpected cross-origin cursor-test request: ${url.href}`)
   if (url.pathname === '/result') return originalFetch(input, options)
   const path = url.pathname.replace(/^\/api\/v1/, '')
-  const method = options?.method ?? 'GET'
   requests.push({ path, query: url.searchParams, method })
   const context = protobufContextForRequest(method, url.href, `${url.origin}/api/v1`)
   if (context === null) throw new Error(`Unexpected non-protobuf cursor-test request: ${method} ${path}`)
   let value: unknown
+  let heldReactionPage = false
   if (path === `/bots/${botId}/info`) value = { bot_id: botId, owner_account_id: account.id, handle: 'testbot', created_at: 1000 }
   else if (path === `/bots/${botId}/messages`) value = page(bots, url, (row) => row.created_at, (row) => row.id)
   else if (path === `/channel-posts/${postId}/reactions`) {
@@ -71,7 +84,8 @@ globalThis.fetch = async (input, options) => {
         headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE },
       }), url.href)
     }
-    if (holdReactionPage && url.searchParams.has('before_actor_id')) await new Promise<void>((resolve) => { releaseReactionPage = resolve })
+    heldReactionPage = holdReactionPage && url.searchParams.has('before_actor_id')
+    if (heldReactionPage) await new Promise<void>((resolve) => { releaseReactionPage = resolve })
     value = page(reactions, url, (row) => row.created_at, (row) => row.actor_id, true)
   }
   else if (path === `/channel-posts/${postId}`) value = post
@@ -97,11 +111,30 @@ globalThis.fetch = async (input, options) => {
   else if (path.startsWith('/invites/join/')) { joins++; value = { conversation_id: channelId } }
   else if (path === '/security/events') value = events.map((event_type, index) => ({ id: uuid(8000 + index), event_type, ip_address: null, user_agent: null, created_at: 1000, metadata: event_type === 'device_revoked' ? 'device_number=3' : event_type === 'sessions_revoked' ? 'count=5' : event_type.endsWith('_transferred') ? peerId : event_type.endsWith('_deleted') ? channelId : null }))
   else throw new Error(`Unexpected cursor-test request: ${path}`)
-  return new Response(encodeProtobufResponse(context, value), { headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE } })
+  const response = new Response(encodeProtobufResponse(context, value), { headers: { 'Content-Type': PROTOBUF_MEDIA_TYPE } })
+  if (path === `/channel-posts/${postId}/reactions` && heldReactionPage) {
+    const readBody = response.arrayBuffer.bind(response)
+    Object.defineProperty(response, 'arrayBuffer', {
+      configurable: true,
+      value: async () => {
+        const bytes = await readBody()
+        consumedReactionPages += 1
+        markReactionPageConsumed?.()
+        return bytes
+      },
+    })
+  }
+  return response
 }
+globalThis.fetch = mockFetch
+window.fetch = mockFetch
 const host = document.createElement('div')
 host.style.width = '375px'; document.body.append(host)
 const root = createRoot(host)
+Object.defineProperty(window, '__fhMockDebug', {
+  configurable: true,
+  value: { apiBaseUrl: API_BASE_URL, fetchCalls: mockFetchCalls, requests },
+})
 let revision = 0
 const checks: string[] = []
 function check(value: unknown, name: string): asserts value { if (!value) throw new Error(name); checks.push(name) }
@@ -127,6 +160,7 @@ function record(row: ReturnType<typeof envelope>, conversationId: string): Messa
     attachments: [], replyTo: null, forwardFrom: null, editedAt: null, isPinned: false, reactions: [], status: 'sent' }
 }
 async function run() {
+  check(new URL(API_BASE_URL, location.href).origin === location.origin, 'REST client targets the local smoke origin')
   const store = getAccountStore(account)
   store.setState({ conversations: conversations.map((row) => ({ ...row, accountId: account.id })) })
   await saveConversations(store.getState().conversations)
@@ -145,9 +179,14 @@ async function run() {
   show(<ChannelPostModal account={account} post={post} onClose={() => {}} />)
   await waitFor(() => document.querySelectorAll('[role="dialog"] li').length === 200, 'first reaction page')
   button('Загрузить ещё реакции').click()
-  await waitFor(() => !!document.querySelector('[role="dialog"] [role="alert"]'), 'reaction failure')
+  await waitFor(() => {
+    const request = requests.filter((row) => row.path.endsWith('/reactions') && row.query.has('before_actor_id')).at(-1)
+    const loadMore = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+      .find((node) => node.textContent?.trim() === 'Загрузить ещё реакции')
+    return request !== undefined && !failNextReactionPage && loadMore !== undefined && !loadMore.disabled
+  }, 'failed reaction page becomes retryable')
   check(document.querySelectorAll('[role="dialog"] li').length === 200, 'reaction page failure keeps already loaded rows')
-  button('Повторить').click()
+  button('Загрузить ещё реакции').click()
   await waitFor(() => document.querySelectorAll('[role="dialog"] li').length === 400, 'retry reaction page')
   button('Загрузить ещё реакции').click()
   await waitFor(() => document.querySelectorAll('[role="dialog"] li').length === 501, 'third reaction page')
@@ -155,13 +194,19 @@ async function run() {
   const reactionRequests = requests.filter((row) => row.path.endsWith('/reactions') && row.query.has('before_actor_id'))
   check(reactionRequests[0]?.query.toString() === reactionRequests[1]?.query.toString(), 'retry preserves the entire reaction cursor')
   holdReactionPage = true
+  reactionPageConsumed = new Promise<void>((resolve) => { markReactionPageConsumed = resolve })
   show(<ChannelPostModal account={account} post={post} onClose={() => {}} />)
   await waitFor(() => document.querySelectorAll('[role="dialog"] li').length === 200, 'remounted reactions')
   button('Загрузить ещё реакции').click()
   await waitFor(() => releaseReactionPage !== undefined, 'held reaction page')
   show(<p>Closed</p>); await waitFor(() => !document.querySelector('[role="dialog"]'), 'closed modal')
   releaseReactionPage!(); holdReactionPage = false
-  check(true, 'a pending reaction page can finish after the modal closes')
+  await reactionPageConsumed
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
+  check(
+    consumedReactionPages === 1 && !document.querySelector('[role="dialog"]'),
+    'a pending reaction page finishes after the modal closes without reopening it',
+  )
 
   show(<DeviceHistoryPanel account={account} />)
   await waitFor(() => !!host.querySelector(`option[value="${directId}"]`), 'device history selector')
@@ -227,4 +272,4 @@ async function run() {
   return checks
 }
 void run().then((passed) => originalFetch('/result', { method: 'POST', body: JSON.stringify({ ok: true, checks: passed }) }))
-  .catch((error: unknown) => originalFetch('/result', { method: 'POST', body: JSON.stringify({ ok: false, error: error instanceof Error ? `${error.message}\n${error.stack}` : String(error), checks }) }))
+  .catch((error: unknown) => originalFetch('/result', { method: 'POST', body: JSON.stringify({ ok: false, error: error instanceof Error ? `${error.message}\n${error.stack}` : String(error), checks, debug: (window as Window & { __fhMockDebug?: unknown }).__fhMockDebug }) }))

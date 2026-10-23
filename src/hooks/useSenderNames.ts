@@ -46,7 +46,7 @@ export async function primeSenderNames(
     names.set(contact.targetAccountId, contact.localUsername ?? contact.username)
   }
 
-  const unknown = senderIds.filter((id) => id !== account.id && !names.has(id))
+  const unknown = distinctSenderIds(senderIds).filter((id) => id !== account.id && !names.has(id))
   const missing: string[] = []
   for (const id of unknown) {
     const key = profileCacheKey(account.id, id)
@@ -77,6 +77,11 @@ export async function primeSenderNames(
   }
 
   return names
+}
+
+/** Keeps one billable profile lookup slot per distinct account id. */
+export function distinctSenderIds(senderIds: readonly string[]): string[] {
+  return [...new Set(senderIds)]
 }
 
 /**

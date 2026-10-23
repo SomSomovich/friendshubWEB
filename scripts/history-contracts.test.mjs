@@ -1,7 +1,7 @@
 /** Run: node --import tsx scripts/history-contracts.test.mjs */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { assembleHistoryChunk, clearHistoryFragments, historyChunks, parseHistoryChunk } from '../src/crypto/historyProtocol.ts'
+import { acknowledgeHistoryItem, assembleHistoryChunk, clearHistoryFragments, historyChunks, parseHistoryChunk } from '../src/crypto/historyProtocol.ts'
 import { receiveHistoryChunk } from '../src/crypto/historySync.ts'
 import { useHistorySyncStore } from '../src/state/historySyncStore.ts'
 const id = '019a1234-1234-7000-8000-000000000001'
@@ -19,6 +19,49 @@ test('large Unicode history items survive reversed fragment order and repeated f
     else assert.equal(assembleHistoryChunk(id, 2, chunk), undefined)
   }
   assert.deepEqual(received, value)
+})
+
+test('completed history assembly remains retryable until durable import is acknowledged', () => {
+  const chunks = historyChunks(transfer, id, 'message', 'retryable', { text: 'a'.repeat(30000) })
+  let completed
+  for (const chunk of chunks) completed = assembleHistoryChunk(id, 7, chunk) ?? completed
+  assert.deepEqual(completed, { text: 'a'.repeat(30000) })
+
+  // A final fragment can be redelivered after a transient IndexedDB failure.
+  assert.deepEqual(assembleHistoryChunk(id, 7, chunks.at(-1)), completed)
+  acknowledgeHistoryItem(id, 7, chunks[0])
+  assert.equal(assembleHistoryChunk(id, 7, chunks.at(-1)), undefined)
+  clearHistoryFragments(id)
+})
+
+test('terminally malformed JSON fragments release their completed assemblies', () => {
+  clearHistoryFragments(id)
+  const template = historyChunks(transfer, id, 'message', 'invalid-json-0', {})[0]
+  for (let index = 0; index < 32; index++) {
+    const chunk = {
+      ...template,
+      item_id: `invalid-json-${index}`,
+      data: Buffer.from('{broken json').toString('base64'),
+    }
+    assert.throws(() => assembleHistoryChunk(id, 11, chunk))
+  }
+
+  const valid = historyChunks(transfer, id, 'message', 'after-invalid', { text: 'still available' })[0]
+  assert.deepEqual(assembleHistoryChunk(id, 11, valid), { text: 'still available' })
+  acknowledgeHistoryItem(id, 11, valid)
+})
+
+test('completed history JSON that is not a record is rejected and released', () => {
+  clearHistoryFragments(id)
+  const chunk = {
+    ...historyChunks(transfer, id, 'message', 'invalid-shape', {})[0],
+    data: Buffer.from('null').toString('base64'),
+  }
+  assert.throws(() => assembleHistoryChunk(id, 11, chunk), /invalid history item/)
+
+  const valid = historyChunks(transfer, id, 'message', 'after-invalid-shape', { text: 'valid' })[0]
+  assert.deepEqual(assembleHistoryChunk(id, 11, valid), { text: 'valid' })
+  acknowledgeHistoryItem(id, 11, valid)
 })
 
 test('partial assemblies are isolated by source device and cleared on disconnect', () => {

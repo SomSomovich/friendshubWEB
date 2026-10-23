@@ -13,7 +13,7 @@ import type { WsClientLike } from '../ws/client'
 import { ENVELOPE_TYPE_SYNC } from '../ws/envelopeTypes'
 import type { HistoryRequestEvent } from '../ws/events'
 import { pairwise } from './envelopes'
-import { assembleHistoryChunk, clearHistoryFragments, historyChunks, type HistoryChunk } from './historyProtocol'
+import { acknowledgeHistoryItem, assembleHistoryChunk, clearHistoryFragments, discardHistoryItem, historyChunks, type HistoryChunk } from './historyProtocol'
 import { encodePayload, isRecord, parseKnownPayload, toDomainForward, toDomainReply, toWireForward, toWireReply } from './payloads'
 import { parsePollMetadata } from '../utils/polls'
 import { persistSnapshot } from './snapshot'
@@ -98,6 +98,11 @@ function timestamp(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
+function rejectInvalidHistoryItem(accountId: string, sourceDevice: number, chunk: HistoryChunk, message: string): never {
+  discardHistoryItem(accountId, sourceDevice, chunk)
+  throw new Error(message)
+}
+
 function historyPollData(item: Record<string, unknown>): MessageRecord['pollData'] | undefined {
   if (item['format_version'] === undefined) return undefined
   if (item['format_version'] !== 2 || !isRecord(item['poll_data'])) throw new Error('invalid history format version')
@@ -123,17 +128,18 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
   progress.touch(account.id, envelope.senderDeviceNumber, conversationId)
   const item = assembleHistoryChunk(account.id, envelope.senderDeviceNumber, chunk)
   if (item === undefined) return []
-  if (!isRecord(item)) throw new Error('invalid history item')
+  if (!isRecord(item)) rejectInvalidHistoryItem(account.id, envelope.senderDeviceNumber, chunk, 'invalid history item')
   const transferKey = `${account.id}:${envelope.senderDeviceNumber}:${chunk.transfer_id}:${conversationId}`
   const completion = completedItems.get(transferKey) ?? { messages: new Set<string>(), expected: null }
   if (chunk.item_kind === 'complete') {
-    if (!timestamp(item.message_count)) throw new Error('invalid history completion')
+    if (!timestamp(item.message_count)) rejectInvalidHistoryItem(account.id, envelope.senderDeviceNumber, chunk, 'invalid history completion')
     completion.expected = item.message_count
     completedItems.set(transferKey, completion)
     if (completion.messages.size === completion.expected) {
       progress.touch(account.id, envelope.senderDeviceNumber, conversationId, 0, true)
       completedItems.delete(transferKey)
     }
+    acknowledgeHistoryItem(account.id, envelope.senderDeviceNumber, chunk)
     return []
   }
   if (chunk.item_kind === 'attachment') {
@@ -144,7 +150,7 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
       !['attachment', 'thumbnail'].includes(String(item.kind)) ||
       !(item.file_name === null || typeof item.file_name === 'string' && item.file_name.length <= 4096) ||
       !(item.content_type === null || typeof item.content_type === 'string' && item.content_type.length <= 256)
-    ) throw new Error('invalid history attachment')
+    ) rejectInvalidHistoryItem(account.id, envelope.senderDeviceNumber, chunk, 'invalid history attachment')
     const existing = await getAttachment(account.id, chunk.item_id)
     const record: AttachmentRecord = { id: chunk.item_id, accountId: account.id, conversationId,
       kind: item.kind as AttachmentRecord['kind'], totalSize: item.total_size, chunkCount: item.chunk_count,
@@ -154,6 +160,7 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
       keyHex: existing.keyHex ?? record.keyHex, baseNonceHex: existing.baseNonceHex ?? record.baseNonceHex,
       fileName: existing.fileName ?? record.fileName, contentType: existing.contentType ?? record.contentType,
     } : record)
+    acknowledgeHistoryItem(account.id, envelope.senderDeviceNumber, chunk)
     return []
   }
   const payload = parseKnownPayload(item.message)
@@ -163,13 +170,25 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
     !timestamp(payload.created_at) || !timestamp(item.server_timestamp) || !(item.edited_at === null || timestamp(item.edited_at)) ||
     !Array.isArray(item.reactions) || item.reactions.length > 5000 ||
     !payload.attachment_ids.every(isUuid)
-  ) throw new Error('invalid history message')
-  const pollData = historyPollData(item)
-  const reactions: Reaction[] = item.reactions.map((reaction: unknown) => {
-    if (!isRecord(reaction) || typeof reaction.actor_id !== 'string' || !isUuid(reaction.actor_id) ||
-      typeof reaction.emoji !== 'string' || [...reaction.emoji].length > 16 || !timestamp(reaction.created_at)) throw new Error('invalid history reaction')
-    return { actorId: reaction.actor_id, emoji: reaction.emoji, createdAt: reaction.created_at }
-  })
+  ) rejectInvalidHistoryItem(account.id, envelope.senderDeviceNumber, chunk, 'invalid history message')
+  let pollData: MessageRecord['pollData'] | undefined
+  try {
+    pollData = historyPollData(item)
+  } catch (error) {
+    discardHistoryItem(account.id, envelope.senderDeviceNumber, chunk)
+    throw error
+  }
+  let reactions: Reaction[]
+  try {
+    reactions = item.reactions.map((reaction: unknown) => {
+      if (!isRecord(reaction) || typeof reaction.actor_id !== 'string' || !isUuid(reaction.actor_id) ||
+        typeof reaction.emoji !== 'string' || [...reaction.emoji].length > 16 || !timestamp(reaction.created_at)) throw new Error('invalid history reaction')
+      return { actorId: reaction.actor_id, emoji: reaction.emoji, createdAt: reaction.created_at }
+    })
+  } catch (error) {
+    discardHistoryItem(account.id, envelope.senderDeviceNumber, chunk)
+    throw error
+  }
   const finishItem = (): void => {
     completion.messages.add(payload.message_id)
     completedItems.set(transferKey, completion)
@@ -178,7 +197,11 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
       completedItems.delete(transferKey)
     }
   }
-  if (await getMessageByMessageId(account.id, conversationId, payload.message_id)) { finishItem(); return [] }
+  if (await getMessageByMessageId(account.id, conversationId, payload.message_id)) {
+    finishItem()
+    acknowledgeHistoryItem(account.id, envelope.senderDeviceNumber, chunk)
+    return []
+  }
   const message: MessageRecord = { accountId: account.id, envelopeId: uuidV7(), messageId: payload.message_id,
     conversationId, senderAccountId: item.sender_account_id, senderDeviceNumber: item.sender_device_number,
     recipientAccountId: account.id, recipientDeviceNumber: account.deviceNumber, envelopeType: 1,
@@ -189,6 +212,7 @@ export async function receiveHistoryChunk(account: Account, envelope: Envelope, 
   if (pollData !== undefined) message.pollData = pollData
   await saveMessage(message)
   finishItem()
+  acknowledgeHistoryItem(account.id, envelope.senderDeviceNumber, chunk)
   progress.touch(account.id, envelope.senderDeviceNumber, conversationId, 1)
   return [message]
 }

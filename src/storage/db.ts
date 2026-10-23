@@ -31,14 +31,17 @@ export const DATABASE_NAME = 'friendshub'
  *     same reason: poll list responses contain the ciphertext, not its title.
  * 6 — channel poll recovery gets a compound index over conversation and poll id,
  *     so it no longer scans every cached message in the channel.
+ * 7 — HTTP history replay records consumed non-message envelopes atomically
+ *     with crypto snapshots so a reload cannot spend the same ratchet twice.
  */
-export const DATABASE_VERSION = 6
+export const DATABASE_VERSION = 7
 
 /** The account record is keyed by its own id, so it needs no prefix. */
 export type ConversationRecord = Conversation & { accountId: string }
 export type MessageRecord = Message & { accountId: string }
 export type AttachmentRecord = Attachment & { accountId: string }
 export type CryptoStateRecord = { accountId: string; json: string; updatedAt: number }
+export type HistoryProgressRecord = { accountId: string; envelopeId: string }
 /**
  * A pin names its message by the logical id, not by an envelope.
  *
@@ -121,6 +124,7 @@ export interface FriendsHubDB extends DBSchema {
     }
   }
   crypto_state: { key: string; value: CryptoStateRecord }
+  history_progress: { key: [string, string]; value: HistoryProgressRecord }
   pinned: { key: [string, string, string]; value: PinnedRecord }
   local_pinned: { key: [string, string, string]; value: PinnedRecord }
   media_cache: {
@@ -261,6 +265,10 @@ async function upgradeSchema(
       'conversationId',
       'pollData.pollId',
     ])
+  }
+
+  if (oldVersion < 7) {
+    database.createObjectStore('history_progress', { keyPath: ['accountId', 'envelopeId'] })
   }
 
   // Later versions add `if (oldVersion < N) { ... }` branches here, and never

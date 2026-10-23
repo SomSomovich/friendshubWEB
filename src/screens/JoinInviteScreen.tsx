@@ -27,6 +27,8 @@ export function JoinInviteScreen() {
   const account = useActiveAccount()
 
   const [failed, setFailed] = useState(false)
+  const [syncFailed, setSyncFailed] = useState(false)
+  const [syncRetry, setSyncRetry] = useState(0)
   /** Survives React's development remount, so the news is shown once. */
   const announcedRef = useRef('')
   const requestRef = useRef<{ key: string; result: Promise<string> } | null>(null)
@@ -47,7 +49,12 @@ export function JoinInviteScreen() {
         const conversationId = await result
         // The list is drawn from the store, and a group nobody has heard of
         // would open as "chat not found".
-        await requireAccountStore(account.id).getState().actions.loadConversations()
+        const store = requireAccountStore(account.id)
+        const refreshed = await store.getState().actions.loadConversations()
+        if (!refreshed) {
+          if (!cancelled) setSyncFailed(true)
+          return
+        }
         if (cancelled || announcedRef.current === key) {
           return
         }
@@ -68,11 +75,11 @@ export function JoinInviteScreen() {
     return () => {
       cancelled = true
     }
-  }, [account, token, navigate, toast, t])
+  }, [account, token, navigate, toast, t, syncRetry])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center bg-bg text-fg">
-      {!failed ? (
+      {!failed && !syncFailed ? (
         <div className="flex flex-col items-center gap-3" role="status">
           <Spinner className="size-6 text-fg-muted" />
           <p className="text-sm text-fg-muted">{t('conversation.join.joining')}</p>
@@ -80,16 +87,17 @@ export function JoinInviteScreen() {
       ) : (
         <EmptyState
           icon={UserRoundPlus}
-          title={t('conversation.join.failed')}
-          description={t('conversation.join.failedHint')}
+          title={t(syncFailed ? 'conversation.join.syncFailed' : 'conversation.join.failed')}
+          description={t(syncFailed ? 'conversation.join.syncFailedHint' : 'conversation.join.failedHint')}
           action={
             <Button
               variant="secondary"
               onClick={() => {
-                void navigate(ROUTES.app, { replace: true })
+                if (syncFailed) setSyncRetry((value) => value + 1)
+                else void navigate(ROUTES.app, { replace: true })
               }}
             >
-              {t('conversation.join.toChats')}
+              {t(syncFailed ? 'common.retry' : 'conversation.join.toChats')}
             </Button>
           }
         />

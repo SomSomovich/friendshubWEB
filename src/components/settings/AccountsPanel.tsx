@@ -14,6 +14,7 @@ import { cn } from '../../utils/cn'
 import { Avatar } from '../ui/Avatar'
 import { Button } from '../ui/Button'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { PanelError } from './PanelError'
 import { PanelSkeleton } from './PanelSkeleton'
 import { SettingsCard } from './Section'
 
@@ -40,6 +41,7 @@ export function AccountsPanel() {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [pending, setPending] = useState<Account | null>(null)
   const [revision, setRevision] = useState(0)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -48,10 +50,12 @@ export function AccountsPanel() {
       .then((rows) => {
         if (!cancelled) {
           setAccounts(rows)
+          setLoadError(null)
         }
       })
       .catch((error: unknown) => {
         if (!cancelled) {
+          setLoadError(error instanceof Error ? error.message : String(error))
           fail(error)
         }
       })
@@ -81,7 +85,16 @@ export function AccountsPanel() {
 
   return (
     <SettingsCard title={t('settings.accounts.title')} description={t('settings.accounts.hint')}>
-      {accounts === null ? (
+      {loadError !== null ? (
+        <PanelError
+          message={loadError}
+          onRetry={() => {
+            setAccounts(null)
+            setLoadError(null)
+            setRevision((value) => value + 1)
+          }}
+        />
+      ) : accounts === null ? (
         <PanelSkeleton />
       ) : (
         <ul className="flex flex-col gap-2">

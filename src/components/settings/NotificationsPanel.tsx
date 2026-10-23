@@ -14,6 +14,7 @@ import {
 import type { Account } from '../../types'
 import { NOTIFICATION_SOUNDS, playNotificationSound } from '../../utils/notificationSound'
 import { Button } from '../ui/Button'
+import { PanelError } from './PanelError'
 import { PanelSkeleton } from './PanelSkeleton'
 import { SettingsCard, SettingsChoice, SettingsRow, SettingsToggle } from './Section'
 
@@ -22,22 +23,37 @@ export function SoundPanel({ account }: { account: Account }) {
   const { t } = useTranslation()
   const fail = useActionReporter('notifications')
 
-  const [prefs, setPrefs] = useState<NotificationPrefs | null>(null)
+  const [state, setState] = useState<{
+    accountId: string
+    prefs: NotificationPrefs | null
+    error: string | null
+  } | null>(null)
+  const [revision, setRevision] = useState(0)
 
   useEffect(() => {
     let cancelled = false
-    void readNotificationPrefs(account.id).then((value) => {
-      if (!cancelled) {
-        setPrefs(value)
-      }
-    })
+    void readNotificationPrefs(account.id)
+      .then((prefs) => {
+        if (!cancelled) setState({ accountId: account.id, prefs, error: null })
+      })
+      .catch((cause: unknown) => {
+        if (!cancelled) {
+          const message = cause instanceof Error ? cause.message : String(cause)
+          setState({ accountId: account.id, prefs: null, error: message })
+          fail(cause)
+        }
+      })
     return () => {
       cancelled = true
     }
-  }, [account.id])
+  }, [account.id, revision, fail])
+
+  const prefs = state?.accountId === account.id ? state.prefs : null
+  const readError = state?.accountId === account.id ? state.error : null
 
   function apply(next: NotificationPrefs): void {
-    setPrefs(next)
+    if (state?.accountId !== account.id || state.prefs === null) return
+    setState({ accountId: account.id, prefs: next, error: null })
     // Fire-and-forget: a preference must never make a click fail, and the screen
     // already shows the new value.
     void writeNotificationPrefs(account.id, next).catch((error: unknown) => {
@@ -49,7 +65,7 @@ export function SoundPanel({ account }: { account: Account }) {
   if (prefs === null) {
     return (
       <SettingsCard title={t('settings.notifications.sound')}>
-        <PanelSkeleton />
+        {readError === null ? <PanelSkeleton /> : <PanelError message={readError} onRetry={() => setRevision((value) => value + 1)} />}
       </SettingsCard>
     )
   }

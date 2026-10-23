@@ -1,6 +1,7 @@
 import { listFolders, removeConversationFromFolder } from '../api/folders'
 import { deleteConversationLocally } from '../storage/conversations'
 import { forgetTemporaryRoomExpiry } from '../storage/temporaryRooms'
+import { removeConversationFromOutbox } from './outbox'
 import type { Account } from '../types'
 import type { StoreApi } from 'zustand/vanilla'
 import type { AccountStore } from './accountStore'
@@ -38,6 +39,7 @@ async function performExpiredConversationCleanup(
     .catch((error: unknown) => {
       console.warn('[state] an expired conversation marker could not be removed', error)
     })
+  await removeConversationFromOutbox(account.id, conversationId)
   await deleteConversationLocally(account.id, conversationId)
   store.getState().actions.dropConversationMessages(conversationId)
   store.setState((state) => ({ messagesVersion: state.messagesVersion + 1 }))

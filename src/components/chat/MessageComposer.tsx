@@ -231,7 +231,7 @@ export function MessageComposer({
   }
 
   async function beginRecording(mode: 'voice' | 'video', gesture: NonNullable<typeof dragRef.current>): Promise<void> {
-    const started = mode === 'voice' ? await voice.start().then(() => true) : await videoCircle.start()
+    const started = mode === 'voice' ? await voice.start() : await videoCircle.start()
     if (!started || dragRef.current !== gesture || !gesture.pressed || gesture.cancelled) {
       if (mode === 'voice') voice.cancel()
       else videoCircle.cancel()
@@ -609,6 +609,11 @@ export function MessageComposer({
       {recordMode === 'video' && videoCircle.error !== null ? (
         <p role="alert" className="px-3 pb-2 text-xs text-danger">
           {t(`chat.videoNote.error.${videoCircle.error}`)}
+        </p>
+      ) : null}
+      {recordMode === 'voice' && voice.error !== null ? (
+        <p role="alert" className="px-3 pb-2 text-xs text-danger">
+          {t(`chat.voice.error.${voice.error}`)}
         </p>
       ) : null}
 

@@ -81,7 +81,12 @@ export function AttachmentViewer({ open, url, mime, onClose }: AttachmentViewerP
           className="max-h-full max-w-full"
         />
       ) : (
-        <img src={url} alt="" className="max-h-full max-w-full object-contain" />
+        <img
+          src={url}
+          alt=""
+          onClick={(event) => event.stopPropagation()}
+          className="max-h-full max-w-full object-contain"
+        />
       )}
     </div>,
     document.body,
