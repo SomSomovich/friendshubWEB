@@ -1,6 +1,4 @@
-import { API_BASE_URL, get, post } from './client'
-
-const BOT_API_BASE_URL = API_BASE_URL.replace(/\/api\/v1\/?$/u, '/api/bot/v1')
+import { callCoreApi } from './coreClient'
 
 export type BotApiMessageUpdateData = {
   messageId: string
@@ -33,16 +31,7 @@ export function getBotUpdates(
   token: string,
   input: { offset?: number; limit?: number; timeout?: number; signal?: AbortSignal } = {},
 ): Promise<BotUpdatesResponse> {
-  const timeout = Math.max(0, Math.min(60, Math.trunc(input.timeout ?? 60)))
-  const limit = Math.max(1, Math.min(500, Math.trunc(input.limit ?? 100)))
-  return get<BotUpdatesResponse>('/getUpdates', {
-    token,
-    baseUrl: BOT_API_BASE_URL,
-    cache: 'no-store',
-    query: { offset: input.offset ?? 0, limit, timeout },
-    signal: input.signal,
-    timeoutMs: (timeout + 5) * 1000,
-  })
+  return callCoreApi<BotUpdatesResponse>('getBotUpdates', [token, input])
 }
 
 /**
@@ -60,28 +49,20 @@ export async function pollBotUpdates(
     onOffset?: (lastHandledUpdateId: number) => void
   } = {},
 ): Promise<number> {
-  let offset = options.offset ?? 0
-  while (!options.signal?.aborted) {
-    let response: BotUpdatesResponse
-    try {
-      response = await getBotUpdates(token, {
-        offset,
+  return callCoreApi<number>(
+    'pollBotUpdates',
+    [
+      token,
+      {
+        offset: options.offset ?? 0,
         limit: options.limit,
         timeout: options.timeout,
         signal: options.signal,
-      })
-    } catch (cause) {
-      if (options.signal?.aborted) return offset
-      throw cause
-    }
-    for (const update of response.updates) {
-      if (options.signal?.aborted) return offset
-      await onUpdate(update)
-      offset = Math.max(offset, update.updateId)
-      options.onOffset?.(offset)
-    }
-  }
-  return offset
+      },
+      onUpdate,
+      options.onOffset,
+    ],
+  )
 }
 
 export type AnswerBotCallbackQueryInput = {
@@ -94,11 +75,5 @@ export type AnswerBotCallbackQueryInput = {
 
 /** All three identifiers are required because the server binds the answer to its source callback. */
 export function answerBotCallbackQuery(token: string, input: AnswerBotCallbackQueryInput): Promise<void> {
-  return post<void>('/answerCallbackQuery', {
-    callback_query_id: input.callbackQueryId,
-    account_id: input.accountId,
-    message_id: input.messageId,
-    ...(input.text === undefined ? {} : { text: input.text }),
-    ...(input.showAlert === undefined ? {} : { show_alert: input.showAlert }),
-  }, { token, baseUrl: BOT_API_BASE_URL })
+  return callCoreApi<void>('answerBotCallbackQuery', [token, input])
 }

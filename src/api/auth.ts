@@ -1,5 +1,5 @@
 import type { Account } from '../types'
-import { get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 export type AccountAuth = Pick<Account, 'sessionToken' | 'deviceNumber'>
 
@@ -38,7 +38,7 @@ export type MeResponse = {
 
 /** Passwords are 8..128 characters; anything else is rejected as `bad_request`. */
 export function register(password: string): Promise<RegisterResult> {
-  return post<RegisterResult>('/register', { password })
+  return callCoreApi<RegisterResult>('register', [{ password }])
 }
 
 /** Phase one. Any positive device routing number is accepted by the API. */
@@ -47,11 +47,11 @@ export function login(
   password: string,
   deviceNumber: number,
 ): Promise<LoginResult> {
-  return post<LoginResult>('/login', {
-    fh_number: fhNumber,
+  return callCoreApi<LoginResult>('login', [{
+    fhNumber,
     password,
-    device_number: deviceNumber,
-  })
+    deviceNumber,
+  }])
 }
 
 /** Phase two: a TOTP code or a backup code, consuming the challenge. */
@@ -60,17 +60,17 @@ export function loginWithTotp(
   code: string,
   deviceNumber: number,
 ): Promise<SessionResult> {
-  return post<SessionResult>('/login/2fa', {
-    challenge_token: challengeToken,
+  return callCoreApi<SessionResult>('loginWithTotp', [{
+    challengeToken,
     code,
-    device_number: deviceNumber,
-  })
+    deviceNumber,
+  }])
 }
 
 export function logout(account: AccountAuth): Promise<void> {
-  return post<void>('/logout', undefined, { account })
+  return callCoreApi<void>('logout', [], { account })
 }
 
-export function getMe(account: AccountAuth, options: { restCache?: boolean } = {}): Promise<MeResponse> {
-  return get<MeResponse>('/me', { account, ...options })
+export function getMe(account: AccountAuth): Promise<MeResponse> {
+  return callCoreApi<MeResponse>('getMe', [], { account })
 }

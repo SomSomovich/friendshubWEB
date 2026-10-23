@@ -1,4 +1,5 @@
-import { recordCall as recordCallApi, type CallStatus } from '../api/webrtc'
+import type { CallStatus } from '../api/webrtc'
+import { callCoreApi } from '../api/coreClient'
 import type { Account } from '../types'
 import { nowSeconds } from '../utils/time'
 import type { CallDirection } from './types'
@@ -28,13 +29,13 @@ export async function recordFinishedCall(call: FinishedCall): Promise<void> {
   const endedAt = Math.max(nowSeconds(), call.startedAt)
 
   try {
-    await recordCallApi(call.account, {
+    await callCoreApi('recordCall', [{
       peerAccountId: call.peerAccountId,
       direction: call.direction,
       status: call.status,
       startedAt: call.startedAt,
       endedAt,
-    })
+    }], { account: call.account })
   } catch (error) {
     console.warn('[calls] the call was not recorded in the history', error)
   }

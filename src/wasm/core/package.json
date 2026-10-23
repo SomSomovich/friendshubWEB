@@ -1,0 +1,21 @@
+{
+  "name": "friendshub-core-wasm",
+  "type": "module",
+  "description": "Browser bindings for FriendsHub core REST, push, Signal, and WebRTC transports",
+  "version": "0.1.5",
+  "license": "AGPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SomSomovich/friendshub-core"
+  },
+  "files": [
+    "friendshub_core_wasm_bg.wasm",
+    "friendshub_core_wasm.js",
+    "friendshub_core_wasm.d.ts"
+  ],
+  "main": "friendshub_core_wasm.js",
+  "types": "friendshub_core_wasm.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}

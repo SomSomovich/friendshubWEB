@@ -24,7 +24,10 @@ import { sendMessage, sendToSaved } from '../src/crypto/send'
 import type { Account, Envelope } from '../src/types'
 import { initWasm, reset } from '../src/wasm'
 import { setActiveClient } from '../src/ws/activeClient'
-import { WsClient } from '../src/ws/client'
+import type { WsClientLike } from '../src/ws/client'
+import { WS_URL } from '../src/ws/config'
+import { loadCoreWasm } from '../src/wasm/core'
+import { WasmPushClient } from '../src/wasm/core/pushClient'
 import {
   ENVELOPE_TYPE_EDIT,
   ENVELOPE_TYPE_MESSAGE,
@@ -82,6 +85,11 @@ async function waitFor<T>(probe: () => T | null, timeoutMs: number): Promise<T |
   }
 }
 
+async function createPushClient(): Promise<WsClientLike> {
+  const core = await loadCoreWasm()
+  return new WasmPushClient(new core.BrowserPushClient(WS_URL))
+}
+
 async function run(): Promise<void> {
   const password = `e2e_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
 
@@ -110,8 +118,7 @@ async function run(): Promise<void> {
     `${detail.members.length} members`,
   )
 
-  const aliceClient = new WsClient()
-  const bobClient = new WsClient()
+  const [aliceClient, bobClient] = await Promise.all([createPushClient(), createPushClient()])
   const deliveredToBob: Envelope[] = []
   bobClient.on('delivery', (event) => {
     deliveredToBob.push(...event.envelopes)
@@ -119,7 +126,8 @@ async function run(): Promise<void> {
 
   setActiveClient(aliceClient)
   await aliceClient.connect(alice)
-  check('Alice connects over the WebSocket', aliceClient.isConnected)
+  const aliceConnected = await waitFor(() => aliceClient.isConnected ? true : null, DELIVERY_TIMEOUT_MS)
+  check('Alice connects over the core WebSocket transport', aliceConnected === true)
 
   const sent = await sendMessage(
     alice,
@@ -148,7 +156,8 @@ async function run(): Promise<void> {
   // --- Bob receives it from the backlog and decrypts ------------------------
 
   await bobClient.connect(bob)
-  check('Bob connects over the WebSocket', bobClient.isConnected)
+  const bobConnected = await waitFor(() => bobClient.isConnected ? true : null, DELIVERY_TIMEOUT_MS)
+  check('Bob connects over the core WebSocket transport', bobConnected === true)
 
   const delivered = await waitFor(
     () => (deliveredToBob.length >= 3 ? deliveredToBob : null),

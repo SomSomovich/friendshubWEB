@@ -145,7 +145,6 @@ rather than what it does:
 | `src/components/settings/PrivacyPanels.tsx` | 335 | It is three panels that happen to share a file. |
 | `src/components/chat/MessageComposer.tsx` | 325 | The voice recorder is the independent half. |
 | `src/crypto/payloads.ts` | 324 | Parsing and the wire↔domain conversions. |
-| `src/ws/client.ts` | 324 | Handshake versus steady state. |
 
 Two files that *were* over the limit and are touched by this pass were brought
 under it: `MessageList.tsx` (392 → 158, split into `messageGroups.ts`,

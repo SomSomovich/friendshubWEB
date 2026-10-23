@@ -1,9 +1,13 @@
 import { loadOrInitializeAccount } from '../crypto/account'
 import { restoreSnapshot } from '../crypto/snapshot'
+import { disposeWasmCallController } from '../calls/wasmController'
 import type { Account } from '../types'
 import { getActiveClientOrNull, setActiveClient } from '../ws/activeClient'
-import { WsClient } from '../ws/client'
+import type { WsClientLike } from '../ws/client'
 import { WsError } from '../ws/errors'
+import { loadCoreWasm } from '../wasm/core/index'
+import { WasmPushClient } from '../wasm/core/pushClient'
+import { WS_URL } from '../ws/config'
 import { attachClientToAccount } from './wsBridge'
 
 /**
@@ -24,17 +28,15 @@ export type ConnectStep = 'keys' | 'socket'
 
 /** The name this browser registers under, wherever a device is registered. */
 export const DEVICE_LABEL = 'FriendsHub Web'
-/** The first connection's retry delays; the client owns reconnects after that. */
-const RETRY_DELAYS_MS = [2_000, 5_000, 10_000, 30_000]
-
 type ActiveConnection = {
+  account: Account
   accountId: string
-  client: WsClient
+  client: WsClientLike
   /** Unsubscribes the store bridge. */
   detach: () => Promise<void>
   teardown: Promise<void> | null
   cancelled: boolean
-  retryTimer: ReturnType<typeof setTimeout> | null
+  startController: AbortController
 }
 
 let active: ActiveConnection | null = null
@@ -79,7 +81,7 @@ export function ensureConnected(
         return
       }
       onStep?.('socket')
-      await connectWithRetry(entry, account, 0)
+      await startConnection(entry, account)
     } catch (error) {
       // The keys could not be prepared, which is fatal for this attempt:
       // release the slot so signing in again can take it.
@@ -113,7 +115,7 @@ export function resumeConnection(account: Account): Promise<void> {
     if (!isCurrentRequest(account.id, generation)) return
     const entry = await beginConnection(account, generation)
     if (entry === null) return
-    await connectWithRetry(entry, account, 0)
+    await startConnection(entry, account)
   })
 }
 
@@ -139,21 +141,26 @@ async function beginConnection(account: Account, generation: number): Promise<Ac
     return null
   }
 
-  const client = new WsClient()
+  const core = await loadCoreWasm()
+  if (!isCurrentRequest(account.id, generation)) return null
+  const client = new WasmPushClient(new core.BrowserPushClient(WS_URL))
   const detachBridge = attachClientToAccount(client, account)
   let detachFatal = (): void => {}
+  let detachCallDisconnect = (): void => {}
   const entry: ActiveConnection = {
+    account,
     accountId: account.id,
     client,
     // Subscribed before connecting: the server hands the backlog over with the
     // handshake, and a subscription made afterwards would miss it.
     detach: async () => {
       detachFatal()
+      detachCallDisconnect()
       await detachBridge()
     },
     teardown: null,
     cancelled: false,
-    retryTimer: null,
+    startController: new AbortController(),
   }
 
   active = entry
@@ -163,6 +170,9 @@ async function beginConnection(account: Account, generation: number): Promise<Ac
     void teardownConnection(entry).catch((error: unknown) => {
       console.warn('[state] the rejected socket could not be closed', error)
     })
+  })
+  detachCallDisconnect = client.on('disconnected', () => {
+    void disposeWasmCallController(account.id, true)
   })
   return entry
 }
@@ -176,10 +186,11 @@ function teardownConnection(entry: ActiveConnection): Promise<void> {
 
   if (active === entry) active = null
   entry.cancelled = true
-  clearRetry(entry)
+  entry.startController.abort()
   if (getActiveClientOrNull() === entry.client) setActiveClient(null)
 
   const teardown = (async () => {
+    await disposeWasmCallController(entry.accountId, true)
     await entry.detach()
     await entry.client.close()
   })()
@@ -192,16 +203,13 @@ function teardownConnection(entry: ActiveConnection): Promise<void> {
 }
 
 /**
- * Connects, and keeps retrying in the background while the server is unreachable.
- *
- * A socket that will not open is not a failed sign-in — the app works offline —
- * so this never rejects. Once the handshake succeeds, `WsClient` owns any
- * further reconnection.
+ * Starts the core-owned connection loop. BrowserPushClient handles retries
+ * before and after ServerHello, while this function returns so offline sign-in
+ * does not wait for a network connection.
  */
-async function connectWithRetry(
+async function startConnection(
   entry: ActiveConnection,
   account: Account,
-  attempt: number,
 ): Promise<void> {
   if (isStale(entry)) {
     return
@@ -211,22 +219,13 @@ async function connectWithRetry(
     await entry.client.connect({
       sessionToken: account.sessionToken,
       deviceNumber: account.deviceNumber,
-    })
+    }, entry.startController.signal)
   } catch (error) {
     if (isStale(entry)) {
       return
     }
-    if (error instanceof WsError && error.code === 'fatal') {
-      await abandon(entry)
-      return
-    }
-    const delay = RETRY_DELAYS_MS[Math.min(attempt, RETRY_DELAYS_MS.length - 1)] ?? 30_000
-    console.warn(`[state] the socket could not connect; retrying in ${delay} ms`, error)
-
-    entry.retryTimer = setTimeout(() => {
-      entry.retryTimer = null
-      void connectWithRetry(entry, account, attempt + 1)
-    }, delay)
+    if (error instanceof WsError && error.code === 'fatal') await abandon(entry)
+    else console.warn('[state] the core push connection could not be started', error)
   }
 }
 
@@ -267,11 +266,4 @@ function isActive(accountId: string): boolean {
 /** True once another connection has taken the slot, or this one was closed. */
 function isStale(entry: ActiveConnection): boolean {
   return entry.cancelled || active !== entry
-}
-
-function clearRetry(entry: ActiveConnection): void {
-  if (entry.retryTimer !== null) {
-    clearTimeout(entry.retryTimer)
-    entry.retryTimer = null
-  }
 }

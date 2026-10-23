@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { del, get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 /**
  * Pinned messages (API_FRONTEND.txt §11).
@@ -25,11 +25,7 @@ export function pinMessage(
   conversationId: string,
   messageId: string,
 ): Promise<void> {
-  return post<void>(
-    `/conversations/${encodeURIComponent(conversationId)}/pinned`,
-    { message_id: messageId },
-    { account },
-  )
+  return callCoreApi<void>('pinMessage', [{ conversationId, messageId }], { account })
 }
 
 export function unpinMessage(
@@ -37,11 +33,7 @@ export function unpinMessage(
   conversationId: string,
   messageId: string,
 ): Promise<void> {
-  return del<void>(
-    `/conversations/${encodeURIComponent(conversationId)}/pinned/${encodeURIComponent(messageId)}`,
-    undefined,
-    { account },
-  )
+  return callCoreApi<void>('unpinMessage', [{ conversationId, messageId }], { account })
 }
 
 /** Newest pin first, which is the order the banner cycles through in reverse. */
@@ -49,7 +41,5 @@ export function listPinnedMessages(
   account: AccountAuth,
   conversationId: string,
 ): Promise<PinnedMessage[]> {
-  return get<PinnedMessage[]>(`/conversations/${encodeURIComponent(conversationId)}/pinned`, {
-    account,
-  })
+  return callCoreApi<PinnedMessage[]>('listPinnedMessages', [{ conversationId }], { account })
 }

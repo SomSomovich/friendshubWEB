@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { get, post } from './client'
+import { callCoreApi } from './coreClient'
 import { recheckSessionAfterChallenge401 } from './sessionValidation'
 
 /**
@@ -24,7 +24,7 @@ export type DeletionStatus = {
 }
 
 export function initiateAccountDeletion(account: AccountAuth): Promise<DeletionInitiation> {
-  return post<DeletionInitiation>('/account/delete/initiate', undefined, { account })
+  return callCoreApi<DeletionInitiation>('initiateAccountDeletion', [], { account })
 }
 
 /** `code` is required when 2FA is enabled. */
@@ -32,9 +32,9 @@ export function confirmAccountDeletion(
   account: AccountAuth,
   input: { password: string; code: string | null },
 ): Promise<void> {
-  return post<void>(
-    '/account/delete/confirm',
-    { password: input.password, code: input.code },
+  return callCoreApi<void>(
+    'confirmAccountDeletion',
+    [{ password: input.password, code: input.code }],
     { account, sessionExpiryOn401: false },
   ).catch(async (error: unknown) => {
     await recheckSessionAfterChallenge401(account, error)
@@ -43,9 +43,9 @@ export function confirmAccountDeletion(
 }
 
 export function cancelAccountDeletion(account: AccountAuth): Promise<void> {
-  return post<void>('/account/delete/cancel', undefined, { account })
+  return callCoreApi<void>('cancelAccountDeletion', [], { account })
 }
 
 export function getAccountDeletionStatus(account: AccountAuth): Promise<DeletionStatus> {
-  return get<DeletionStatus>('/account/delete/status', { account })
+  return callCoreApi<DeletionStatus>('getAccountDeletionStatus', [], { account })
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useCoreAvatarImage } from '../../hooks/useCoreAvatarImage'
 import { cn } from '../../utils/cn'
 import { initialsOf } from '../../utils/initials'
 
@@ -26,6 +27,7 @@ export type AvatarProps = {
 }
 
 export function Avatar({ name, src, size = 'md', label, className }: AvatarProps) {
+  const imageSrc = useCoreAvatarImage(src)
   // Which URL failed, rather than a flag: a new `src` then clears the fallback on
   // its own, with no effect to synchronise.
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
@@ -33,7 +35,7 @@ export function Avatar({ name, src, size = 'md', label, className }: AvatarProps
   // A missing avatar is a 404, not a missing URL: most accounts have none, so
   // the initials are the normal case rather than an error path.
   const showImage =
-    src !== undefined && src !== null && src.length > 0 && src !== failedSrc
+    imageSrc !== null && imageSrc !== failedSrc
   const accessible =
     label === undefined ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label }
 
@@ -48,11 +50,11 @@ export function Avatar({ name, src, size = 'md', label, className }: AvatarProps
     >
       {showImage ? (
         <img
-          src={src}
+          src={imageSrc}
           alt=""
           className="size-full object-cover"
           onError={() => {
-            setFailedSrc(src ?? null)
+            setFailedSrc(imageSrc)
           }}
         />
       ) : (

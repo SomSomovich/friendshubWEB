@@ -1,6 +1,6 @@
 import type { Account } from '../types'
 import type { AccountAuth } from './auth'
-import { del, get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 export type OwnDevice = {
   id: string
@@ -50,7 +50,7 @@ export type RegisterDeviceInput = {
 }
 
 export function listOwnDevices(account: AccountAuth): Promise<OwnDevice[]> {
-  return get<OwnDevice[]>('/devices', { account })
+  return callCoreApi<OwnDevice[]>('listOwnDevices', [], { account })
 }
 
 /** Registers an identity using the current session; its routing binding is unchanged. */
@@ -58,29 +58,26 @@ export function registerDevice(
   account: Pick<Account, 'sessionToken'>,
   input: RegisterDeviceInput,
 ): Promise<OwnDevice> {
-  return post<OwnDevice>(
-    '/devices',
-    {
+  return callCoreApi<OwnDevice>(
+    'registerDevice',
+    [{
       name: input.name,
-      registration_id: input.registrationId,
-      identity_key_pub: input.identityKeyPub,
-    },
+      registrationId: input.registrationId,
+      identityKeyPub: input.identityKeyPub,
+    }],
     { token: account.sessionToken },
   )
 }
 
 export function revokeDevice(account: AccountAuth, deviceId: string): Promise<void> {
-  return del<void>(`/devices/${encodeURIComponent(deviceId)}`, undefined, { account })
+  return callCoreApi<void>('revokeDevice', [{ deviceId }], { account })
 }
 
 /** Requires a shared conversation with the peer, otherwise the server answers 404. */
 export function listPeerDevices(account: AccountAuth, peerAccountId: string): Promise<PeerDevice[]> {
   // Device membership determines the recipients for a new encrypted message,
   // so this lookup must reflect the current server state.
-  return get<PeerDevice[]>(`/accounts/${encodeURIComponent(peerAccountId)}/devices`, {
-    account,
-    restCache: false,
-  })
+  return callCoreApi<PeerDevice[]>('listPeerDevices', [{ peerAccountId }], { account })
 }
 
 /**
@@ -94,8 +91,5 @@ export function getPeerBundle(
   peerAccountId: string,
   deviceNumber: number,
 ): Promise<PrekeyBundle> {
-  return get<PrekeyBundle>(
-    `/accounts/${encodeURIComponent(peerAccountId)}/devices/${deviceNumber}/bundle`,
-    { account, preserveWireKeys: true },
-  )
+  return callCoreApi<PrekeyBundle>('getPeerBundle', [peerAccountId, deviceNumber], { account })
 }

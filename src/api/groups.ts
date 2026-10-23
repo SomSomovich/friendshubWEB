@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { del, get, patch, post, put } from './client'
+import { callCoreApi } from './coreClient'
 
 export type GroupCreated = {
   conversationId: string
@@ -125,42 +125,33 @@ export type CreateGroupInput = {
 }
 
 export function createGroup(account: AccountAuth, input: CreateGroupInput): Promise<GroupCreated> {
-  return post<GroupCreated>(
-    '/groups',
-    {
-      title: input.title,
-      member_ids: input.memberIds,
-      is_public: input.isPublic,
-      description: input.description,
-      ...(input.expiresInSeconds === undefined
-        ? {}
-        : { expires_in_seconds: input.expiresInSeconds }),
-    },
-    { account },
-  )
+  return callCoreApi<GroupCreated>('createGroup', [{
+    title: input.title,
+    memberIds: input.memberIds,
+    isPublic: input.isPublic,
+    description: input.description,
+    ...(input.expiresInSeconds === undefined ? {} : { expiresInSeconds: input.expiresInSeconds }),
+  }], { account })
 }
 
 export function listPublicGroups(account: AccountAuth, limit?: number): Promise<PublicGroup[]> {
-  return get<PublicGroup[]>('/groups/public', {
-    account,
-    query: { limit: limit ?? null },
-  })
+  return callCoreApi<PublicGroup[]>('listPublicGroups', [{ query: { limit: limit ?? null } }], { account })
 }
 
 /** Idempotent: joining a group you are already in is not an error. */
 export function joinGroup(account: AccountAuth, conversationId: string): Promise<void> {
-  return post<void>(`/groups/${encodeURIComponent(conversationId)}/join`, undefined, { account })
+  return callCoreApi<void>('joinGroup', [{ conversationId }], { account })
 }
 
 export function getGroupByHandle(account: AccountAuth, handle: string): Promise<GroupByHandle> {
-  return get<GroupByHandle>(`/groups/by-handle/${encodeURIComponent(handle)}`, { account, cache: 'no-store' })
+  return callCoreApi<GroupByHandle>('getGroupByHandle', [{ handle }], { account })
 }
 
 export function listGroupMembers(
   account: AccountAuth,
   conversationId: string,
 ): Promise<GroupMember[]> {
-  return get<GroupMember[]>(`/groups/${encodeURIComponent(conversationId)}/members`, { account })
+  return callCoreApi<GroupMember[]>('listGroupMembers', [{ conversationId }], { account })
 }
 
 export function setGroupMemberTag(
@@ -169,11 +160,7 @@ export function setGroupMemberTag(
   targetAccountId: string,
   tag: string,
 ): Promise<void> {
-  return put<void>(
-    `/groups/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(targetAccountId)}/tag`,
-    { tag },
-    { account },
-  )
+  return callCoreApi<void>('setGroupMemberTag', [{ conversationId, targetAccountId, tag }], { account })
 }
 
 export function removeGroupMemberTag(
@@ -181,11 +168,7 @@ export function removeGroupMemberTag(
   conversationId: string,
   targetAccountId: string,
 ): Promise<void> {
-  return del<void>(
-    `/groups/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(targetAccountId)}/tag`,
-    undefined,
-    { account },
-  )
+  return callCoreApi<void>('removeGroupMemberTag', [{ conversationId, targetAccountId }], { account })
 }
 
 export function setMemberRole(
@@ -193,15 +176,12 @@ export function setMemberRole(
   conversationId: string,
   target: { targetAccountId: string; role: 'admin' | 'member'; permissions: number },
 ): Promise<void> {
-  return post<void>(
-    `/groups/${encodeURIComponent(conversationId)}/members/role`,
-    {
-      target_account_id: target.targetAccountId,
-      role: target.role,
-      permissions: target.permissions,
-    },
-    { account },
-  )
+  return callCoreApi<void>('setMemberRole', [{
+    conversationId,
+    targetAccountId: target.targetAccountId,
+    role: target.role,
+    permissions: target.permissions,
+  }], { account })
 }
 
 /** `mutedUntil = null` unmutes. */
@@ -210,11 +190,11 @@ export function muteMember(
   conversationId: string,
   target: { targetAccountId: string; mutedUntil: number | null },
 ): Promise<void> {
-  return post<void>(
-    `/groups/${encodeURIComponent(conversationId)}/members/mute`,
-    { target_account_id: target.targetAccountId, muted_until: target.mutedUntil },
-    { account },
-  )
+  return callCoreApi<void>('muteMember', [{
+    conversationId,
+    targetAccountId: target.targetAccountId,
+    mutedUntil: target.mutedUntil,
+  }], { account })
 }
 
 export function setGroupHandle(
@@ -222,11 +202,7 @@ export function setGroupHandle(
   conversationId: string,
   handle: string,
 ): Promise<GroupHandle> {
-  return post<GroupHandle>(
-    `/groups/${encodeURIComponent(conversationId)}/profile`,
-    { handle },
-    { account },
-  )
+  return callCoreApi<GroupHandle>('setGroupHandle', [{ conversationId, handle }], { account })
 }
 
 // ---------------------------------------------------------------------------
@@ -255,58 +231,53 @@ export function createInvite(
   conversationId: string,
   kind: InviteKind,
 ): Promise<Invite> {
-  return post<Invite>(
-    `/conversations/${encodeURIComponent(conversationId)}/invites`,
-    { kind },
-    { account },
-  )
+  return callCoreApi<Invite>('createInvite', [{ conversationId, kind }], { account })
 }
 
 export function listInvites(account: AccountAuth, conversationId: string): Promise<Invite[]> {
-  return get<Invite[]>(`/conversations/${encodeURIComponent(conversationId)}/invites`, { account })
+  return callCoreApi<Invite[]>('listInvites', [{ conversationId }], { account })
 }
 
 export function revokeInvite(account: AccountAuth, inviteId: string): Promise<void> {
-  return del<void>(`/invites/${encodeURIComponent(inviteId)}`, undefined, { account })
+  return callCoreApi<void>('revokeInvite', [{ inviteId }], { account })
 }
 
 /** Joins a group or channel using its invitation token. */
 export function joinByInvite(account: AccountAuth, token: string): Promise<string> {
-  return post<{ conversationId: string }>(
-    `/invites/join/${encodeURIComponent(token)}`,
-    undefined,
-    { account },
-  ).then((response) => response.conversationId)
+  return callCoreApi<string>('joinByInvite', [token], { account })
 }
 
 
 export type GroupDetail = PublicGroup & { isPublic: boolean }
 
 export function getGroup(account: AccountAuth, conversationId: string): Promise<GroupDetail> {
-  return get(`/groups/${encodeURIComponent(conversationId)}`, { account, cache: 'no-store' })
+  return callCoreApi<GroupDetail>('getGroup', [{ conversationId }], { account })
 }
 
 export function updateGroup(account: AccountAuth, conversationId: string,
   input: { title?: string; description?: string; isPublic?: boolean }): Promise<void> {
-  return patch(`/groups/${encodeURIComponent(conversationId)}`, {
-    title: input.title, description: input.description, is_public: input.isPublic,
-  }, { account })
+  return callCoreApi<void>('updateGroup', [{
+    conversationId,
+    title: input.title,
+    description: input.description,
+    isPublic: input.isPublic,
+  }], { account })
 }
 
 export function deleteGroup(account: AccountAuth, conversationId: string): Promise<void> {
-  return del(`/groups/${encodeURIComponent(conversationId)}`, undefined, { account })
+  return callCoreApi<void>('deleteGroup', [{ conversationId }], { account })
 }
 
 export function transferGroupOwnership(account: AccountAuth, conversationId: string, newOwnerAccountId: string): Promise<void> {
-  return post(`/groups/${encodeURIComponent(conversationId)}/owner`, { new_owner_account_id: newOwnerAccountId }, { account })
+  return callCoreApi<void>('transferGroupOwnership', [{ conversationId, newOwnerAccountId }], { account })
 }
 
 export function addGroupMember(account: AccountAuth, conversationId: string, accountId: string): Promise<void> {
-  return post(`/groups/${encodeURIComponent(conversationId)}/members`, { account_id: accountId }, { account })
+  return callCoreApi<void>('addGroupMember', [{ conversationId, accountId }], { account })
 }
 
 export function removeGroupMember(account: AccountAuth, conversationId: string, accountId: string): Promise<void> {
-  return del(`/groups/${encodeURIComponent(conversationId)}/members/${encodeURIComponent(accountId)}`, undefined, { account })
+  return callCoreApi<void>('removeGroupMember', [{ conversationId, accountId }], { account })
 }
 
 /** Bans an account and removes it from the group in one operation. */
@@ -316,15 +287,15 @@ export function banGroupMember(
   accountId: string,
   reason?: string,
 ): Promise<void> {
-  return post<void>(
-    `/groups/${encodeURIComponent(conversationId)}/bans`,
-    { account_id: accountId, ...(reason === undefined ? {} : { reason }) },
-    { account },
-  )
+  return callCoreApi<void>('banGroupMember', [{
+    conversationId,
+    accountId,
+    ...(reason === undefined ? {} : { reason }),
+  }], { account })
 }
 
 export function listGroupBans(account: AccountAuth, conversationId: string): Promise<GroupBan[]> {
-  return get<GroupBan[]>(`/groups/${encodeURIComponent(conversationId)}/bans`, { account })
+  return callCoreApi<GroupBan[]>('listGroupBans', [{ conversationId }], { account })
 }
 
 export function unbanGroupMember(
@@ -332,9 +303,5 @@ export function unbanGroupMember(
   conversationId: string,
   accountId: string,
 ): Promise<void> {
-  return del<void>(
-    `/groups/${encodeURIComponent(conversationId)}/bans/${encodeURIComponent(accountId)}`,
-    undefined,
-    { account },
-  )
+  return callCoreApi<void>('unbanGroupMember', [{ conversationId, accountId }], { account })
 }

@@ -1,6 +1,6 @@
 import type { GeneratedPrekeys } from '../wasm/types'
 import type { AccountAuth } from './auth'
-import { get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 export type PrekeyUploadResult = {
   oneTimeInserted: number
@@ -25,11 +25,11 @@ export function uploadPrekeys(
   account: AccountAuth,
   prekeys: GeneratedPrekeys,
 ): Promise<PrekeyUploadResult> {
-  return post<PrekeyUploadResult>('/devices/me/prekeys', toWirePrekeys(prekeys), { account })
+  return callCoreApi<PrekeyUploadResult>('uploadPrekeys', [toWirePrekeys(prekeys)], { account })
 }
 
 export function getPrekeyStatus(account: AccountAuth): Promise<ServerPrekeyStatus> {
-  return get<ServerPrekeyStatus>('/devices/me/prekeys/status', { account })
+  return callCoreApi<ServerPrekeyStatus>('getPrekeyStatus', [], { account })
 }
 
 function toWirePrekeys(prekeys: GeneratedPrekeys): Record<string, unknown> {

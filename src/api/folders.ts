@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { del, get, patch, post } from './client'
+import { callCoreApi } from './coreClient'
 
 export type ChatFolder = {
   id: string
@@ -11,11 +11,11 @@ export type ChatFolder = {
 }
 
 export function listFolders(account: AccountAuth): Promise<ChatFolder[]> {
-  return get<ChatFolder[]>('/folders', { account })
+  return callCoreApi<ChatFolder[]>('listFolders', [], { account })
 }
 
 export function createFolder(account: AccountAuth, name: string): Promise<ChatFolder> {
-  return post<ChatFolder>('/folders', { name }, { account })
+  return callCoreApi<ChatFolder>('createFolder', [{ name }], { account })
 }
 
 export function updateFolder(
@@ -23,11 +23,11 @@ export function updateFolder(
   folderId: string,
   changes: { name?: string; position?: number },
 ): Promise<void> {
-  return patch<void>(`/folders/${encodeURIComponent(folderId)}`, changes, { account })
+  return callCoreApi<void>('updateFolder', [{ folderId, ...changes }], { account })
 }
 
 export function deleteFolder(account: AccountAuth, folderId: string): Promise<void> {
-  return del<void>(`/folders/${encodeURIComponent(folderId)}`, undefined, { account })
+  return callCoreApi<void>('deleteFolder', [{ folderId }], { account })
 }
 
 export function addConversationToFolder(
@@ -35,11 +35,7 @@ export function addConversationToFolder(
   folderId: string,
   conversationId: string,
 ): Promise<void> {
-  return post<void>(
-    `/folders/${encodeURIComponent(folderId)}/items`,
-    { conversation_id: conversationId },
-    { account },
-  )
+  return callCoreApi<void>('addConversationToFolder', [{ folderId, conversationId }], { account })
 }
 
 export function removeConversationFromFolder(
@@ -47,9 +43,5 @@ export function removeConversationFromFolder(
   folderId: string,
   conversationId: string,
 ): Promise<void> {
-  return del<void>(
-    `/folders/${encodeURIComponent(folderId)}/items/${encodeURIComponent(conversationId)}`,
-    undefined,
-    { account },
-  )
+  return callCoreApi<void>('removeConversationFromFolder', [{ folderId, conversationId }], { account })
 }

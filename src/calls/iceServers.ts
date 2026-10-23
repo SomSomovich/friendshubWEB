@@ -1,4 +1,5 @@
-import { getIceServers } from '../api/webrtc'
+import { callCoreApi } from '../api/coreClient'
+import type { IceServersResponse } from '../api/webrtc'
 import type { Account } from '../types'
 import { nowMillis } from '../utils/time'
 
@@ -67,7 +68,7 @@ export async function getIceServersFor(account: Account): Promise<RTCIceServer[]
 }
 
 async function fetchIceServers(account: Account): Promise<RTCIceServer[]> {
-  const response = await getIceServers(account)
+  const response = await callCoreApi<IceServersResponse>('getIceServers', [], { account })
   const ttlMs = response.ttlSeconds > 0 ? response.ttlSeconds * 1_000 : FALLBACK_TTL_MS
 
   cache = {

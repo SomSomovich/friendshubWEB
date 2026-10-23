@@ -3,7 +3,7 @@
  * up to the app.
  *
  * A browser event, and a module with no imports, because the two ends are the
- * deepest and the highest parts of the app: `src/api/client.ts` sees the 401 but
+ * deepest and the highest parts of the app: `src/api/coreClient.ts` sees the 401 but
  * knows nothing about accounts, and the handler needs the account registry and
  * the UI store. An event is what lets the first tell the second without the
  * client importing the whole auth stack — which would be a cycle, since the auth

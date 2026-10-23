@@ -1,7 +1,7 @@
 import type { AccountAuth } from './auth'
 import type { Account } from '../types'
 import type { HistoryQuery } from './pagination'
-import { del, get, post } from './client'
+import { callCoreApi } from './coreClient'
 import { runPollMutation } from './pollRateLimit'
 
 export type PollType = 'regular' | 'quiz'
@@ -67,20 +67,16 @@ export function createPoll(
   conversationId: string,
   input: CreatePollInput,
 ): Promise<PollItem> {
-  return runPollMutation(account.id, conversationId, () => post<PollItem>(
-    `/conversations/${encodeURIComponent(conversationId)}/polls`,
-    {
-      poll_type: input.pollType,
-      allows_multiple: input.allowsMultiple,
-      allows_revoting: input.allowsRevoting,
-      allows_user_options: input.allowsUserOptions,
-      ...(input.openPeriodSeconds === undefined ? {} : { open_period_seconds: input.openPeriodSeconds }),
-      encrypted_meta: input.encryptedMeta,
-      option_ids: input.optionIds,
-      correct_option_id: input.correctOptionId,
-    },
-    { account, retryOnRateLimit: false },
-  ))
+  return runPollMutation(account.id, conversationId, () => callCoreApi<PollItem>('createPoll', [conversationId, {
+    pollType: input.pollType,
+    allowsMultiple: input.allowsMultiple,
+    allowsRevoting: input.allowsRevoting,
+    allowsUserOptions: input.allowsUserOptions,
+    ...(input.openPeriodSeconds === undefined ? {} : { openPeriodSeconds: input.openPeriodSeconds }),
+    encryptedMeta: input.encryptedMeta,
+    optionIds: input.optionIds,
+    correctOptionId: input.correctOptionId,
+  }], { account, retryOnRateLimit: false }))
 }
 
 export function listPolls(
@@ -88,31 +84,33 @@ export function listPolls(
   conversationId: string,
   query: HistoryQuery = {},
 ): Promise<PollItem[]> {
-  return get<PollItem[]>(`/conversations/${encodeURIComponent(conversationId)}/polls`, {
-    account,
-    query: { before: query.before, before_id: query.beforeId, limit: query.limit },
-  })
+  return callCoreApi<PollItem[]>('listPolls', [{
+    conversationId,
+    before: query.before,
+    beforeId: query.beforeId,
+    limit: query.limit,
+  }], { account })
 }
 
 export function getPoll(account: AccountAuth, pollId: string): Promise<PollItem> {
-  return get<PollItem>(`/polls/${encodeURIComponent(pollId)}`, { account })
+  return callCoreApi<PollItem>('getPoll', [{ pollId }], { account })
 }
 
 export function votePoll(account: PollMutationAccount, conversationId: string, pollId: string, optionIds: string[]): Promise<PollItem> {
-  return runPollMutation(account.id, conversationId, () => post<PollItem>(
-    `/polls/${encodeURIComponent(pollId)}/vote`, { option_ids: optionIds }, { account, retryOnRateLimit: false },
+  return runPollMutation(account.id, conversationId, () => callCoreApi<PollItem>(
+    'votePoll', [{ pollId, optionIds }], { account, retryOnRateLimit: false },
   ))
 }
 
 export function stopPoll(account: PollMutationAccount, conversationId: string, pollId: string): Promise<void> {
-  return runPollMutation(account.id, conversationId, () => post<void>(
-    `/polls/${encodeURIComponent(pollId)}/stop`, undefined, { account, retryOnRateLimit: false },
+  return runPollMutation(account.id, conversationId, () => callCoreApi<void>(
+    'stopPoll', [{ pollId }], { account, retryOnRateLimit: false },
   ))
 }
 
 export function deletePoll(account: PollMutationAccount, conversationId: string, pollId: string): Promise<void> {
-  return runPollMutation(account.id, conversationId, () => del<void>(
-    `/polls/${encodeURIComponent(pollId)}`, undefined, { account, retryOnRateLimit: false },
+  return runPollMutation(account.id, conversationId, () => callCoreApi<void>(
+    'deletePoll', [{ pollId }], { account, retryOnRateLimit: false },
   ))
 }
 
@@ -123,17 +121,13 @@ export function addPollOption(
   optionId: string,
   encryptedMeta: string,
 ): Promise<void> {
-  return runPollMutation(account.id, conversationId, () => post<void>(
-    `/polls/${encodeURIComponent(pollId)}/options`,
-    { option_id: optionId, encrypted_meta: encryptedMeta },
-    { account, retryOnRateLimit: false },
+  return runPollMutation(account.id, conversationId, () => callCoreApi<void>(
+    'addPollOption', [{ pollId, optionId, encryptedMeta }], { account, retryOnRateLimit: false },
   ))
 }
 
 export function deletePollOption(account: PollMutationAccount, conversationId: string, pollId: string, optionId: string): Promise<void> {
-  return runPollMutation(account.id, conversationId, () => del<void>(
-    `/polls/${encodeURIComponent(pollId)}/options/${encodeURIComponent(optionId)}`,
-    undefined,
-    { account, retryOnRateLimit: false },
+  return runPollMutation(account.id, conversationId, () => callCoreApi<void>(
+    'deletePollOption', [{ pollId, optionId }], { account, retryOnRateLimit: false },
   ))
 }

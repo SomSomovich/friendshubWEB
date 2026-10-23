@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { get, post, request } from './client'
+import { callCoreApi } from './coreClient'
 
 /**
  * Attachment transfer is a four-step dance with S3 in the middle: recommend a
@@ -48,66 +48,53 @@ export type AttachmentKind = 'attachment' | 'thumbnail'
 const FINALIZE_TIMEOUT_MS = 75_000
 
 export function recommendChunkSize(account: AccountAuth, totalSize: number): Promise<ChunkPlan> {
-  return post<ChunkPlan>('/attachments/recommend', { total_size: totalSize }, { account })
+  return callCoreApi<ChunkPlan>('recommendChunkSize', [{ totalSize }], { account })
 }
 
 export function initAttachment(
   account: AccountAuth,
   input: { chunkSizes: number[]; conversationId: string; kind: AttachmentKind },
 ): Promise<InitialisedAttachment> {
-  return post<InitialisedAttachment>(
-    '/attachments/init',
-    {
-      chunk_sizes: input.chunkSizes,
-      conversation_id: input.conversationId,
-      kind: input.kind,
-    },
-    { account },
-  )
+  return callCoreApi<InitialisedAttachment>('initAttachment', [{
+    chunkSizes: input.chunkSizes,
+    conversationId: input.conversationId,
+    kind: input.kind,
+  }], { account })
 }
 
 /** The server verifies every chunk exists and has the declared size. */
 export function finalizeAttachment(account: AccountAuth, attachmentId: string): Promise<void> {
-  return post<void>(`/attachments/${encodeURIComponent(attachmentId)}/finalize`, undefined, {
-    account,
-    timeoutMs: FINALIZE_TIMEOUT_MS,
-  })
+  return callCoreApi<void>('finalizeAttachment', [{ attachmentId }], { account, timeoutMs: FINALIZE_TIMEOUT_MS })
 }
 
 /** A recipient (or forwarder) takes a claim so the blob is not garbage collected. */
 export function claimAttachment(account: AccountAuth, attachmentId: string): Promise<void> {
-  return post<void>(`/attachments/${encodeURIComponent(attachmentId)}/claim`, undefined, {
-    account,
-  })
+  return callCoreApi<void>('claimAttachment', [{ attachmentId }], { account })
 }
 
 /** Drops this account's claim; the last one out deletes the blob. */
 export function releaseAttachment(account: AccountAuth, attachmentId: string): Promise<void> {
-  return post<void>(`/attachments/${encodeURIComponent(attachmentId)}/release`, undefined, {
-    account,
-  })
+  return callCoreApi<void>('releaseAttachment', [{ attachmentId }], { account })
 }
 
 export function getAttachmentChunks(
   account: AccountAuth,
   attachmentId: string,
 ): Promise<AttachmentDownload> {
-  return get<AttachmentDownload>(`/attachments/${encodeURIComponent(attachmentId)}`, { account })
+  return callCoreApi<AttachmentDownload>('getAttachmentChunks', [{ attachmentId }], { account })
 }
 
 /**
  * Uploads one sealed chunk straight to S3.
  *
- * No `Authorization` header and no API base URL: the URL is already presigned,
- * and the extra header would make the signature fail. `request` handles this
- * because an absolute path bypasses the base URL and a missing token means no
- * auth header is attached.
+ * Core owns the presigned request and does not attach the FriendsHub session to
+ * the object-storage host.
  */
 export function putAttachmentChunk(uploadUrl: string, sealed: Uint8Array): Promise<void> {
-  return request<void>('PUT', uploadUrl, undefined, { rawBody: sealed })
+  return callCoreApi<void>('putAttachmentChunk', [uploadUrl, sealed], {})
 }
 
 /** Downloads one sealed chunk; the bytes are returned as-is for `open_chunk`. */
 export function fetchAttachmentChunk(downloadUrl: string): Promise<Uint8Array> {
-  return request<Uint8Array>('GET', downloadUrl, undefined, { responseType: 'bytes' })
+  return callCoreApi<Uint8Array>('fetchAttachmentChunk', [downloadUrl], {})
 }

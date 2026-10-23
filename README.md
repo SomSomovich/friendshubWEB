@@ -4,8 +4,8 @@ The web client of FriendsHub — an end-to-end encrypted messenger. Everything a
 user types is encrypted in the browser before it is sent, and the server holds
 ciphertext it has no key for.
 
-Web client for the FriendsHub API (`API_FRONTEND.txt`), the cryptography bridge
-(`WASM_API.txt`) and the WebSocket protocol (`friendshub.proto`).
+Web client for FriendsHub, using `friendshub-core` for REST, push, and RTC
+transport and `friendshub-wasm` for the existing cryptography bridge.
 
 ## Requirements
 
@@ -23,8 +23,8 @@ npm install
 npm run dev
 ```
 
-`npm run dev` runs `scripts/fetch-wasm.mjs` first (`predev`), which is the only
-preparation step. The dev server listens on `127.0.0.1:5173` and proxies
+`npm run dev` runs `scripts/fetch-wasm.mjs` and `scripts/fetch-core-wasm.mjs`
+first (`predev`). The dev server listens on `127.0.0.1:5173` and proxies
 `/api/v1` and `/ws` to the deployed API, because the server sends no CORS headers
 for a localhost origin and the WebSocket upgrade needs forwarding too. Change the
 target in `vite.config.ts` to point at a different deployment.
@@ -42,6 +42,13 @@ from:
 The JavaScript glue and the `.d.ts` files beside it *are* committed, so a
 checkout that already has the `.wasm` file builds without the sibling repo.
 Run `npm run fetch-wasm` to do it by hand.
+
+### The FriendsHub core client
+
+REST operations, WebSocket push framing and reconnects, and RTC transport are
+implemented by `friendshub-core`. Its generated browser binding is checked into
+`src/wasm/core/`; `predev` and `prebuild` refresh those files from a sibling core
+checkout when available. WEB has no TypeScript network transport fallback.
 
 ## Environment variables
 
@@ -62,18 +69,19 @@ npm run build     # tsc -b && vite build
 npm run lint      # eslint .
 
 npm run smoke:wasm   # the crypto module, in Node
-npm run smoke:http   # the REST endpoints, against the real API
-npm run smoke:ws     # a real WebSocket session, against the real API
-npm run smoke:e2e    # a full round trip: two accounts, real envelopes
+npm run smoke:http   # REST and push through the core WASM client
+npm run smoke:ws     # push transport and encrypted-message round trip
+npm run smoke:e2e    # the same browser integration scenario
 
 node dev-tests/run.mjs storage   # IndexedDB and Web Locks, in a real browser
 node dev-tests/run.mjs e2e       # the same round trip, driven from a browser
 node dev-tests/run.mjs ui        # screenshots of every screen, both themes
 ```
 
-The `smoke:*` scripts talk to the deployed API and sign in with the throwaway
-account in `scripts/.smoke-account.json` (run `npm run smoke:ws` first if it is
-missing). They create no new accounts.
+The HTTP, WebSocket and end-to-end smoke commands use the browser harness so
+they exercise the actual core WASM transport. The end-to-end scenario creates
+two throwaway accounts on the configured API and exchanges encrypted messages;
+run it only against a disposable development backend.
 
 `node dev-tests/run.mjs ui` is the visual check: it boots headless Edge, signs
 in through a seed page, and captures each screen in both themes and languages,
@@ -84,9 +92,7 @@ That directory is not committed.
 
 ## Documentation
 
-- `API_FRONTEND.txt` — the HTTP and WebSocket API.
 - `WASM_API.txt` — the crypto bridge's contract.
-- `friendshub.proto` — the protobuf schema for the WebSocket frames.
 - `README_CALLS.md` — how to test audio and video calls by hand, and what their
   failure modes mean.
 - `README_KNOWN_ISSUES.md` — what does not work, and why.

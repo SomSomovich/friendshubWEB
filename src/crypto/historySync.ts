@@ -9,7 +9,7 @@ import { useHistorySyncStore } from '../state/historySyncStore'
 import type { Account, Envelope, Reaction } from '../types'
 import { nowSeconds } from '../utils/time'
 import { isUuid, uuidV7 } from '../utils/uuid'
-import type { WsClient } from '../ws/client'
+import type { WsClientLike } from '../ws/client'
 import { ENVELOPE_TYPE_SYNC } from '../ws/envelopeTypes'
 import type { HistoryRequestEvent } from '../ws/events'
 import { pairwise } from './envelopes'
@@ -18,7 +18,7 @@ import { encodePayload, isRecord, parseKnownPayload, toDomainForward, toDomainRe
 import { parsePollMetadata } from '../utils/polls'
 import { persistSnapshot } from './snapshot'
 
-export async function sendHistory(account: Account, request: HistoryRequestEvent, client: WsClient, runSerial: (work: () => Promise<void>) => Promise<void>): Promise<void> {
+export async function sendHistory(account: Account, request: HistoryRequestEvent, client: WsClientLike, runSerial: (work: () => Promise<void>) => Promise<void>): Promise<void> {
   if (request.fromDeviceNumber === account.deviceNumber || request.conversationIds.length > 200) throw new Error('invalid history target')
   const devices = await listOwnDevices(account)
   if (!devices.some((device) => device.deviceNumber === request.fromDeviceNumber)) throw new Error('history target is not an active own device')

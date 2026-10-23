@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { del, get, put } from './client'
+import { callCoreApi } from './coreClient'
 
 export type DiscoverGender = 'male' | 'female' | 'other' | 'unspecified'
 export type DiscoverGenderFilter = Exclude<DiscoverGender, 'unspecified'>
@@ -46,10 +46,8 @@ export type DiscoverCursor = {
   beforeAccountId: string
 }
 
-const PROFILE_PATH = '/discover/profile'
-
 export function getDiscoverProfile(account: AccountAuth): Promise<DiscoverProfile> {
-  return get<DiscoverProfile>(PROFILE_PATH, { account })
+  return callCoreApi<DiscoverProfile>('getDiscoverProfile', [], { account })
 }
 
 /** The API uses PUT for both initial creation and full profile replacement. */
@@ -57,21 +55,21 @@ export function saveDiscoverProfile(
   account: AccountAuth,
   profile: DiscoverProfileInput,
 ): Promise<DiscoverProfile> {
-  return put<DiscoverProfile>(PROFILE_PATH, {
-    display_name: profile.displayName,
+  return callCoreApi<DiscoverProfile>('saveDiscoverProfile', [{
+    displayName: profile.displayName,
     city: profile.city,
-    birth_year: profile.birthYear,
+    birthYear: profile.birthYear,
     gender: profile.gender,
-    looking_for: profile.lookingFor,
+    lookingFor: profile.lookingFor,
     bio: profile.bio,
     interests: profile.interests,
-    is_listed: profile.isListed,
-  }, { account })
+    isListed: profile.isListed,
+  }], { account })
 }
 
 /** Hiding the profile preserves its data, as documented by DELETE. */
 export function hideDiscoverProfile(account: AccountAuth): Promise<void> {
-  return del<void>(PROFILE_PATH, undefined, { account })
+  return callCoreApi<void>('hideDiscoverProfile', [], { account })
 }
 
 export function listDiscoverProfiles(
@@ -80,21 +78,7 @@ export function listDiscoverProfiles(
   cursor?: DiscoverCursor,
   limit = 20,
 ): Promise<DiscoverCard[]> {
-  return get<DiscoverCard[]>('/discover', {
-    account,
-    query: {
-      city: filters.city,
-      gender: filters.gender,
-      looking_for: filters.lookingFor,
-      min_age: filters.minAge,
-      max_age: filters.maxAge,
-      interests: filters.interests === undefined ? undefined : filters.interests.join(','),
-      q: filters.query,
-      limit,
-      before: cursor?.before,
-      before_account_id: cursor?.beforeAccountId,
-    },
-  })
+  return callCoreApi<DiscoverCard[]>('listDiscoverProfiles', [{ filters, cursor, limit }], { account })
 }
 
 export function getDiscoverProfileDetails(
@@ -102,8 +86,9 @@ export function getDiscoverProfileDetails(
   accountId: string,
   signal?: AbortSignal,
 ): Promise<DiscoverProfileDetails> {
-  return get<DiscoverProfileDetails>(`/discover/${encodeURIComponent(accountId)}`, {
-    account,
-    ...(signal === undefined ? {} : { signal }),
-  })
+  return callCoreApi<DiscoverProfileDetails>(
+    'getDiscoverProfileDetails',
+    [{ accountId }],
+    { account, ...(signal === undefined ? {} : { signal }) },
+  )
 }

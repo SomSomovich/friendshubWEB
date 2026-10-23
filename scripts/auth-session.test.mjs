@@ -22,18 +22,18 @@ async function harness(options = {}, shared) {
   }
   const stubs = {
     '../api/errors': { ApiError: TestApiError },
-    '../api/client': {
-      post: async (path, body) => {
-        state.calls.push({ path, body })
-        if (path === '/login') return options.login?.(body) ?? challenge()
-        if (path === '/login/2fa') return options.totp?.(body) ?? session()
-        if (path === '/register') return { fhNumber: FH }
-        throw new Error(`unexpected POST ${path}`)
-      },
-      get: async (path, { account }) => {
-        state.calls.push({ path, account })
-        if (options.meFailure) throw new Error('me unavailable')
-        return { id: 'account-id', userId: 1, fhNumber: FH, username: 'Name', avatarUrl: null, totpEnabled: true }
+    '../api/coreClient': {
+      callCoreApi: async (operation, args = [], apiOptions = {}) => {
+        const input = args[0] ?? {}
+        state.calls.push(JSON.parse(JSON.stringify({ operation, args, options: apiOptions })))
+        if (operation === 'login') return options.login?.(input) ?? challenge()
+        if (operation === 'loginWithTotp') return options.totp?.(input) ?? session()
+        if (operation === 'register') return { fhNumber: FH }
+        if (operation === 'getMe') {
+          if (options.meFailure) throw new Error('me unavailable')
+          return { id: 'account-id', userId: 1, fhNumber: FH, username: 'Name', avatarUrl: null, totpEnabled: true }
+        }
+        throw new Error(`unexpected core API operation ${operation}`)
       },
     },
     '../crypto/account': {
@@ -85,7 +85,7 @@ async function harness(options = {}, shared) {
   })
   const modules = new Map()
   async function load(name) {
-    if (name === './client') name = '../api/client'
+    if (name === './coreClient') name = '../api/coreClient'
     if (modules.has(name)) return modules.get(name)
     let mod
     if (stubs[name]) {
@@ -110,7 +110,7 @@ async function harness(options = {}, shared) {
   return { auth: mod.namespace, state }
 }
 
-function posts(state, path) { return state.calls.filter((call) => call.path === path) }
+function operations(state, operation) { return state.calls.filter((call) => call.operation === operation) }
 
 // This test changes the setting deliberately: no phase is allowed to infer the
 // binding of an existing challenge/session from mutable browser preferences.
@@ -119,12 +119,12 @@ test('device 3 stays bound through password, 2FA and /me despite changed setting
   await auth.startLogin(FH, 'password')
   state.settings.set(`device_number:${FH}`, '1')
   const accepted = await auth.startLoginWithTotp('challenge', '123456', FH)
-  assert.equal(posts(state, '/login/2fa')[0].body.device_number, 3)
+  assert.equal(operations(state, 'loginWithTotp')[0].args[0].deviceNumber, 3)
   assert.equal(auth.readChallenge(), null)
   state.settings.set(`device_number:${FH}`, '7')
   const account = await auth.persistSession(FH, accepted)
   assert.equal(account.deviceNumber, 3)
-  assert.equal(state.calls.find((c) => c.path === '/me').account.deviceNumber, 3)
+  assert.equal(state.calls.find((c) => c.operation === 'getMe').options.account.deviceNumber, 3)
   assert.equal(state.registrations, 0)
 })
 
@@ -145,7 +145,7 @@ test('concurrent 2FA submissions share a request; a spent challenge cannot be se
   assert.equal(first, second)
   await first
   await assert.rejects(auth.startLoginWithTotp('challenge', '123456', FH), /no longer active/)
-  assert.equal(posts(state, '/login/2fa').length, 1)
+  assert.equal(operations(state, 'loginWithTotp').length, 1)
 })
 
 test('registration for the session number succeeds with one 2FA and no revocation', async () => {
@@ -154,8 +154,8 @@ test('registration for the session number succeeds with one 2FA and no revocatio
   const accepted = await auth.startLoginWithTotp('challenge', '123456', FH)
   const account = await auth.persistSession(FH, accepted)
   assert.equal(account.deviceNumber, 3)
-  assert.equal(posts(state, '/login').length, 1)
-  assert.equal(posts(state, '/login/2fa').length, 1)
+  assert.equal(operations(state, 'login').length, 1)
+  assert.equal(operations(state, 'loginWithTotp').length, 1)
   assert.equal(state.revoked.length, 0)
   assert.equal(state.uploads, 1)
   assert.equal(state.snapshots, 2)
@@ -163,14 +163,14 @@ test('registration for the session number succeeds with one 2FA and no revocatio
 
 test('a different assigned number requests a fresh factor instead of replaying a backup code', async () => {
   const { auth, state } = await harness({ assigned: 4,
-    login: (body) => challenge(body.device_number === 4 ? 'new-challenge' : 'challenge'),
-    totp: (body) => session(body.device_number === 4 ? 'aligned' : 'first'),
+    login: (input) => challenge(input.deviceNumber === 4 ? 'new-challenge' : 'challenge'),
+    totp: (input) => session(input.deviceNumber === 4 ? 'aligned' : 'first'),
   })
   await auth.startLogin(FH, 'password')
   const first = await auth.startLoginWithTotp('challenge', 'ABCD2345EF', FH)
   const next = await auth.persistSession(FH, first)
   assert.equal(next.kind, 'totp_required')
-  assert.equal(posts(state, '/login/2fa').length, 1)
+  assert.equal(operations(state, 'loginWithTotp').length, 1)
   assert.equal(state.saved.length, 0)
   assert.equal(state.revoked.length, 0)
   assert.equal(auth.readChallenge().deviceNumber, 4)
@@ -179,11 +179,11 @@ test('a different assigned number requests a fresh factor instead of replaying a
   assert.equal(account.deviceNumber, 4)
   assert.equal(account.sessionToken, 'aligned')
   assert.equal(state.registrations, 1)
-  assert.equal(posts(state, '/login/2fa')[1].body.code, 'GHJK6789MN')
+  assert.equal(operations(state, 'loginWithTotp')[1].args[0].code, 'GHJK6789MN')
 })
 
 test('device alignment and crypto identity survive a reload before the fresh factor', async () => {
-  const opts = { assigned: 4, login: (body) => challenge(body.device_number === 4 ? 'new-challenge' : 'challenge') }
+  const opts = { assigned: 4, login: (input) => challenge(input.deviceNumber === 4 ? 'new-challenge' : 'challenge') }
   const first = await harness(opts)
   await first.auth.startLogin(FH, 'password')
   await first.auth.persistSession(FH, await first.auth.startLoginWithTotp('challenge', '123456', FH))
@@ -201,7 +201,7 @@ test('a failed device registration cannot leave an already accepted challenge av
   await assert.rejects(auth.persistSession(FH, accepted), /registration unavailable/)
   assert.equal(auth.readChallenge(), null)
   await assert.rejects(auth.startLoginWithTotp('challenge', '123456', FH))
-  assert.equal(posts(state, '/login/2fa').length, 1)
+  assert.equal(operations(state, 'loginWithTotp').length, 1)
 })
 
 test('duplicate persistence shares setup and cannot register two devices', async () => {
@@ -226,7 +226,7 @@ test('expired and legacy unbound challenges never hit the 2FA endpoint', async (
     assert.equal(auth.readChallenge(), null)
     await assert.rejects(auth.startLoginWithTotp('old', '123456', FH))
   }
-  assert.equal(posts(state, '/login/2fa').length, 0)
+  assert.equal(operations(state, 'loginWithTotp').length, 0)
 })
 
 test('an invalid code can be corrected on its still active challenge', async () => {
@@ -238,7 +238,7 @@ test('an invalid code can be corrected on its still active challenge', async () 
   await assert.rejects(auth.startLoginWithTotp('challenge', '000000', FH))
   assert.equal(auth.readChallenge().deviceNumber, 3)
   await auth.startLoginWithTotp('challenge', '123456', FH)
-  assert.equal(posts(state, '/login/2fa').length, 2)
+  assert.equal(operations(state, 'loginWithTotp').length, 2)
 })
 
 test('cancelling unfinished setup revokes only its new device and clears its snapshot', async () => {
@@ -272,12 +272,12 @@ test('failed initial prekey upload still saves the generated private keys', asyn
 })
 
 test('password-only login can align a newly assigned device without 2FA', async () => {
-  const { auth, state } = await harness({ assigned: 4, login: (body) => session(`device-${body.device_number}`) })
+  const { auth, state } = await harness({ assigned: 4, login: (input) => session(`device-${input.deviceNumber}`) })
   const first = await auth.startLogin(FH, 'password')
   const account = await auth.persistSession(FH, first)
   assert.equal(account.deviceNumber, 4)
   assert.equal(account.sessionToken, 'device-4')
-  assert.equal(posts(state, '/login/2fa').length, 0)
+  assert.equal(operations(state, 'loginWithTotp').length, 0)
 })
 
 for (const status of [401, 0]) {
@@ -285,17 +285,17 @@ for (const status of [401, 0]) {
     let count = 0
     const { auth, state } = await harness({
       login: () => challenge(`challenge-${++count}`),
-      totp: (body) => {
-        if (body.challenge_token === 'challenge-1') throw new TestApiError(status)
+      totp: (input) => {
+        if (input.challengeToken === 'challenge-1') throw new TestApiError(status)
         return session()
       },
     })
     await auth.startLogin(FH, 'password')
     await assert.rejects(auth.startLoginWithTotp('challenge-1', '123456', FH))
     assert.equal(auth.readChallenge().challengeToken, 'challenge-2')
-    assert.equal(posts(state, '/login/2fa').length, 1)
+    assert.equal(operations(state, 'loginWithTotp').length, 1)
     await auth.startLoginWithTotp('challenge-2', '654321', FH)
-    assert.equal(posts(state, '/login/2fa')[1].body.challenge_token, 'challenge-2')
+    assert.equal(operations(state, 'loginWithTotp')[1].args[0].challengeToken, 'challenge-2')
   })
 }
 
@@ -305,5 +305,5 @@ test('a 401 after a reload drops the uncertain challenge and requires password l
   const second = await harness({ totp: () => { throw new TestApiError(401) } }, first.state)
   await assert.rejects(second.auth.startLoginWithTotp('challenge', '123456', FH))
   assert.equal(second.auth.readChallenge(), null)
-  assert.equal(posts(second.state, '/login/2fa').length, 1)
+  assert.equal(operations(second.state, 'loginWithTotp').length, 1)
 })

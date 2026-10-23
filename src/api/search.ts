@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { get } from './client'
+import { callCoreApi } from './coreClient'
 
 /**
  * Global search (API_FRONTEND.txt §23).
@@ -34,9 +34,5 @@ export function searchGlobal(
   scope: SearchScope = 'all',
   limit = 20,
 ): Promise<SearchResult[]> {
-  return get<{ results: SearchResult[] }>('/search', {
-    account,
-    cache: 'no-store',
-    query: { q: query, scope, limit },
-  }).then((response) => response.results)
+  return callCoreApi<SearchResult[]>('searchGlobal', [{ query, scope, limit }], { account })
 }

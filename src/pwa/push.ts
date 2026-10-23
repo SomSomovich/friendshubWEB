@@ -1,6 +1,5 @@
 import type { AccountAuth } from '../api/auth'
-import { del, get, post } from '../api/client'
-import { ApiError } from '../api/errors'
+import { callCoreApi } from '../api/coreClient'
 import { listAccounts } from '../storage/accounts'
 import { deleteSetting, getSetting, setSetting } from '../storage/settings'
 import { asBinaryPayload } from '../utils/bytes'
@@ -40,9 +39,9 @@ function subscriptionKey(accountId: string): string {
 /**
  * The server's public VAPID key, or `null` when it has none.
  *
- * A 404 means push is not configured on this deployment — a state to report,
- * not to fail on. `VITE_VAPID_PUBLIC_KEY` is still honoured as a fallback, for
- * a build that talks to a server which has not grown the endpoint yet.
+ * The core client maps a missing server key to `null`. A configured build key
+ * remains a local deployment fallback; without one, transport failures remain
+ * retryable by leaving the cache unset.
  */
 export async function fetchVapidKey(account: AccountAuth): Promise<string | null> {
   if (cachedKey !== undefined) {
@@ -50,16 +49,18 @@ export async function fetchVapidKey(account: AccountAuth): Promise<string | null
   }
 
   try {
-    const response = await get<{ publicKey: string }>('/push/vapid', { account })
-    cachedKey = response.publicKey.length > 0 ? response.publicKey : null
+    const serverKey = await callCoreApi<string | null>('getPushVapidKey', [], { account })
+    if (serverKey !== null && serverKey.length > 0) {
+      cachedKey = serverKey
+    } else {
+      const configuredKey = readEnvVar('VITE_VAPID_PUBLIC_KEY', '')
+      cachedKey = configuredKey.length > 0 ? configuredKey : null
+    }
   } catch (error) {
     console.warn('[push] the VAPID key could not be fetched', error)
-    const fallback = readEnvVar('VITE_VAPID_PUBLIC_KEY', '')
-    if (fallback.length > 0) {
-      cachedKey = fallback
-    } else if (error instanceof ApiError && error.status === 404) {
-      // A documented 404 means push is not configured on this deployment.
-      cachedKey = null
+    const configuredKey = readEnvVar('VITE_VAPID_PUBLIC_KEY', '')
+    if (configuredKey.length > 0) {
+      cachedKey = configuredKey
     } else {
       // Keep the cache unset so a later online event can retry the request.
       throw error
@@ -250,21 +251,20 @@ async function uploadSubscription(
   subscription: PushSubscription,
 ): Promise<void> {
   const json = subscription.toJSON()
-  await post<void>(
-    '/push/subscribe',
-    {
-      subscription: {
-        endpoint: subscription.endpoint,
-        keys: { p256dh: json.keys?.['p256dh'] ?? '', auth: json.keys?.['auth'] ?? '' },
-      },
-      user_agent: navigator.userAgent.slice(0, 512),
-    },
+  await callCoreApi<void>(
+    'subscribePush',
+    [{
+      endpoint: subscription.endpoint,
+      p256dh: json.keys?.['p256dh'] ?? '',
+      auth: json.keys?.['auth'] ?? '',
+      userAgent: navigator.userAgent,
+    }],
     { account },
   )
 }
 
 async function deleteSubscription(account: AccountAuth, endpoint: string): Promise<void> {
-  await del<void>('/push/subscribe', { endpoint }, { account })
+  await callCoreApi<void>('unsubscribePush', [endpoint], { account })
 }
 
 /** Remembers which endpoint belongs to this account, for the sign-out. */

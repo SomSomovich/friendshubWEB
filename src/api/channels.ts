@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { del, get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 export type ChannelCreated = {
   conversationId: string
@@ -38,18 +38,18 @@ export function createChannel(
   account: AccountAuth,
   input: CreateChannelInput,
 ): Promise<ChannelCreated> {
-  return post<ChannelCreated>(
-    '/channels',
-    { title: input.title, description: input.description, is_public: input.isPublic },
-    { account },
-  )
+  return callCoreApi<ChannelCreated>('createChannel', [{
+    title: input.title,
+    description: input.description,
+    isPublic: input.isPublic,
+  }], { account })
 }
 
 export function listChannelMembers(
   account: AccountAuth,
   channelId: string,
 ): Promise<ChannelMember[]> {
-  return get<ChannelMember[]>(`/channels/${encodeURIComponent(channelId)}/members`, { account })
+  return callCoreApi<ChannelMember[]>('listChannelMembers', [{ channelId }], { account })
 }
 
 export function setChannelMemberRole(
@@ -57,11 +57,12 @@ export function setChannelMemberRole(
   channelId: string,
   target: { actorType: ActorType; actorId: string; role: 'admin' | 'subscriber' },
 ): Promise<void> {
-  return post<void>(
-    `/channels/${encodeURIComponent(channelId)}/members/role`,
-    { actor_type: target.actorType, actor_id: target.actorId, role: target.role },
-    { account },
-  )
+  return callCoreApi<void>('setChannelMemberRole', [{
+    channelId,
+    actorType: target.actorType,
+    actorId: target.actorId,
+    role: target.role,
+  }], { account })
 }
 
 export function removeChannelMember(
@@ -69,11 +70,11 @@ export function removeChannelMember(
   channelId: string,
   target: { actorType: ActorType; actorId: string },
 ): Promise<void> {
-  return post<void>(
-    `/channels/${encodeURIComponent(channelId)}/members/remove`,
-    { actor_type: target.actorType, actor_id: target.actorId },
-    { account },
-  )
+  return callCoreApi<void>('removeChannelMember', [{
+    channelId,
+    actorType: target.actorType,
+    actorId: target.actorId,
+  }], { account })
 }
 
 /** `linkedGroupConversationId = null` detaches the discussion group. */
@@ -82,11 +83,7 @@ export function setLinkedGroup(
   channelId: string,
   linkedGroupConversationId: string | null,
 ): Promise<void> {
-  return post<void>(
-    `/channels/${encodeURIComponent(channelId)}/linked-group`,
-    { linked_group_conversation_id: linkedGroupConversationId },
-    { account },
-  )
+  return callCoreApi<void>('setLinkedGroup', [{ channelId, linkedGroupConversationId }], { account })
 }
 
 export function setChannelPublic(
@@ -94,11 +91,7 @@ export function setChannelPublic(
   channelId: string,
   isPublic: boolean,
 ): Promise<void> {
-  return post<void>(
-    `/channels/${encodeURIComponent(channelId)}/public`,
-    { is_public: isPublic },
-    { account },
-  )
+  return callCoreApi<void>('setChannelPublic', [{ channelId, isPublic }], { account })
 }
 
 export function setChannelHandle(
@@ -106,11 +99,7 @@ export function setChannelHandle(
   channelId: string,
   handle: string,
 ): Promise<ChannelHandle> {
-  return post<ChannelHandle>(
-    `/channels/${encodeURIComponent(channelId)}/profile`,
-    { handle },
-    { account },
-  )
+  return callCoreApi<ChannelHandle>('setChannelHandle', [{ channelId, handle }], { account })
 }
 
 export function addChannelBot(
@@ -118,27 +107,21 @@ export function addChannelBot(
   channelId: string,
   botId: string,
 ): Promise<void> {
-  return post<void>(
-    `/channels/${encodeURIComponent(channelId)}/bots`,
-    { bot_id: botId },
-    { account },
-  )
+  return callCoreApi<void>('addChannelBot', [{ channelId, botId }], { account })
 }
 
 /** Publishing rights: owner or admin of the channel. */
 export function canPublish(account: AccountAuth, channelId: string): Promise<boolean> {
-  return get<{ canPublish: boolean }>(`/channels/${encodeURIComponent(channelId)}/can-publish`, {
-    account,
-  }).then((response) => response.canPublish)
+  return callCoreApi<boolean>('canPublish', [channelId], { account })
 }
 
 /** Idempotent; the owner cannot unsubscribe from their own channel. */
 export function subscribeChannel(account: AccountAuth, channelId: string): Promise<void> {
-  return post<void>(`/channels/${encodeURIComponent(channelId)}/subscribe`, undefined, { account })
+  return callCoreApi<void>('subscribeChannel', [{ channelId }], { account })
 }
 
 export function unsubscribeChannel(account: AccountAuth, channelId: string): Promise<void> {
-  return del<void>(`/channels/${encodeURIComponent(channelId)}/subscribe`, undefined, { account })
+  return callCoreApi<void>('unsubscribeChannel', [{ channelId }], { account })
 }
 
 export type ChannelDetail = ChannelCreated & {
@@ -155,20 +138,20 @@ export type ChannelByHandle = {
 export type ChannelAnalytics = { posts: { postId: string; views: number }[] }
 
 export function getChannel(account: AccountAuth, channelId: string): Promise<ChannelDetail> {
-  return get(`/channels/${encodeURIComponent(channelId)}`, { account, cache: 'no-store' })
+  return callCoreApi<ChannelDetail>('getChannel', [{ channelId }], { account })
 }
 export function listPublicChannels(account: AccountAuth, limit = 50): Promise<PublicChannel[]> {
-  return get('/channels/public', { account, query: { limit } })
+  return callCoreApi<PublicChannel[]>('listPublicChannels', [{ query: { limit } }], { account })
 }
 export function getChannelByHandle(account: AccountAuth, handle: string): Promise<ChannelByHandle> {
-  return get(`/channels/by-handle/${encodeURIComponent(handle)}`, { account, cache: 'no-store' })
+  return callCoreApi<ChannelByHandle>('getChannelByHandle', [{ handle }], { account })
 }
 export function deleteChannel(account: AccountAuth, channelId: string): Promise<void> {
-  return del(`/channels/${encodeURIComponent(channelId)}`, undefined, { account })
+  return callCoreApi<void>('deleteChannel', [{ channelId }], { account })
 }
 export function transferChannelOwnership(account: AccountAuth, channelId: string, newOwnerAccountId: string): Promise<void> {
-  return post(`/channels/${encodeURIComponent(channelId)}/owner`, { new_owner_account_id: newOwnerAccountId }, { account })
+  return callCoreApi<void>('transferChannelOwnership', [{ channelId, newOwnerAccountId }], { account })
 }
 export function getChannelAnalytics(account: AccountAuth, channelId: string): Promise<ChannelAnalytics> {
-  return get(`/channels/${encodeURIComponent(channelId)}/analytics`, { account })
+  return callCoreApi<ChannelAnalytics>('getChannelAnalytics', [{ channelId }], { account })
 }

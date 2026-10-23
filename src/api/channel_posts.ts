@@ -1,6 +1,6 @@
 import type { ActorType } from './channels'
 import type { AccountAuth } from './auth'
-import { del, get, patch, post } from './client'
+import { callCoreApi } from './coreClient'
 
 export type ChannelPost = {
   id: string
@@ -51,10 +51,10 @@ export function listChannelPosts(
   channelId: string,
   query: { before?: string; limit?: number } = {},
 ): Promise<ChannelPost[]> {
-  return get<ChannelPost[]>(`/channels/${encodeURIComponent(channelId)}/posts`, {
-    account,
+  return callCoreApi<ChannelPost[]>('listChannelPosts', [{
+    channelId,
     query: { before: query.before ?? null, limit: query.limit ?? null },
-  })
+  }], { account })
 }
 
 export function createChannelPost(
@@ -63,16 +63,12 @@ export function createChannelPost(
   input: CreatePostInput,
   idempotencyKey: string,
 ): Promise<ChannelPost> {
-  return post<ChannelPost>(
-    `/channels/${encodeURIComponent(channelId)}/posts`,
-    {
-      text: input.text,
-      attachment_ids: input.attachmentIds,
-      reply_to_post_id: input.replyToPostId,
-      forward_from: input.forwardFrom,
-    },
-    { account, headers: { 'Idempotency-Key': idempotencyKey } },
-  )
+  return callCoreApi<ChannelPost>('createChannelPost', [channelId, {
+    text: input.text,
+    attachmentIds: input.attachmentIds,
+    replyToPostId: input.replyToPostId,
+    forwardFrom: input.forwardFrom,
+  }, idempotencyKey], { account })
 }
 
 export function editChannelPost(
@@ -80,26 +76,26 @@ export function editChannelPost(
   postId: string,
   text: string,
 ): Promise<void> {
-  return patch<void>(`/channel-posts/${encodeURIComponent(postId)}`, { text }, { account })
+  return callCoreApi<void>('editChannelPost', [{ postId, text }], { account })
 }
 
 export function deleteChannelPost(account: AccountAuth, postId: string): Promise<void> {
-  return del<void>(`/channel-posts/${encodeURIComponent(postId)}`, undefined, { account })
+  return callCoreApi<void>('deleteChannelPost', [{ postId }], { account })
 }
 
 export function pinChannelPost(account: AccountAuth, postId: string): Promise<void> {
-  return post<void>(`/channel-posts/${encodeURIComponent(postId)}/pin`, undefined, { account })
+  return callCoreApi<void>('pinChannelPost', [{ postId }], { account })
 }
 
 export function unpinChannelPost(account: AccountAuth, postId: string): Promise<void> {
-  return del<void>(`/channel-posts/${encodeURIComponent(postId)}/pin`, undefined, { account })
+  return callCoreApi<void>('unpinChannelPost', [{ postId }], { account })
 }
 
 export function listPinnedPosts(
   account: AccountAuth,
   channelId: string,
 ): Promise<ChannelPost[]> {
-  return get<ChannelPost[]>(`/channels/${encodeURIComponent(channelId)}/pinned`, { account })
+  return callCoreApi<ChannelPost[]>('listPinnedPosts', [{ channelId }], { account })
 }
 
 export const REACTIONS_PAGE_SIZE = 200
@@ -107,33 +103,24 @@ export type ReactionCursor = { beforeCreatedAt: number; beforeActorId: string }
 /** Newest first, ordered by (created_at, actor_id). */
 export function listPostReactions(account: AccountAuth, postId: string,
   query: Partial<ReactionCursor> & { limit?: number } = {}): Promise<PostReaction[]> {
-  return get(`/channel-posts/${encodeURIComponent(postId)}/reactions`, { account,
-    query: { before_created_at: query.beforeCreatedAt, before_actor_id: query.beforeActorId, limit: query.limit ?? REACTIONS_PAGE_SIZE } })
+  return callCoreApi<PostReaction[]>('listPostReactions', [{
+    postId,
+    query: {
+      beforeCreatedAt: query.beforeCreatedAt,
+      beforeActorId: query.beforeActorId,
+      limit: query.limit ?? REACTIONS_PAGE_SIZE,
+    },
+  }], { account })
 }
 
 /** Loads every reaction page when a feed card needs an exact total and own state. */
 export async function listAllPostReactions(account: AccountAuth, postId: string): Promise<PostReaction[]> {
-  const rows = new Map<string, PostReaction>()
-  let cursor: ReactionCursor | undefined
-  for (;;) {
-    const page = await listPostReactions(account, postId, { ...cursor, limit: REACTIONS_PAGE_SIZE })
-    for (const row of page) rows.set(`${row.actorType}:${row.actorId}`, row)
-    if (page.length < REACTIONS_PAGE_SIZE) break
-
-    const last = page.at(-1)
-    if (last === undefined) break
-    const next = { beforeCreatedAt: last.createdAt, beforeActorId: last.actorId }
-    if (cursor?.beforeCreatedAt === next.beforeCreatedAt && cursor.beforeActorId === next.beforeActorId) break
-    cursor = next
-  }
-  return [...rows.values()].sort((left, right) =>
-    right.createdAt - left.createdAt || right.actorId.localeCompare(left.actorId),
-  )
+  return callCoreApi<PostReaction[]>('listAllPostReactions', [postId], { account })
 }
 
 /** Fetching a single post registers a unique view for the owner analytics. */
 export function getChannelPost(account: AccountAuth, postId: string): Promise<ChannelPost> {
-  return get(`/channel-posts/${encodeURIComponent(postId)}`, { account })
+  return callCoreApi<ChannelPost>('getChannelPost', [{ postId }], { account })
 }
 
 /** One reaction per actor: a repeat replaces the previous emoji. */
@@ -142,20 +129,16 @@ export function addPostReaction(
   postId: string,
   emoji: string,
 ): Promise<void> {
-  return post<void>(
-    `/channel-posts/${encodeURIComponent(postId)}/reactions`,
-    { emoji },
-    { account },
-  )
+  return callCoreApi<void>('addPostReaction', [{ postId, emoji }], { account })
 }
 
 export function removePostReaction(account: AccountAuth, postId: string): Promise<void> {
-  return del<void>(`/channel-posts/${encodeURIComponent(postId)}/reactions`, undefined, { account })
+  return callCoreApi<void>('removePostReaction', [{ postId }], { account })
 }
 
 export function getPostDiscussion(
   account: AccountAuth,
   postId: string,
 ): Promise<PostDiscussion> {
-  return get<PostDiscussion>(`/channel-posts/${encodeURIComponent(postId)}/discussion`, { account })
+  return callCoreApi<PostDiscussion>('getPostDiscussion', [{ postId }], { account })
 }

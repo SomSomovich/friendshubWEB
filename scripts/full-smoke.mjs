@@ -14,8 +14,7 @@
  * committed (the project keeps browser test pages out of git), so this file is
  * the stable entry point: it drives the harness and reports one verdict.
  *
- * Run the Node-level smoke tests instead when the harness is not available:
- * `npm run smoke:wasm`, `smoke:http`, `smoke:ws`.
+ * REST and push require the browser harness because the transport is WASM-owned.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -35,11 +34,7 @@ if (missing.length > 0) {
     [
       `[e2e] the browser harness is incomplete: missing ${missing.join(', ')} in dev-tests/`,
       '',
-      '      Those files are deliberately not committed. Restore them from the',
-      '      project history, or run the layer-level smoke tests instead:',
-      '        npm run smoke:wasm',
-      '        npm run smoke:http',
-      '        npm run smoke:ws',
+      '      Restore them from the project history before running this integration test.',
     ].join('\n'),
   )
   process.exit(1)

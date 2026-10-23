@@ -11,7 +11,7 @@ import { announceIncoming } from '../pwa/notify'
 import { useToastStore, type ToastKind } from './toastStore'
 import { getMessage } from '../storage/messages'
 import type { Account, Envelope } from '../types'
-import type { WsClient } from '../ws/client'
+import type { WsClientLike } from '../ws/client'
 import { ENVELOPE_TYPE_MESSAGE } from '../ws/envelopeTypes'
 import { requireAccountStore } from './accountRegistry'
 import type { AccountStore } from './accountStore'
@@ -41,7 +41,7 @@ import { cleanupExpiredConversation } from './expiredConversation'
  */
 const PREKEY_RECHECK_MS = 15 * 60_000
 
-export function attachClientToAccount(client: WsClient, account: Account): () => Promise<void> {
+export function attachClientToAccount(client: WsClientLike, account: Account): () => Promise<void> {
   const store = requireAccountStore(account.id)
 
   const replenishPrekeys = (): void => {

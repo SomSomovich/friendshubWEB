@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { del, get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 export type SessionInfo = {
   id: string
@@ -12,16 +12,14 @@ export type SessionInfo = {
 }
 
 export function listSessions(account: AccountAuth): Promise<SessionInfo[]> {
-  return get<SessionInfo[]>('/sessions', { account })
+  return callCoreApi<SessionInfo[]>('listSessions', [], { account })
 }
 
 export function revokeSession(account: AccountAuth, sessionId: string): Promise<void> {
-  return del<void>(`/sessions/${encodeURIComponent(sessionId)}`, undefined, { account })
+  return callCoreApi<void>('revokeSession', [{ sessionId }], { account })
 }
 
 /** Revokes every session including the current one. */
 export function revokeAllSessions(account: AccountAuth): Promise<number> {
-  return post<{ revoked: number }>('/sessions/revoke-all', undefined, { account }).then(
-    (response) => response.revoked,
-  )
+  return callCoreApi<number>('revokeAllSessions', [], { account })
 }

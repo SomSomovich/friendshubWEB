@@ -10,7 +10,7 @@ import { BotsSettingsScreen } from '../src/screens/settings/BotsSettingsScreen'
 import { ConversationSettingsScreen } from '../src/screens/conversation/ConversationSettingsScreen'
 import { CallHistoryScreen } from '../src/screens/CallHistoryScreen'
 import { DiscoverScreen } from '../src/screens/DiscoverScreen'
-import { request } from '../src/api/client'
+import { listContacts } from '../src/api/contacts'
 import { getAccountStore } from '../src/state/accountRegistry'
 import { useUiStore } from '../src/state/uiStore'
 import { attachmentPreviewKind } from '../src/utils/attachmentPreview'
@@ -201,7 +201,7 @@ async function run() {
 
   const populatedContacts = contacts
   contacts = []
-  const emptyContacts = await request<unknown[]>('GET', '/contacts', undefined, { restCache: false })
+  const emptyContacts = await listContacts(account)
   contacts = populatedContacts
   check(Array.isArray(emptyContacts) && emptyContacts.length === 0, 'an empty protobuf ContactsResponse decodes to an empty app-facing array')
   check(attachmentPreviewKind('image/jpeg', null) === 'photo' && attachmentPreviewKind('video/mp4', null) === 'video' && attachmentPreviewKind('audio/webm', null) === 'voice' && attachmentPreviewKind(null, 'report.pdf') === 'file', 'chat list classifies attachment previews by media type')

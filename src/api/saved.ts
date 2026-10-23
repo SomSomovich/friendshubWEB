@@ -1,6 +1,6 @@
 import type { AccountAuth } from './auth'
 import type { HistoryQuery } from './pagination'
-import { get } from './client'
+import { callCoreApi } from './coreClient'
 
 /**
  * Saved Messages (API_FRONTEND.txt §10) — the conversation an account has with
@@ -32,7 +32,7 @@ export type SavedEnvelope = {
 
 /** Idempotent: creates the conversation on first use and returns its id. */
 export function getSavedConversation(account: AccountAuth): Promise<SavedConversation> {
-  return get<SavedConversation>('/saved', { account })
+  return callCoreApi<SavedConversation>('getSavedConversation', [], { account })
 }
 
 /**
@@ -45,8 +45,10 @@ export function getSavedMessages(
   account: AccountAuth,
   query: HistoryQuery & { envelopeType?: number } = {},
 ): Promise<SavedEnvelope[]> {
-  return get<{ envelopes: SavedEnvelope[] }>('/saved/messages', {
-    account,
-    query: { before: query.before ?? null, before_id: query.beforeId ?? null, limit: query.limit ?? null, envelope_type: query.envelopeType ?? null },
-  }).then((response) => response.envelopes)
+  return callCoreApi<SavedEnvelope[]>('getSavedMessages', [{
+    before: query.before ?? null,
+    beforeId: query.beforeId ?? null,
+    limit: query.limit ?? null,
+    envelopeType: query.envelopeType ?? null,
+  }], { account })
 }

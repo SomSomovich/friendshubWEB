@@ -9,7 +9,7 @@
  * why they survive into the second page load this harness then screenshots.
  */
 import { getMe, login } from '../src/api/auth'
-import { API_BASE_URL } from '../src/api/client'
+import { API_BASE_URL } from '../src/api/config'
 import { applyDocumentLanguage, isLanguage, persistLanguage } from '../src/i18n/language'
 import { saveAccount } from '../src/storage/accounts'
 import type { MessageRecord } from '../src/storage/db'

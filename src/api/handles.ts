@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 /**
  * Handles resolve to a group, a channel or a bot. They are 5..32 characters,
@@ -36,7 +36,7 @@ export type HandleAvailability = {
 
 /** Rate limited to 60 requests per account per minute. */
 export function resolveHandle(account: AccountAuth, handle: string): Promise<HandleResolution> {
-  return get<HandleResolution>(`/handles/${encodeURIComponent(handle)}`, { account })
+  return callCoreApi<HandleResolution>('resolveHandle', [{ handle }], { account })
 }
 
 /** Resolves up to 200 handles in one call. */
@@ -44,14 +44,12 @@ export function resolveHandles(
   account: AccountAuth,
   handles: string[],
 ): Promise<BatchResolutionItem[]> {
-  return post<{ items: BatchResolutionItem[] }>('/handles/batch', { handles }, { account }).then(
-    (response) => response.items,
-  )
+  return callCoreApi<BatchResolutionItem[]>('resolveHandles', [handles], { account })
 }
 
 export function checkHandleAvailability(
   account: AccountAuth,
   handle: string,
 ): Promise<HandleAvailability> {
-  return get<HandleAvailability>(`/handles/${encodeURIComponent(handle)}/available`, { account })
+  return callCoreApi<HandleAvailability>('checkHandleAvailability', [{ handle }], { account })
 }

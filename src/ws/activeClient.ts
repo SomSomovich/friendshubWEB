@@ -1,4 +1,4 @@
-import type { WsClient } from './client'
+import type { WsClientLike } from './client'
 
 /**
  * The one open connection, for the one active account.
@@ -10,17 +10,17 @@ import type { WsClient } from './client'
  * than a shortcut around it.
  */
 
-let activeClient: WsClient | null = null
+let activeClient: WsClientLike | null = null
 const listeners = new Set<() => void>()
 
-export function setActiveClient(client: WsClient | null): void {
+export function setActiveClient(client: WsClientLike | null): void {
   if (activeClient === client) return
   activeClient = client
   for (const listener of listeners) listener()
 }
 
 /** The active connection, or `null` when no account is connected. */
-export function getActiveClientOrNull(): WsClient | null {
+export function getActiveClientOrNull(): WsClientLike | null {
   return activeClient
 }
 
@@ -35,7 +35,7 @@ export function subscribeActiveClient(listener: () => void): () => void {
  * Throws instead of returning a client that is not connected: a message that
  * cannot be sent must surface, not be queued somewhere invisible.
  */
-export function requireActiveClient(): WsClient {
+export function requireActiveClient(): WsClientLike {
   if (activeClient === null) {
     throw new Error('[ws] no active connection: connect an account before sending')
   }

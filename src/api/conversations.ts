@@ -2,7 +2,7 @@ import type { SavedEnvelope } from './saved'
 import type { HistoryQuery } from './pagination'
 import type { Conversation, ConversationKind } from '../types'
 import type { AccountAuth } from './auth'
-import { del, get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 /**
  * The list and detail responses carry exactly the fields of the domain type
@@ -32,7 +32,7 @@ export type ConversationDetail = {
 export function listConversations(account: AccountAuth): Promise<Conversation[]> {
   // This response confirms current membership before private rows are shown;
   // the local conversation database supplies the fast first paint instead.
-  return get<Conversation[]>('/conversations', { account, cache: 'no-store', restCache: false })
+  return callCoreApi<Conversation[]>('listConversations', [], { account })
 }
 
 /** Idempotent: the same peer always resolves to the same conversation. */
@@ -41,16 +41,10 @@ export function createDirectConversation(
   peerFhNumber: string,
   options: { expiresInSeconds?: number } = {},
 ): Promise<DirectConversationRef> {
-  return post<DirectConversationRef>(
-    '/conversations/direct',
-    {
-      peer_fh_number: peerFhNumber,
-      ...(options.expiresInSeconds === undefined
-        ? {}
-        : { expires_in_seconds: options.expiresInSeconds }),
-    },
-    { account },
-  )
+  return callCoreApi<DirectConversationRef>('createDirectConversation', [{
+    peerFhNumber,
+    ...(options.expiresInSeconds === undefined ? {} : { expiresInSeconds: options.expiresInSeconds }),
+  }], { account })
 }
 
 export type ConversationRead = {
@@ -72,11 +66,7 @@ export function markConversationRead(
   conversationId: string,
   upTo?: number,
 ): Promise<void> {
-  return post<void>(
-    `/conversations/${encodeURIComponent(conversationId)}/read`,
-    { up_to: upTo ?? null },
-    { account },
-  )
+  return callCoreApi<void>('markConversationRead', [{ conversationId, upTo: upTo ?? null }], { account })
 }
 
 /** Everyone's read markers in a conversation, including this account's own. */
@@ -84,36 +74,26 @@ export function getConversationReads(
   account: AccountAuth,
   conversationId: string,
 ): Promise<ConversationRead[]> {
-  return get<ConversationRead[]>(`/conversations/${encodeURIComponent(conversationId)}/reads`, {
-    account,
-  })
+  return callCoreApi<ConversationRead[]>('getConversationReads', [{ conversationId }], { account })
 }
 
 export function getConversation(
   account: AccountAuth,
   conversationId: string,
 ): Promise<ConversationDetail> {
-  return get<ConversationDetail>(`/conversations/${encodeURIComponent(conversationId)}`, {
-    account,
-  })
+  return callCoreApi<ConversationDetail>('getConversation', [{ conversationId }], { account })
 }
 
 export function leaveConversation(account: AccountAuth, conversationId: string): Promise<void> {
-  return post<void>(`/conversations/${encodeURIComponent(conversationId)}/leave`, undefined, {
-    account,
-  })
+  return callCoreApi<void>('leaveConversation', [{ conversationId }], { account })
 }
 
 export function archiveConversation(account: AccountAuth, conversationId: string): Promise<void> {
-  return post<void>(`/conversations/${encodeURIComponent(conversationId)}/archive`, undefined, {
-    account,
-  })
+  return callCoreApi<void>('archiveConversation', [{ conversationId }], { account })
 }
 
 export function unarchiveConversation(account: AccountAuth, conversationId: string): Promise<void> {
-  return del<void>(`/conversations/${encodeURIComponent(conversationId)}/archive`, undefined, {
-    account,
-  })
+  return callCoreApi<void>('unarchiveConversation', [{ conversationId }], { account })
 }
 
 /** `durationSeconds = null` mutes until further notice; `0` is rejected by the server. */
@@ -122,24 +102,24 @@ export function muteConversation(
   conversationId: string,
   durationSeconds: number | null,
 ): Promise<void> {
-  return post<void>(
-    `/conversations/${encodeURIComponent(conversationId)}/mute`,
-    { duration_seconds: durationSeconds },
-    { account },
-  )
+  return callCoreApi<void>('muteConversation', [{ conversationId, durationSeconds }], { account })
 }
 
 export function unmuteConversation(account: AccountAuth, conversationId: string): Promise<void> {
-  return del<void>(`/conversations/${encodeURIComponent(conversationId)}/mute`, undefined, {
-    account,
-  })
+  return callCoreApi<void>('unmuteConversation', [{ conversationId }], { account })
 }
 
 /** Device-bound encrypted history; a new device must use own-device history sync. */
 export type ConversationEnvelope = SavedEnvelope & { conversationId: string }
-export function getConversationEnvelopes(account: AccountAuth, conversationId: string,
-  query: HistoryQuery = {}): Promise<ConversationEnvelope[]> {
-  return get(`/conversations/${encodeURIComponent(conversationId)}/envelopes`, {
-    account, query: { before: query.before, before_id: query.beforeId, limit: query.limit },
-  })
+export function getConversationEnvelopes(
+  account: AccountAuth,
+  conversationId: string,
+  query: HistoryQuery = {},
+): Promise<ConversationEnvelope[]> {
+  return callCoreApi<ConversationEnvelope[]>('getConversationEnvelopes', [{
+    conversationId,
+    before: query.before,
+    beforeId: query.beforeId,
+    limit: query.limit,
+  }], { account })
 }

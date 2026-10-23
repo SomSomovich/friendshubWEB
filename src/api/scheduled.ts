@@ -1,5 +1,5 @@
 import type { AccountAuth } from './auth'
-import { del, get } from './client'
+import { callCoreApi } from './coreClient'
 
 export type ScheduledEnvelope = {
   envelopeId: string
@@ -14,9 +14,9 @@ export type ScheduledEnvelope = {
 export function listScheduled(account: AccountAuth): Promise<ScheduledEnvelope[]> {
   // This list is authoritative for deciding whether a due envelope was sent;
   // stale data could incorrectly change a message to "unconfirmed".
-  return get<ScheduledEnvelope[]>('/scheduled', { account, restCache: false })
+  return callCoreApi<ScheduledEnvelope[]>('listScheduled', [], { account })
 }
 
 export function cancelScheduled(account: AccountAuth, envelopeId: string): Promise<void> {
-  return del<void>(`/scheduled/${encodeURIComponent(envelopeId)}`, undefined, { account })
+  return callCoreApi<void>('cancelScheduled', [{ envelopeId }], { account })
 }

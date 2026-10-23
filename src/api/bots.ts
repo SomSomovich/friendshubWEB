@@ -1,6 +1,6 @@
 import type { AccountAuth } from './auth'
 import type { HistoryQuery } from './pagination'
-import { del, get, post } from './client'
+import { callCoreApi } from './coreClient'
 
 /**
  * Talking to a bot (API_FRONTEND.txt §19).
@@ -47,7 +47,7 @@ export type BotMessage = {
 }
 
 export function getBotInfo(account: AccountAuth, botId: string): Promise<BotInfo> {
-  return get<BotInfo>(`/bots/${encodeURIComponent(botId)}/info`, { account })
+  return callCoreApi<BotInfo>('getBotInfo', [{ botId }], { account })
 }
 
 /**
@@ -58,15 +58,16 @@ export function getBotInfo(account: AccountAuth, botId: string): Promise<BotInfo
  * readable, and what the "add a bot to the channel" picker offers.
  */
 export function listOwnedBots(account: AccountAuth): Promise<OwnedBot[]> {
-  return get<OwnedBot[]>('/user/bots', { account })
+  return callCoreApi<OwnedBot[]>('listOwnedBots', [], { account })
 }
 
 /** Newest first; continue with the last row's createdAt and id. */
 export function listBotMessages(account: AccountAuth, botId: string,
   query: HistoryQuery = {}): Promise<BotMessage[]> {
-  return get<BotMessage[]>(`/bots/${encodeURIComponent(botId)}/messages`, {
-    account, query: { before: query.before, before_id: query.beforeId, limit: query.limit },
-  })
+  return callCoreApi<BotMessage[]>('listBotMessages', [{
+    botId,
+    query: { before: query.before, beforeId: query.beforeId, limit: query.limit },
+  }], { account })
 }
 
 /** @returns the stored message, which is what the thread appends. */
@@ -75,30 +76,30 @@ export function sendBotMessage(
   botId: string,
   input: { text: string; replyToMessageId?: string | null },
 ): Promise<BotMessage> {
-  return post<BotMessage>(
-    `/bots/${encodeURIComponent(botId)}/messages`,
-    { text: input.text, reply_to_message_id: input.replyToMessageId ?? null },
-    { account },
-  )
+  return callCoreApi<BotMessage>('sendBotMessage', [{
+    botId,
+    text: input.text,
+    replyToMessageId: input.replyToMessageId ?? null,
+  }], { account })
 }
 
 export type ManagedBot = { id: string; tokenPrefix: string; createdAt: number; updatedAt: number; handle: string | null }
 export type BotCredential = { botId: string; token: string; tokenPrefix: string }
 
 export function listBots(account: AccountAuth): Promise<ManagedBot[]> {
-  return get('/bots', { account })
+  return callCoreApi<ManagedBot[]>('listBots', [], { account })
 }
 export function createBot(account: AccountAuth): Promise<BotCredential> {
-  return post('/bots', undefined, { account })
+  return callCoreApi<BotCredential>('createBot', [], { account })
 }
 export function setBotHandle(account: AccountAuth, botId: string, handle: string): Promise<{ handle: string; handleNormalized: string }> {
-  return post(`/bots/${encodeURIComponent(botId)}/profile`, { handle }, { account })
+  return callCoreApi('setBotHandle', [{ botId, handle }], { account })
 }
 export function rotateBotToken(account: AccountAuth, botId: string): Promise<{ token: string }> {
-  return post(`/bots/${encodeURIComponent(botId)}/rotate-token`, undefined, { account })
+  return callCoreApi('rotateBotToken', [{ botId }], { account })
 }
 export function deleteBot(account: AccountAuth, botId: string): Promise<void> {
-  return del(`/bots/${encodeURIComponent(botId)}`, undefined, { account })
+  return callCoreApi<void>('deleteBot', [{ botId }], { account })
 }
 
 export {
