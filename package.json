@@ -1,12 +1,12 @@
 {
   "name": "friendshubweb",
   "private": true,
-  "version": "0.7.8",
+  "version": "0.7.9",
   "type": "module",
   "scripts": {
-    "predev": "node scripts/fetch-wasm.mjs && node scripts/fetch-core-wasm.mjs",
+    "predev": "node scripts/fetch-core-wasm.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/fetch-wasm.mjs && node scripts/fetch-core-wasm.mjs",
+    "prebuild": "node scripts/fetch-core-wasm.mjs",
     "proto": "pbjs -t static-module -w es6 -o src/ws/proto/friendshub.js friendshub.proto && pbts -o src/ws/proto/friendshub.d.ts src/ws/proto/friendshub.js && pbjs -t static-module -w es6 -o src/api/proto/rest.js proto/rest/common.proto proto/rest/identity.proto proto/rest/chat.proto proto/rest/community.proto && pbts -o src/api/proto/rest.d.ts src/api/proto/rest.js",
     "build": "tsc -b && vite build",
     "lint": "eslint .",

@@ -120,6 +120,41 @@ export class BrowserApi {
         return takeObject(ret);
     }
     /**
+     * Builds WEB's encrypted message payload with the stable message id and
+     * Unix-seconds timestamp supplied by the caller. Returns UTF-8 JSON hex,
+     * ready for the Signal encrypt operation.
+     * @param {string} message_id
+     * @param {any} draft
+     * @param {number} created_at
+     * @returns {string}
+     */
+    buildMessagePayload(message_id, draft, created_at) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(message_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.browserapi_buildMessagePayload(retptr, this.__wbg_ptr, ptr0, len0, addHeapObject(draft), created_at);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+            var ptr2 = r0;
+            var len2 = r1;
+            if (r3) {
+                ptr2 = 0; len2 = 0;
+                throw takeObject(r2);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+            wasm.__wbindgen_export4(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * Returns only the channel publication permission boolean.
      * @param {string} channel_id
      * @returns {Promise<any>}
@@ -368,6 +403,27 @@ export class BrowserApi {
      */
     editChannelPost(input) {
         const ret = wasm.browserapi_editChannelPost(this.__wbg_ptr, addHeapObject(input));
+        return takeObject(ret);
+    }
+    /**
+     * Encrypts one payload for a peer device. A fresh one-time prekey bundle
+     * is fetched and consumed only when no Signal session exists locally.
+     * The result uses WEB's `{ ciphertextHex, isPrekeyMessage }` contract.
+     * @param {string} account_id
+     * @param {string} peer_account_id
+     * @param {number} peer_device_number
+     * @param {number} local_device_number
+     * @param {string} plaintext_hex
+     * @returns {Promise<any>}
+     */
+    encryptForDevice(account_id, peer_account_id, peer_device_number, local_device_number, plaintext_hex) {
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(peer_account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(plaintext_hex, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_encryptForDevice(this.__wbg_ptr, ptr0, len0, ptr1, len1, peer_device_number, local_device_number, ptr2, len2);
         return takeObject(ret);
     }
     /**
@@ -2791,6 +2847,36 @@ export function establish_session(account_id, peer_account_id, peer_device_numbe
 }
 
 /**
+ * Generates the attachment key and base nonce as JSON, preserving the
+ * existing WEB bridge shape `{ key_hex, base_nonce_hex }`.
+ * @returns {string}
+ */
+export function generate_attachment_key() {
+    let deferred2_0;
+    let deferred2_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        wasm.generate_attachment_key(retptr);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        var ptr1 = r0;
+        var len1 = r1;
+        if (r3) {
+            ptr1 = 0; len1 = 0;
+            throw takeObject(r2);
+        }
+        deferred2_0 = ptr1;
+        deferred2_1 = len1;
+        return getStringFromWasm0(ptr1, len1);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export4(deferred2_0, deferred2_1, 1);
+    }
+}
+
+/**
  * Generates and stores the local identity, returning libsignal's serialized
  * keypair as hex. Use `local_identity_public` for the public value to register.
  * @param {string} account_id
@@ -2939,6 +3025,35 @@ export function group_encrypt(account_id, local_device_number, conversation_id, 
 }
 
 /**
+ * Returns whether the account store has an outbound Signal session record for
+ * one peer device. The browser API uses this only to decide whether the
+ * server's single-use prekey bundle must be fetched before encryption.
+ * @param {string} account_id
+ * @param {string} peer_account_id
+ * @param {number} peer_device_number
+ * @returns {boolean}
+ */
+export function has_session(account_id, peer_account_id, peer_device_number) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(peer_account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        wasm.has_session(retptr, ptr0, len0, ptr1, len1, peer_device_number);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        if (r2) {
+            throw takeObject(r1);
+        }
+        return r0 !== 0;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
  * Returns identity-key changes awaiting user acknowledgement.
  * @param {string} account_id
  * @returns {string}
@@ -3024,6 +3139,39 @@ export function local_identity_public(account_id) {
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
         wasm.__wbindgen_export4(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Opens and authenticates one stored file chunk.
+ * @param {string} key_hex
+ * @param {string} base_nonce_hex
+ * @param {bigint} chunk_index
+ * @param {Uint8Array} sealed
+ * @returns {Uint8Array}
+ */
+export function open_chunk(key_hex, base_nonce_hex, chunk_index, sealed) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passStringToWasm0(key_hex, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(base_nonce_hex, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passArray8ToWasm0(sealed, wasm.__wbindgen_export);
+        const len2 = WASM_VECTOR_LEN;
+        wasm.open_chunk(retptr, ptr0, len0, ptr1, len1, chunk_index, ptr2, len2);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        if (r3) {
+            throw takeObject(r2);
+        }
+        var v4 = getArrayU8FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export4(r0, r1 * 1, 1);
+        return v4;
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
     }
 }
 
@@ -3135,6 +3283,39 @@ export function restore(account_id, snapshot_json) {
         if (r1) {
             throw takeObject(r0);
         }
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+    }
+}
+
+/**
+ * Seals one file chunk with the shared core ChaCha20-Poly1305 implementation.
+ * @param {string} key_hex
+ * @param {string} base_nonce_hex
+ * @param {bigint} chunk_index
+ * @param {Uint8Array} plaintext
+ * @returns {Uint8Array}
+ */
+export function seal_chunk(key_hex, base_nonce_hex, chunk_index, plaintext) {
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passStringToWasm0(key_hex, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(base_nonce_hex, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passArray8ToWasm0(plaintext, wasm.__wbindgen_export);
+        const len2 = WASM_VECTOR_LEN;
+        wasm.seal_chunk(retptr, ptr0, len0, ptr1, len1, chunk_index, ptr2, len2);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        if (r3) {
+            throw takeObject(r2);
+        }
+        var v4 = getArrayU8FromWasm0(r0, r1).slice();
+        wasm.__wbindgen_export4(r0, r1 * 1, 1);
+        return v4;
     } finally {
         wasm.__wbindgen_add_to_stack_pointer(16);
     }
@@ -3308,6 +3489,9 @@ function __wbg_get_imports() {
             const ret = Array.from(getObject(arg0));
             return addHeapObject(ret);
         },
+        __wbg_getRandomValues_436a51d0629d84e1: function() { return handleError(function (arg0, arg1) {
+            globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
+        }, arguments); },
         __wbg_getRandomValues_a608c4436c19407a: function() { return handleError(function (arg0, arg1) {
             globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
         }, arguments); },
@@ -3454,7 +3638,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_2826(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_2854(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -3488,7 +3672,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_2826(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_2854(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -3661,37 +3845,37 @@ function __wbg_get_imports() {
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref, Externref], shim_idx: 32, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_520);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_524);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_522);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 952, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_2812);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 956, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_2840);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("CloseEvent")], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_522_302);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526_308);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_522_303);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526_309);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000006: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MessageEvent")], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_522_304);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526_310);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000007: function(arg0, arg1) {
             // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 30, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526);
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_530);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000008: function(arg0) {
@@ -3718,38 +3902,38 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_526(arg0, arg1) {
-    wasm.__wasm_bindgen_func_elem_526(arg0, arg1);
+function __wasm_bindgen_func_elem_530(arg0, arg1) {
+    wasm.__wasm_bindgen_func_elem_530(arg0, arg1);
 }
 
-function __wasm_bindgen_func_elem_522(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_522(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_526(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_526(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_522_302(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_522_302(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_526_308(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_526_308(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_522_303(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_522_303(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_526_309(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_526_309(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_522_304(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_522_304(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_526_310(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_526_310(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_2826(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_2826(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+function __wasm_bindgen_func_elem_2854(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_2854(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
 }
 
-function __wasm_bindgen_func_elem_520(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_520(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+function __wasm_bindgen_func_elem_524(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_524(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
 }
 
-function __wasm_bindgen_func_elem_2812(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_2840(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        wasm.__wasm_bindgen_func_elem_2812(retptr, arg0, arg1, addHeapObject(arg2));
+        wasm.__wasm_bindgen_func_elem_2840(retptr, arg0, arg1, addHeapObject(arg2));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -3935,6 +4119,13 @@ function makeMutClosure(arg0, arg1, f) {
     };
     CLOSURE_DTORS.register(real, state, state);
     return real;
+}
+
+function passArray8ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 1, 1) >>> 0;
+    getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
 }
 
 function passStringToWasm0(arg, malloc, realloc) {

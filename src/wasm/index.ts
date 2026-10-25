@@ -1,6 +1,11 @@
-import * as wasm from './pkg/friendshub_wasm.js'
-import { mapEncryptResult, mapGeneratedPrekeys, mapIdentityChanges, mapPrekeyCounts } from './parse'
-import { assertPrekeyCount, assertRegistrationId, call, parseWith } from './runtime'
+import {
+  mapEncryptResult,
+  mapGeneratedPrekeys,
+  mapIdentityChanges,
+  mapPrekeyCounts,
+  parseWith,
+} from './parse'
+import { assertPrekeyCount, assertRegistrationId, callCore } from './runtime'
 import type {
   EncryptResult,
   GeneratedPrekeys,
@@ -40,7 +45,7 @@ export type {
 
 /** Smoke test: proves the module is instantiated and callable. */
 export function ping(): Promise<string> {
-  return call('ping', () => wasm.ping())
+  return callCore('ping', (core) => core.ping())
 }
 
 /**
@@ -55,10 +60,10 @@ export function generateIdentity(
   accountId: string,
   registrationId: number,
 ): Promise<IdentityPair> {
-  return call('generate_identity', () => {
+  return callCore('generate_identity', (core) => {
     assertRegistrationId(registrationId, 'generate_identity')
-    const keyPairHex = wasm.generate_identity(accountId, registrationId)
-    return { publicKeyHex: wasm.local_identity_public(accountId), keyPairHex }
+    const keyPairHex = core.generate_identity(accountId, registrationId)
+    return { publicKeyHex: core.local_identity_public(accountId), keyPairHex }
   })
 }
 
@@ -68,15 +73,15 @@ export function loadIdentity(
   keyPairHex: string,
   registrationId: number,
 ): Promise<void> {
-  return call('load_identity', () => {
+  return callCore('load_identity', (core) => {
     assertRegistrationId(registrationId, 'load_identity')
-    wasm.load_identity(accountId, keyPairHex, registrationId)
+    core.load_identity(accountId, keyPairHex, registrationId)
   })
 }
 
 /** The 33-byte public identity key in hex — the value `POST /devices` takes. */
 export function localIdentityPublic(accountId: string): Promise<string> {
-  return call('local_identity_public', () => wasm.local_identity_public(accountId))
+  return callCore('local_identity_public', (core) => core.local_identity_public(accountId))
 }
 
 /**
@@ -84,19 +89,19 @@ export function localIdentityPublic(accountId: string): Promise<string> {
  * module never touches storage.
  */
 export function snapshot(accountId: string): Promise<string> {
-  return call('snapshot', () => wasm.snapshot(accountId))
+  return callCore('snapshot', (core) => core.snapshot(accountId))
 }
 
 export function restore(accountId: string, snapshotJson: string): Promise<void> {
-  return call('restore', () => {
-    wasm.restore(accountId, snapshotJson)
+  return callCore('restore', (core) => {
+    core.restore(accountId, snapshotJson)
   })
 }
 
 /** Wipes the account's state. Call on logout. */
 export function reset(accountId: string): Promise<void> {
-  return call('reset', () => {
-    wasm.reset(accountId)
+  return callCore('reset', (core) => {
+    core.reset(accountId)
   })
 }
 
@@ -109,11 +114,11 @@ export function reset(accountId: string): Promise<void> {
  * key. Send the result to `POST /devices/me/prekeys` unchanged.
  */
 export function generatePrekeys(accountId: string, count: number): Promise<GeneratedPrekeys> {
-  return call('generate_prekeys', () => {
+  return callCore('generate_prekeys', (core) => {
     assertPrekeyCount(count)
     return parseWith(
       'generate_prekeys',
-      wasm.generate_prekeys(accountId, count),
+      core.generate_prekeys(accountId, count),
       mapGeneratedPrekeys,
     )
   })
@@ -122,8 +127,8 @@ export function generatePrekeys(accountId: string, count: number): Promise<Gener
 /** Local pool sizes; the server keeps its own counts (see
  *  `GET /devices/me/prekeys/status`) and both are needed to decide on a refill. */
 export function prekeyCounts(accountId: string): Promise<PrekeyCounts> {
-  return call('prekey_counts', () =>
-    parseWith('prekey_counts', wasm.prekey_counts(accountId), mapPrekeyCounts),
+  return callCore('prekey_counts', (core) =>
+    parseWith('prekey_counts', core.prekey_counts(accountId), mapPrekeyCounts),
   )
 }
 
@@ -144,8 +149,8 @@ export function establishSession(
   localDeviceNumber: number,
   bundleJson: string,
 ): Promise<void> {
-  return call('establish_session', () => {
-    wasm.establish_session(accountId, peerAccountId, peerDeviceNumber, localDeviceNumber, bundleJson)
+  return callCore('establish_session', (core) => {
+    core.establish_session(accountId, peerAccountId, peerDeviceNumber, localDeviceNumber, bundleJson)
   })
 }
 
@@ -160,10 +165,10 @@ export function encrypt(
   localDeviceNumber: number,
   plaintextHex: string,
 ): Promise<EncryptResult> {
-  return call('encrypt', () =>
+  return callCore('encrypt', (core) =>
     parseWith(
       'encrypt',
-      wasm.encrypt(accountId, peerAccountId, peerDeviceNumber, localDeviceNumber, plaintextHex),
+      core.encrypt(accountId, peerAccountId, peerDeviceNumber, localDeviceNumber, plaintextHex),
       mapEncryptResult,
     ),
   )
@@ -178,8 +183,8 @@ export function decrypt(
   ciphertextHex: string,
   isPrekeyMessage: boolean,
 ): Promise<string> {
-  return call('decrypt', () =>
-    wasm.decrypt(
+  return callCore('decrypt', (core) =>
+    core.decrypt(
       accountId,
       senderAccountId,
       senderDeviceNumber,
@@ -196,14 +201,14 @@ export function decrypt(
 
 /** Peer identity keys that changed. Non-empty means the user must be warned. */
 export function identityChanges(accountId: string): Promise<IdentityChange[]> {
-  return call('identity_changes', () =>
-    parseWith('identity_changes', wasm.identity_changes(accountId), mapIdentityChanges),
+  return callCore('identity_changes', (core) =>
+    parseWith('identity_changes', core.identity_changes(accountId), mapIdentityChanges),
   )
 }
 
 /** Clears the log once the user has acknowledged it. */
 export function clearIdentityChanges(accountId: string): Promise<void> {
-  return call('clear_identity_changes', () => {
-    wasm.clear_identity_changes(accountId)
+  return callCore('clear_identity_changes', (core) => {
+    core.clear_identity_changes(accountId)
   })
 }

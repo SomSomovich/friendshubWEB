@@ -1,10 +1,11 @@
-import { getPeerBundle, listPeerDevices, type PeerDevice } from '../api/devices'
+import { listPeerDevices, type PeerDevice } from '../api/devices'
 import { ApiError } from '../api/errors'
 import { getCachedDevices, putCachedDevices } from '../storage/devices_cache'
 import type { Account, Envelope } from '../types'
+import { callCoreApi } from '../api/coreClient'
 import { nowSeconds } from '../utils/time'
 import { uuidV7 } from '../utils/uuid'
-import { WasmError, encrypt, establishSession, type EncryptResult } from '../wasm'
+import type { EncryptResult } from '../wasm'
 
 /**
  * Envelope primitives shared by every send path: building one, and encrypting
@@ -77,12 +78,9 @@ export async function resolvePeerDevices(
 }
 
 /**
- * Encrypts one message for one device, establishing a session first only if
- * there is none.
- *
- * The module reports a missing session as a `no_session` error, which is what
- * makes this cheap: probing with an encrypt attempt avoids fetching (and
- * consuming) a prekey bundle for every single message.
+ * Encrypts one message for one device. friendshub-core checks its session and
+ * fetches a single-use prekey bundle through its authenticated REST client only
+ * when session establishment is required.
  */
 export async function encryptForDevice(
   account: Account,
@@ -90,29 +88,11 @@ export async function encryptForDevice(
   peerDeviceNumber: number,
   plaintextHex: string,
 ): Promise<EncryptResult> {
-  try {
-    return await encrypt(
-      account.id,
-      peerAccountId,
-      peerDeviceNumber,
-      account.deviceNumber,
-      plaintextHex,
-    )
-  } catch (error) {
-    if (!(error instanceof WasmError) || error.code !== 'no_session') {
-      throw error
-    }
-  }
-
-  const bundle = await getPeerBundle(account, peerAccountId, peerDeviceNumber)
-  await establishSession(
-    account.id,
-    peerAccountId,
-    peerDeviceNumber,
-    account.deviceNumber,
-    JSON.stringify(bundle),
+  return callCoreApi<EncryptResult>(
+    'encryptForDevice',
+    [account.id, peerAccountId, peerDeviceNumber, account.deviceNumber, plaintextHex],
+    { account },
   )
-  return encrypt(account.id, peerAccountId, peerDeviceNumber, account.deviceNumber, plaintextHex)
 }
 
 /** This account's own devices, excluding the one running right now. */

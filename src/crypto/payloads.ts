@@ -1,6 +1,7 @@
 import type { ForwardRef, ReplyRef } from '../types'
 import { utf8ToHex } from '../utils/hex'
 import { parsePollMetadata } from '../utils/polls'
+import { callCoreApi } from '../api/coreClient'
 
 /**
  * The JSON payload contract every message carries inside its ciphertext.
@@ -101,6 +102,20 @@ export type CallPayload = {
 
 export function encodePayload(payload: object): string {
   return utf8ToHex(JSON.stringify(payload))
+}
+
+/** Builds the stable message envelope payload inside friendshub-core. */
+export function encodeMessagePayload(
+  messageId: string,
+  draft: {
+    text: string
+    replyTo?: ReplyRef | null
+    forwardFrom?: ForwardRef | null
+    attachmentIds?: string[]
+  },
+  createdAt: number,
+): Promise<string> {
+  return callCoreApi<string>('buildMessagePayload', [messageId, draft, createdAt])
 }
 
 /**

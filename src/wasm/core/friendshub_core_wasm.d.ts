@@ -21,6 +21,12 @@ export class BrowserApi {
     banGroupMember(input: any): Promise<any>;
     blockAccount(input: any): Promise<any>;
     /**
+     * Builds WEB's encrypted message payload with the stable message id and
+     * Unix-seconds timestamp supplied by the caller. Returns UTF-8 JSON hex,
+     * ready for the Signal encrypt operation.
+     */
+    buildMessagePayload(message_id: string, draft: any, created_at: number): string;
+    /**
      * Returns only the channel publication permission boolean.
      */
     canPublish(channel_id: string): Promise<any>;
@@ -62,6 +68,12 @@ export class BrowserApi {
     deletePoll(input: any): Promise<any>;
     disableTotp(input: any): Promise<any>;
     editChannelPost(input: any): Promise<any>;
+    /**
+     * Encrypts one payload for a peer device. A fresh one-time prekey bundle
+     * is fetched and consumed only when no Signal session exists locally.
+     * The result uses WEB's `{ ciphertextHex, isPrekeyMessage }` contract.
+     */
+    encryptForDevice(account_id: string, peer_account_id: string, peer_device_number: number, local_device_number: number, plaintext_hex: string): Promise<any>;
     enrollTotp(): Promise<any>;
     fetchAttachmentChunk(download_url: string): Promise<any>;
     finalizeAttachment(input: any): Promise<any>;
@@ -662,6 +674,12 @@ export function encrypt(account_id: string, peer_account_id: string, peer_device
 export function establish_session(account_id: string, peer_account_id: string, peer_device_number: number, local_device_number: number, bundle_json: string): void;
 
 /**
+ * Generates the attachment key and base nonce as JSON, preserving the
+ * existing WEB bridge shape `{ key_hex, base_nonce_hex }`.
+ */
+export function generate_attachment_key(): string;
+
+/**
  * Generates and stores the local identity, returning libsignal's serialized
  * keypair as hex. Use `local_identity_public` for the public value to register.
  */
@@ -686,6 +704,13 @@ export function group_decrypt(account_id: string, sender_account_id: string, sen
 export function group_encrypt(account_id: string, local_device_number: number, conversation_id: string, plaintext_hex: string): string;
 
 /**
+ * Returns whether the account store has an outbound Signal session record for
+ * one peer device. The browser API uses this only to decide whether the
+ * server's single-use prekey bundle must be fetched before encryption.
+ */
+export function has_session(account_id: string, peer_account_id: string, peer_device_number: number): boolean;
+
+/**
  * Returns identity-key changes awaiting user acknowledgement.
  */
 export function identity_changes(account_id: string): string;
@@ -700,6 +725,11 @@ export function load_identity(account_id: string, identity_hex: string, registra
  * Returns the registered public identity key as hex.
  */
 export function local_identity_public(account_id: string): string;
+
+/**
+ * Opens and authenticates one stored file chunk.
+ */
+export function open_chunk(key_hex: string, base_nonce_hex: string, chunk_index: bigint, sealed: Uint8Array): Uint8Array;
 
 /**
  * Returns `pong`; also useful to check that the binding was instantiated.
@@ -725,6 +755,11 @@ export function reset(account_id: string): void;
  * Restores an opaque snapshot produced by this API or the existing WEB WASM.
  */
 export function restore(account_id: string, snapshot_json: string): void;
+
+/**
+ * Seals one file chunk with the shared core ChaCha20-Poly1305 implementation.
+ */
+export function seal_chunk(key_hex: string, base_nonce_hex: string, chunk_index: bigint, plaintext: Uint8Array): Uint8Array;
 
 /**
  * Serializes the account state in the snapshot schema already stored by WEB.
@@ -758,6 +793,7 @@ export interface InitOutput {
     readonly browserapi_archiveConversation: (a: number, b: number) => number;
     readonly browserapi_banGroupMember: (a: number, b: number) => number;
     readonly browserapi_blockAccount: (a: number, b: number) => number;
+    readonly browserapi_buildMessagePayload: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly browserapi_canPublish: (a: number, b: number, c: number) => number;
     readonly browserapi_cancelAccountDeletion: (a: number) => number;
     readonly browserapi_cancelScheduled: (a: number, b: number) => number;
@@ -788,6 +824,7 @@ export interface InitOutput {
     readonly browserapi_deletePollOption: (a: number, b: number) => number;
     readonly browserapi_disableTotp: (a: number, b: number) => number;
     readonly browserapi_editChannelPost: (a: number, b: number) => number;
+    readonly browserapi_encryptForDevice: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly browserapi_enrollTotp: (a: number) => number;
     readonly browserapi_fetchAttachmentChunk: (a: number, b: number, c: number) => number;
     readonly browserapi_finalizeAttachment: (a: number, b: number) => number;
@@ -1029,28 +1066,32 @@ export interface InitOutput {
     readonly decrypt: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => void;
     readonly encrypt: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly establish_session: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
+    readonly generate_attachment_key: (a: number) => void;
     readonly generate_identity: (a: number, b: number, c: number, d: number) => void;
     readonly generate_prekeys: (a: number, b: number, c: number, d: number) => void;
     readonly group_decrypt: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly group_encrypt: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
+    readonly has_session: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly identity_changes: (a: number, b: number, c: number) => void;
     readonly load_identity: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly local_identity_public: (a: number, b: number, c: number) => void;
+    readonly open_chunk: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number) => void;
     readonly ping: (a: number) => void;
     readonly prekey_counts: (a: number, b: number, c: number) => void;
     readonly process_sender_key_distribution: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly reset: (a: number, b: number) => void;
     readonly restore: (a: number, b: number, c: number, d: number, e: number) => void;
+    readonly seal_chunk: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number) => void;
     readonly snapshot: (a: number, b: number, c: number) => void;
     readonly start: () => void;
-    readonly __wasm_bindgen_func_elem_2812: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_2826: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_520: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_522: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_522_302: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_522_303: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_522_304: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_526: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_2840: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_2854: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_524: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_526: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_526_308: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_526_309: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_526_310: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_530: (a: number, b: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number) => void;

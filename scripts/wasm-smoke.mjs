@@ -4,13 +4,13 @@
  *
  *   npm run smoke:wasm
  *
- * Instantiation passes the `.wasm` bytes explicitly: the generated glue would
- * otherwise `fetch` a `file://` URL, which Node does not support. The browser
- * path (`initWasm()` with no argument) is verified separately against a
+ * Instantiation passes the core `.wasm` bytes explicitly: the generated glue
+ * would otherwise `fetch` a `file://` URL, which Node does not support. The
+ * browser path (`initWasm()` with no argument) is verified separately by the
  * production build.
  *
  * Observations that differ from WASM_API.txt are printed as `info:` lines rather
- * than asserted, because the module — not the documentation — is the source of
+ * than asserted, because the binding — not the documentation — is the source of
  * truth for what the app must handle.
  */
 import { readFileSync } from 'node:fs'
@@ -94,7 +94,7 @@ function createChecks() {
 }
 
 const here = dirname(fileURLToPath(import.meta.url))
-const wasmBytes = readFileSync(join(here, '..', 'src', 'wasm', 'pkg', 'friendshub_wasm_bg.wasm'))
+const wasmBytes = readFileSync(join(here, '..', 'src', 'wasm', 'core', 'friendshub_core_wasm_bg.wasm'))
 const checks = createChecks()
 
 await initWasm(wasmBytes)

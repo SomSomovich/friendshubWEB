@@ -1,8 +1,5 @@
 # friendshub-core browser binding
 
-This directory is separate from `src/wasm/pkg`, which contains the existing
-Signal crypto binding from `friendshub-wasm`.
-
 The generated JavaScript glue, TypeScript declarations, package metadata, and
 WASM binary are kept together in WEB so a standalone WEB checkout can build
 and deploy without a sibling repository. From WEB, run:
@@ -24,5 +21,7 @@ stale package. After changing the core binding, rebuild and sync it, then
 commit the generated glue, declarations, metadata, manifest, and binary
 together.
 
-Application code calls `loadCoreWasm()` when it first needs a core-owned REST,
-push, or RTC operation. Importing this module itself stays lazy.
+Application code calls `loadCoreWasm()` when it first needs the core-owned
+REST, push, RTC, or Signal operation. Message payload construction and
+attachment AEAD also run in this shared library binding. Importing this module
+itself stays lazy.

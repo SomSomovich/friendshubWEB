@@ -1,6 +1,5 @@
-import * as wasm from './pkg/friendshub_wasm.js'
-import { mapAttachmentKey } from './parse'
-import { call, parseWith, toChunkIndex } from './runtime'
+import { mapAttachmentKey, parseWith } from './parse'
+import { callCore, toChunkIndex } from './runtime'
 import type { AttachmentKey } from './types'
 
 /**
@@ -15,8 +14,8 @@ import type { AttachmentKey } from './types'
  * uploaded alongside the ciphertext.
  */
 export function generateAttachmentKey(): Promise<AttachmentKey> {
-  return call('generate_attachment_key', () =>
-    parseWith('generate_attachment_key', wasm.generate_attachment_key(), mapAttachmentKey),
+  return callCore('generate_attachment_key', (core) =>
+    parseWith('generate_attachment_key', core.generate_attachment_key(), mapAttachmentKey),
   )
 }
 
@@ -27,8 +26,8 @@ export function sealChunk(
   chunkIndex: number,
   plaintext: Uint8Array,
 ): Promise<Uint8Array> {
-  return call('seal_chunk', () =>
-    wasm.seal_chunk(keyHex, baseNonceHex, toChunkIndex(chunkIndex, 'seal_chunk'), plaintext),
+  return callCore('seal_chunk', (core) =>
+    core.seal_chunk(keyHex, baseNonceHex, toChunkIndex(chunkIndex, 'seal_chunk'), plaintext),
   )
 }
 
@@ -39,7 +38,7 @@ export function openChunk(
   chunkIndex: number,
   sealed: Uint8Array,
 ): Promise<Uint8Array> {
-  return call('open_chunk', () =>
-    wasm.open_chunk(keyHex, baseNonceHex, toChunkIndex(chunkIndex, 'open_chunk'), sealed),
+  return callCore('open_chunk', (core) =>
+    core.open_chunk(keyHex, baseNonceHex, toChunkIndex(chunkIndex, 'open_chunk'), sealed),
   )
 }

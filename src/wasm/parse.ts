@@ -28,6 +28,15 @@ export function parseJson(raw: string, operation: string): unknown {
   }
 }
 
+/** Parses a JSON result and validates it in one step. */
+export function parseWith<T>(
+  operation: string,
+  raw: string,
+  mapper: (parsed: unknown, operation: string) => T,
+): T {
+  return mapper(parseJson(raw, operation), operation)
+}
+
 function fail(operation: string, detail: string): never {
   throw new WasmError(`[wasm] ${operation}: ${detail}`, {
     operation,

@@ -54,9 +54,9 @@ test('group send rejects when only sender-device copies can be created', async (
       export async function resolveGroupMemberAccounts() { return ['peer-1'] }
     `,
     './payloads': `
-      export function encodePayload(value) { return JSON.stringify(value) }
-      export function toWireForward(value) { return value ?? null }
-      export function toWireReply(value) { return value ?? null }
+      export async function encodeMessagePayload(messageId, draft, createdAt) {
+        return JSON.stringify({ messageId, draft, createdAt })
+      }
     `,
     './snapshot': 'export async function persistSnapshot() {}',
   })
@@ -95,9 +95,9 @@ test('send checks the socket account again after asynchronous encryption', async
       export async function resolveGroupMemberAccounts() { return ['peer-1'] }
     `,
     './payloads': `
-      export function encodePayload(value) { return JSON.stringify(value) }
-      export function toWireForward(value) { return value ?? null }
-      export function toWireReply(value) { return value ?? null }
+      export async function encodeMessagePayload(messageId, draft, createdAt) {
+        return JSON.stringify({ messageId, draft, createdAt })
+      }
     `,
     './snapshot': 'export async function persistSnapshot() {}',
   })

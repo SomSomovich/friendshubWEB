@@ -16,7 +16,7 @@ import {
   resolvePeerDevices,
 } from './envelopes'
 import { ensureSenderKeyDistributed, resolveGroupMemberAccounts } from './groups'
-import { encodePayload, toWireForward, toWireReply, type MessagePayload } from './payloads'
+import { encodeMessagePayload } from './payloads'
 import { persistSnapshot } from './snapshot'
 
 /**
@@ -95,7 +95,7 @@ export async function sendMessage(
   const envelopeOptions = options.sendAt === undefined
     ? { clientTimestamp: createdAt }
     : { sendAt: options.sendAt, clientTimestamp: createdAt }
-  const payloadHex = encodePayload(buildMessagePayload(messageId, draft, createdAt))
+  const payloadHex = await encodeMessagePayload(messageId, draft, createdAt)
 
   // A device of the peer that cannot be given a session is left out rather than
   // failing the message; see `pairwiseFanout`.
@@ -149,7 +149,7 @@ export async function sendGroupMessage(
   const envelopeOptions = options.sendAt === undefined
     ? { clientTimestamp: createdAt }
     : { sendAt: options.sendAt, clientTimestamp: createdAt }
-  const payloadHex = encodePayload(buildMessagePayload(messageId, draft, createdAt))
+  const payloadHex = await encodeMessagePayload(messageId, draft, createdAt)
 
   const ciphertextHex = await groupEncrypt(
     account.id,
@@ -224,7 +224,7 @@ export async function sendToSaved(
 
   const messageId = options.messageId ?? uuidV7()
   const createdAt = options.createdAt ?? nowSeconds()
-  const payloadHex = encodePayload(buildMessagePayload(messageId, draft, createdAt))
+  const payloadHex = await encodeMessagePayload(messageId, draft, createdAt)
 
   const envelopes = await ownDeviceCopies(account, payloadHex, ENVELOPE_TYPE_MESSAGE, saved)
   let serverTimestamp: number | null = null
@@ -290,22 +290,6 @@ export function buildLocalMessageRecord(
     isPinned: false,
     reactions: [],
     status: input.status ?? 'sent',
-  }
-}
-
-function buildMessagePayload(
-  messageId: string,
-  draft: MessageDraft,
-  createdAt: number,
-): MessagePayload {
-  return {
-    kind: 'message',
-    message_id: messageId,
-    text: draft.text,
-    reply_to: toWireReply(draft.replyTo ?? null),
-    forward_from: toWireForward(draft.forwardFrom ?? null),
-    attachment_ids: draft.attachmentIds ?? [],
-    created_at: createdAt,
   }
 }
 

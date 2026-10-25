@@ -1,5 +1,4 @@
-import * as wasm from './pkg/friendshub_wasm.js'
-import { call } from './runtime'
+import { callCore } from './runtime'
 
 /**
  * Group crypto (Signal sender keys). One group message is encrypted once and
@@ -17,8 +16,8 @@ export function createSenderKeyDistribution(
   localDeviceNumber: number,
   conversationId: string,
 ): Promise<string> {
-  return call('create_sender_key_distribution', () =>
-    wasm.create_sender_key_distribution(accountId, localDeviceNumber, conversationId),
+  return callCore('create_sender_key_distribution', (core) =>
+    core.create_sender_key_distribution(accountId, localDeviceNumber, conversationId),
   )
 }
 
@@ -29,8 +28,8 @@ export function processSenderKeyDistribution(
   senderDeviceNumber: number,
   skdmHex: string,
 ): Promise<void> {
-  return call('process_sender_key_distribution', () => {
-    wasm.process_sender_key_distribution(accountId, senderAccountId, senderDeviceNumber, skdmHex)
+  return callCore('process_sender_key_distribution', (core) => {
+    core.process_sender_key_distribution(accountId, senderAccountId, senderDeviceNumber, skdmHex)
   })
 }
 
@@ -41,8 +40,8 @@ export function groupEncrypt(
   conversationId: string,
   plaintextHex: string,
 ): Promise<string> {
-  return call('group_encrypt', () =>
-    wasm.group_encrypt(accountId, localDeviceNumber, conversationId, plaintextHex),
+  return callCore('group_encrypt', (core) =>
+    core.group_encrypt(accountId, localDeviceNumber, conversationId, plaintextHex),
   )
 }
 
@@ -54,7 +53,7 @@ export function groupDecrypt(
   senderDeviceNumber: number,
   skmHex: string,
 ): Promise<string> {
-  return call('group_decrypt', () =>
-    wasm.group_decrypt(accountId, senderAccountId, senderDeviceNumber, skmHex),
+  return callCore('group_decrypt', (core) =>
+    core.group_decrypt(accountId, senderAccountId, senderDeviceNumber, skmHex),
   )
 }
