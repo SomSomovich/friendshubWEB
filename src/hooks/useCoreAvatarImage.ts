@@ -6,7 +6,7 @@ import type { Account } from '../types'
 
 type AvatarAccount = Pick<Account, 'sessionToken' | 'deviceNumber'>
 
-/** Loads API avatar references through friendshub-core and owns the object URL. */
+/** Loads API avatar references through friendshub-core, which owns Blob URLs. */
 export function useCoreAvatarImage(
   src: string | null | undefined,
   options: {
@@ -30,18 +30,19 @@ export function useCoreAvatarImage(
     if (!enabled || src === null || src === undefined || src.length === 0 || isLocalImage(src)) return
 
     const controller = new AbortController()
-    let objectUrl: string | null = null
+    let imageSource: string | null = null
     const account = options.account
-    void callCoreApi<Uint8Array>('getAvatarImage', [avatarImageInput(src)], {
+    void callCoreApi<string>('getAvatarImageSource', [avatarImageInput(src)], {
       ...(account === undefined ? {} : { account }),
-      responseType: 'bytes',
       signal: controller.signal,
     })
-      .then((bytes) => {
-        if (controller.signal.aborted) return
-        const blob = new Blob([new Uint8Array(bytes).buffer as ArrayBuffer], { type: 'image/webp' })
-        objectUrl = URL.createObjectURL(blob)
-        setLoaded({ key, url: objectUrl })
+      .then((source) => {
+        if (controller.signal.aborted) {
+          releaseImageSource(source)
+          return
+        }
+        imageSource = source
+        setLoaded({ key, url: source })
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return
@@ -55,13 +56,19 @@ export function useCoreAvatarImage(
 
     return () => {
       controller.abort()
-      if (objectUrl !== null) URL.revokeObjectURL(objectUrl)
+      if (imageSource !== null) releaseImageSource(imageSource)
     }
   }, [deviceNumber, enabled, key, options.account, sessionToken, src])
 
   if (!enabled || src === null || src === undefined || src.length === 0) return null
   if (isLocalImage(src)) return src
   return loaded?.key === key ? loaded.url : null
+}
+
+function releaseImageSource(source: string): void {
+  void callCoreApi<void>('releaseAvatarImageSource', [source]).catch((cause: unknown) => {
+    console.warn('[avatar] a browser image source could not be released by friendshub-core', cause)
+  })
 }
 
 function isLocalImage(src: string): boolean {

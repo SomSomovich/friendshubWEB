@@ -19,6 +19,19 @@ export class BrowserApi {
     answerBotCallbackQuery(token: string, input: any): Promise<any>;
     archiveConversation(input: any): Promise<any>;
     banGroupMember(input: any): Promise<any>;
+    /**
+     * Fetches and decrypts one conversation HTTP-history page in an isolated
+     * Signal store. `known_envelope_ids` must come from the host database. The
+     * returned replay token is not committed until
+     * `commitHistoryReplayWorkflow` confirms one durable host transaction.
+     */
+    beginConversationHistoryPageWorkflow(account_id: string, conversation_id: string, query: any, known_envelope_ids: any): Promise<any>;
+    /**
+     * Fetches and decrypts the current device's Saved Messages HTTP-history
+     * page. Rust resolves `/saved` and `/saved/messages`; the caller supplies
+     * the same IndexedDB known-ID snapshot used for conversation history.
+     */
+    beginSavedHistoryPageWorkflow(account_id: string, query: any, known_envelope_ids: any): Promise<any>;
     blockAccount(input: any): Promise<any>;
     /**
      * Builds WEB's encrypted message payload with the stable message id and
@@ -40,6 +53,23 @@ export class BrowserApi {
      */
     clearSession(): void;
     clearStatus(): Promise<any>;
+    /**
+     * Atomically commits one previously staged HTTP-history page through the
+     * host. The callback must compare `baseSignalSnapshot` with its persisted
+     * crypto snapshot and, in the same IndexedDB transaction, write messages,
+     * attachment keys, progress IDs, and `signalSnapshot`. On a CAS conflict
+     * it returns `{ committed: false, conflict: true }` without partial writes.
+     * It must deduplicate messages by `(accountId, conversationId, messageId)`;
+     * if an envelope decodes to an already stored logical message, record that
+     * envelope ID in `history_progress` so its ratchet is not consumed again.
+     * The callback also receives `rollbackEnvelopeIds` so a prior separately
+     * persisted copy of this page can be removed in the same transaction.
+     * If a caller had separately written this page, or active WASM state
+     * changes while the callback awaits, Rust asks the host to atomically roll
+     * back the token's records, attachment keys, progress, and snapshot.
+     * Rollback requests are idempotent; the host must return `rolledBack`.
+     */
+    commitHistoryReplayWorkflow(account_id: string, replay_token: string, persist_history_transaction: Function): Promise<any>;
     confirmAccountDeletion(input: any): Promise<any>;
     createBot(): Promise<any>;
     /**
@@ -67,6 +97,16 @@ export class BrowserApi {
     deletePollOption(input: any): Promise<any>;
     deletePoll(input: any): Promise<any>;
     disableTotp(input: any): Promise<any>;
+    /**
+     * Discards a staged HTTP-history page that the host did not persist.
+     */
+    discardHistoryReplayWorkflow(replay_token: string): any;
+    /**
+     * Distributes a sender-key message to every current non-self member
+     * device. Calling this directly is useful when a group is created before
+     * its first message; group-message workflow also performs this step.
+     */
+    distributeGroupSenderKeyWorkflow(push: BrowserPushClient, account_id: string, conversation_id: string, persist_signal_snapshot: Function): Promise<any>;
     editChannelPost(input: any): Promise<any>;
     /**
      * Encrypts one payload for a peer device. A fresh one-time prekey bundle
@@ -86,6 +126,15 @@ export class BrowserApi {
     getAccountsBatch(account_ids: any): Promise<any>;
     getAllowNudges(): Promise<any>;
     getAttachmentChunks(input: any): Promise<any>;
+    /**
+     * Returns a browser-renderable avatar source while keeping URL policy and
+     * object-URL memory ownership inside friendshub-core.
+     *
+     * Public account avatars use the API URL directly because the API redirects
+     * them to object storage, whose response may not allow CORS reads. Other
+     * avatar routes are fetched by core and returned as a library-owned Blob URL.
+     */
+    getAvatarImageSource(input: any): Promise<any>;
     /**
      * Fetches an account or conversation image as bytes without browser caching.
      * The BrowserRestClient only attaches session headers to a relative path
@@ -115,6 +164,7 @@ export class BrowserApi {
     getIceServers(): Promise<any>;
     getInvisible(): Promise<any>;
     getMe(): Promise<any>;
+    getMetrics(): Promise<any>;
     /**
      * Returns the peer prekey bundle with its wire keys intact, as WEB expects.
      */
@@ -195,6 +245,25 @@ export class BrowserApi {
      */
     pollBotUpdates(token: string, input: any, on_update: Function, on_offset?: Function | null): Promise<any>;
     putAttachmentChunk(upload_url: string, sealed: Uint8Array): Promise<any>;
+    /**
+     * Decrypts one delivered WEB envelope, asks the host to commit the typed
+     * event and post-decrypt Signal snapshot atomically, then acknowledges the
+     * original durable envelope ID. `receive_transaction` first receives a
+     * `phase: "lookup"` request; it must return `{ committed: true }` for an
+     * already committed event (allowing ACK-only retry) or
+     * `{ committed: false }` when no committed event exists. After decryption
+     * it receives `phase: "commit"` and must resolve to `{ committed: true }`
+     * only after the IndexedDB transaction has durably written the semantic
+     * event, Signal snapshot, and (for history) the raw fragment keyed by the
+     * supplied storage key. For history, the host must persist raw chunks by
+     * that key, assemble from persisted fragments, and keep fragments until
+     * the assembled message/attachment writes are durable; the in-memory
+     * assembler alone is not sufficient to confirm this commit. A rejected
+     * or unconfirmed commit restores the pre-decrypt Signal snapshot and never
+     * ACKs. ACK failure leaves the committed state intact; the next delivery
+     * is recognized by `lookup`.
+     */
+    receiveEnvelopeWorkflow(push: BrowserPushClient, account_id: string, local_device_number: number, delivered_envelope: any, receive_transaction: Function): Promise<any>;
     recommendChunkSize(input: any): Promise<any>;
     recordCall(input: any): Promise<any>;
     /**
@@ -204,6 +273,10 @@ export class BrowserApi {
     registerDevice(input: any): Promise<any>;
     register(input: any): Promise<any>;
     releaseAttachment(input: any): Promise<any>;
+    /**
+     * Releases an image source created by `getAvatarImageSource`.
+     */
+    releaseAvatarImageSource(source: string): void;
     removeChannelMember(input: any): Promise<any>;
     removeContact(input: any): Promise<any>;
     removeConversationFromFolder(input: any): Promise<any>;
@@ -232,7 +305,50 @@ export class BrowserApi {
      * Fetches global search and returns the WEB-compatible result array.
      */
     searchGlobal(input: any): Promise<any>;
+    /**
+     * Pairwise-sends an attachment key to all devices of one recipient.
+     * Attachment bytes remain in the browser; only the already-created key
+     * and nonce metadata enter this encrypted envelope.
+     */
+    sendAttachmentKeyWorkflow(push: BrowserPushClient, account_id: string, recipient_account_id: string, attachment_id: string, key_hex: string, base_nonce_hex: string, conversation_id: string | null | undefined, persist_signal_snapshot: Function): Promise<any>;
     sendBotMessage(input: any): Promise<any>;
+    /**
+     * Sends one group message. Sender-key distributions are pairwise encrypted
+     * and precede the sender-key-encrypted group message in the upload batch;
+     * this also makes repeated calls safe when the caller's membership list
+     * changes between sends.
+     */
+    sendGroupMessageWorkflow(push: BrowserPushClient, account_id: string, conversation_id: string, draft: any, message_id: string, created_at: number, send_at: number | null | undefined, persist_signal_snapshot: Function): Promise<any>;
+    /**
+     * Answers an own-device history request using the WEB history wire format.
+     * The host supplies item records read from its IndexedDB; Rust validates
+     * them, creates one stable transfer UUID and completion marker per
+     * requested conversation, fragments/encrypts every item, persists the
+     * Signal snapshot, then queues the envelopes. `queued` is not a receipt.
+     */
+    sendHistoryWorkflow(push: BrowserPushClient, account_id: string, target_device_number: number, conversation_ids: any, item_records: any, persist_signal_snapshot: Function): Promise<any>;
+    /**
+     * Sends an edit, delete, or reaction to all other conversation members and
+     * best-effort syncs this account's other devices. `action` is one of
+     * `{kind:'edit',newText}`, `{kind:'delete'}`, or
+     * `{kind:'reaction',emoji:string|null}`.
+     */
+    sendMessageActionWorkflow(push: BrowserPushClient, account_id: string, conversation_id: string, target_message_id: string, action: any, timestamp: number, persist_signal_snapshot: Function): Promise<any>;
+    /**
+     * Builds, encrypts, fans out, snapshots, and uploads one direct message.
+     * `message_id` and `created_at` are supplied by the caller exactly once so
+     * an offline retry can retain WEB's logical message identity and time.
+     * The result contains `localMessage` for the host's IndexedDB write and
+     * `signalSnapshot` for recovery. `queued` means the WebSocket accepted the
+     * upload into its send queue; it is not a server receipt.
+     */
+    sendMessageWorkflow(push: BrowserPushClient, account_id: string, conversation_id: string, draft: any, message_id: string, created_at: number, send_at: number | null | undefined, persist_signal_snapshot: Function): Promise<any>;
+    /**
+     * Sends a Saved Messages copy to this account's other devices. The caller
+     * may pass the saved conversation id already in its model; when omitted,
+     * Rust resolves `/saved`. A single-device account succeeds with no upload.
+     */
+    sendSavedMessageWorkflow(push: BrowserPushClient, account_id: string, conversation_id: string | null | undefined, draft: any, message_id: string, created_at: number, persist_signal_snapshot: Function): Promise<any>;
     setAllowNudges(input: any): Promise<any>;
     setBotHandle(input: any): Promise<any>;
     setChannelHandle(input: any): Promise<any>;
@@ -792,6 +908,8 @@ export interface InitOutput {
     readonly browserapi_answerBotCallbackQuery: (a: number, b: number, c: number, d: number) => number;
     readonly browserapi_archiveConversation: (a: number, b: number) => number;
     readonly browserapi_banGroupMember: (a: number, b: number) => number;
+    readonly browserapi_beginConversationHistoryPageWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
+    readonly browserapi_beginSavedHistoryPageWorkflow: (a: number, b: number, c: number, d: number, e: number) => number;
     readonly browserapi_blockAccount: (a: number, b: number) => number;
     readonly browserapi_buildMessagePayload: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly browserapi_canPublish: (a: number, b: number, c: number) => number;
@@ -802,6 +920,7 @@ export interface InitOutput {
     readonly browserapi_clearCallHistory: (a: number) => number;
     readonly browserapi_clearSession: (a: number) => void;
     readonly browserapi_clearStatus: (a: number) => number;
+    readonly browserapi_commitHistoryReplayWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly browserapi_confirmAccountDeletion: (a: number, b: number) => number;
     readonly browserapi_createBot: (a: number) => number;
     readonly browserapi_createChannel: (a: number, b: number) => number;
@@ -823,6 +942,8 @@ export interface InitOutput {
     readonly browserapi_deletePoll: (a: number, b: number) => number;
     readonly browserapi_deletePollOption: (a: number, b: number) => number;
     readonly browserapi_disableTotp: (a: number, b: number) => number;
+    readonly browserapi_discardHistoryReplayWorkflow: (a: number, b: number, c: number, d: number) => void;
+    readonly browserapi_distributeGroupSenderKeyWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly browserapi_editChannelPost: (a: number, b: number) => number;
     readonly browserapi_encryptForDevice: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => number;
     readonly browserapi_enrollTotp: (a: number) => number;
@@ -835,6 +956,7 @@ export interface InitOutput {
     readonly browserapi_getAllowNudges: (a: number) => number;
     readonly browserapi_getAttachmentChunks: (a: number, b: number) => number;
     readonly browserapi_getAvatarImage: (a: number, b: number) => number;
+    readonly browserapi_getAvatarImageSource: (a: number, b: number) => number;
     readonly browserapi_getBotInfo: (a: number, b: number) => number;
     readonly browserapi_getBotUpdates: (a: number, b: number, c: number, d: number) => number;
     readonly browserapi_getChannel: (a: number, b: number) => number;
@@ -854,6 +976,7 @@ export interface InitOutput {
     readonly browserapi_getIceServers: (a: number) => number;
     readonly browserapi_getInvisible: (a: number) => number;
     readonly browserapi_getMe: (a: number) => number;
+    readonly browserapi_getMetrics: (a: number) => number;
     readonly browserapi_getPeerBundle: (a: number, b: number, c: number, d: number) => number;
     readonly browserapi_getPoll: (a: number, b: number) => number;
     readonly browserapi_getPostDiscussion: (a: number, b: number) => number;
@@ -909,11 +1032,13 @@ export interface InitOutput {
     readonly browserapi_pinMessage: (a: number, b: number) => number;
     readonly browserapi_pollBotUpdates: (a: number, b: number, c: number, d: number, e: number, f: number) => number;
     readonly browserapi_putAttachmentChunk: (a: number, b: number, c: number, d: number) => number;
+    readonly browserapi_receiveEnvelopeWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => number;
     readonly browserapi_recommendChunkSize: (a: number, b: number) => number;
     readonly browserapi_recordCall: (a: number, b: number) => number;
     readonly browserapi_register: (a: number, b: number) => number;
     readonly browserapi_registerDevice: (a: number, b: number) => number;
     readonly browserapi_releaseAttachment: (a: number, b: number) => number;
+    readonly browserapi_releaseAvatarImageSource: (a: number, b: number, c: number, d: number) => void;
     readonly browserapi_removeChannelMember: (a: number, b: number) => number;
     readonly browserapi_removeContact: (a: number, b: number) => number;
     readonly browserapi_removeConversationFromFolder: (a: number, b: number) => number;
@@ -933,7 +1058,13 @@ export interface InitOutput {
     readonly browserapi_saveDiscoverProfile: (a: number, b: number) => number;
     readonly browserapi_searchContacts: (a: number, b: number) => number;
     readonly browserapi_searchGlobal: (a: number, b: number) => number;
+    readonly browserapi_sendAttachmentKeyWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number) => number;
     readonly browserapi_sendBotMessage: (a: number, b: number) => number;
+    readonly browserapi_sendGroupMessageWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => number;
+    readonly browserapi_sendHistoryWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => number;
+    readonly browserapi_sendMessageActionWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
+    readonly browserapi_sendMessageWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => number;
+    readonly browserapi_sendSavedMessageWorkflow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => number;
     readonly browserapi_setAllowNudges: (a: number, b: number) => number;
     readonly browserapi_setBotHandle: (a: number, b: number) => number;
     readonly browserapi_setChannelHandle: (a: number, b: number) => number;
@@ -1084,14 +1215,14 @@ export interface InitOutput {
     readonly seal_chunk: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number) => void;
     readonly snapshot: (a: number, b: number, c: number) => void;
     readonly start: () => void;
-    readonly __wasm_bindgen_func_elem_2840: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_2854: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_524: (a: number, b: number, c: number, d: number) => void;
-    readonly __wasm_bindgen_func_elem_526: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_526_308: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_526_309: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_526_310: (a: number, b: number, c: number) => void;
-    readonly __wasm_bindgen_func_elem_530: (a: number, b: number) => void;
+    readonly __wasm_bindgen_func_elem_3138: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_3152: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_638: (a: number, b: number, c: number, d: number) => void;
+    readonly __wasm_bindgen_func_elem_640: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_640_323: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_640_324: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_640_325: (a: number, b: number, c: number) => void;
+    readonly __wasm_bindgen_func_elem_644: (a: number, b: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_export3: (a: number) => void;

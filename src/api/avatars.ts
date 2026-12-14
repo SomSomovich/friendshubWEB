@@ -61,14 +61,14 @@ export function avatarImageUrl(accountId: string, avatarUrl?: string | null): st
 }
 
 /** Converts a UI avatar key or a server-provided image URL into core input. */
-export function avatarImageInput(src: string): { accountId: string } | { url: string } {
-  const match = /^fh-avatar:([^?]+)(?:\?r=\d+)?$/u.exec(src)
+export function avatarImageInput(src: string): { accountId: string; cacheKey: number } | { url: string } {
+  const match = /^fh-avatar:([^?]+)(?:\?r=(\d+))?$/u.exec(src)
   if (match === null) return { url: src }
 
   try {
     const accountId = decodeURIComponent(match[1] ?? '')
     if (accountId.length === 0) throw new Error('avatar key is invalid')
-    return { accountId }
+    return { accountId, cacheKey: Number(match[2] ?? 0) }
   } catch {
     throw new TypeError('Avatar image key is malformed')
   }

@@ -5,6 +5,7 @@
  */
 import { answerBotCallbackQuery } from '../src/api/botApi'
 import { login } from '../src/api/auth'
+import { avatarImageInput } from '../src/api/avatars'
 import { callCoreApi } from '../src/api/coreClient'
 import { loadCoreWasm } from '../src/wasm/core/index'
 import { fh } from '../src/api/proto/rest.js'
@@ -21,6 +22,7 @@ if (result === null) throw new Error('missing result element')
 
 const checks: string[] = []
 const requests: CapturedRequest[] = []
+const browserFetch = window.fetch.bind(window)
 let failNextRequest = false
 
 const mockFetch: typeof window.fetch = async (input, init): Promise<Response> => {
@@ -45,6 +47,15 @@ const mockFetch: typeof window.fetch = async (input, init): Promise<Response> =>
     }).finish(), {
       status: 200,
       headers: { 'Content-Type': 'application/x-protobuf' },
+    })
+  }
+
+  if (request.url.endsWith('/api/v1/conversations/conversation-1/avatar')) {
+    return new Response(new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x04, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+    ]), {
+      status: 200,
+      headers: { 'Content-Type': 'image/webp' },
     })
   }
 
@@ -89,13 +100,63 @@ async function run(): Promise<void> {
   check(botAnswer.headers.get('Authorization') === 'Bearer bot-secret', 'bot token is attached to its callback answer')
   check(botAnswer.headers.get('X-Device-Number') === null, 'bot callback answer omits session device routing')
 
-  await callCoreApi<Uint8Array>('getAvatarImage', [{ url: 'https://storage.invalid/signed-object' }], {
-    token: 'session-secret',
-    responseType: 'bytes',
+  const accountAvatarRequests = requests.length
+  const accountAvatarInput = avatarImageInput('fh-avatar:account-1?r=3')
+  check(
+    'accountId' in accountAvatarInput && accountAvatarInput.cacheKey === 3,
+    'WEB passes the avatar cache revision to core as input data',
+  )
+  const accountAvatarSource = await callCoreApi<string>(
+    'getAvatarImageSource',
+    [accountAvatarInput],
+    { baseUrl: 'https://api.example.test/api/v1' },
+  )
+  check(
+    accountAvatarSource === 'https://api.example.test/api/v1/avatars/account-1?fh_revision=3',
+    'core returns a cache-versioned direct API image URL for public account avatars',
+  )
+  check(
+    requests.length === accountAvatarRequests,
+    'public account avatar URL resolution does not fetch the cross-origin S3 redirect',
+  )
+
+  await callCoreApi<void>('releaseAvatarImageSource', [accountAvatarSource], {
+    baseUrl: 'https://api.example.test/api/v1',
   })
-  const signedUrl = lastRequest()
-  check(signedUrl.url === 'https://storage.invalid/signed-object', 'absolute signed storage URL is preserved')
-  check(signedUrl.headers.get('Authorization') === null, 'session authorization is omitted from absolute storage URLs')
+  check(
+    requests.length === accountAvatarRequests,
+    'releasing a direct account avatar URL is a no-op without network access',
+  )
+
+  const conversationAvatarSource = await callCoreApi<string>(
+    'getAvatarImageSource',
+    [{ url: '/conversations/conversation-1/avatar' }],
+    {
+      token: 'session-secret',
+      deviceNumber: 17,
+      baseUrl: 'https://api.example.test/api/v1',
+    },
+  )
+  const conversationAvatar = lastRequest()
+  check(conversationAvatarSource.startsWith('blob:'), 'core creates a Blob URL for conversation avatar bytes')
+  check(
+    conversationAvatar.url.endsWith('/api/v1/conversations/conversation-1/avatar'),
+    'core fetches conversation avatar bytes from the first-party API route',
+  )
+  check(
+    conversationAvatar.headers.get('Authorization') === 'Bearer session-secret' &&
+      conversationAvatar.headers.get('X-Device-Number') === '17',
+    'core authenticates private conversation avatar downloads',
+  )
+
+  await callCoreApi<void>('releaseAvatarImageSource', [conversationAvatarSource], {
+    baseUrl: 'https://api.example.test/api/v1',
+  })
+  const releasedAvatarFetch = await browserFetch(conversationAvatarSource).then(
+    () => true,
+    () => false,
+  )
+  check(!releasedAvatarFetch, 'core revokes its conversation-avatar Blob URL on release')
 
   const beforeUnsupportedOperation = requests.length
   let unsupportedRejected = false

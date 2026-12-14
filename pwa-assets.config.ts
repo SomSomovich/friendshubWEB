@@ -10,7 +10,7 @@ const ICON_BACKGROUND = '#17173d'
 
 const preset: Preset = {
   transparent: {
-    sizes: [16, 32, 64, 192, 512],
+    sizes: [16, 32, 192, 512],
   },
   maskable: {
     sizes: [512],

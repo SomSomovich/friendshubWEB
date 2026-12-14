@@ -112,6 +112,40 @@ export class BrowserApi {
         return takeObject(ret);
     }
     /**
+     * Fetches and decrypts one conversation HTTP-history page in an isolated
+     * Signal store. `known_envelope_ids` must come from the host database. The
+     * returned replay token is not committed until
+     * `commitHistoryReplayWorkflow` confirms one durable host transaction.
+     * @param {string} account_id
+     * @param {string} conversation_id
+     * @param {any} query
+     * @param {any} known_envelope_ids
+     * @returns {Promise<any>}
+     */
+    beginConversationHistoryPageWorkflow(account_id, conversation_id, query, known_envelope_ids) {
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(conversation_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_beginConversationHistoryPageWorkflow(this.__wbg_ptr, ptr0, len0, ptr1, len1, addHeapObject(query), addHeapObject(known_envelope_ids));
+        return takeObject(ret);
+    }
+    /**
+     * Fetches and decrypts the current device's Saved Messages HTTP-history
+     * page. Rust resolves `/saved` and `/saved/messages`; the caller supplies
+     * the same IndexedDB known-ID snapshot used for conversation history.
+     * @param {string} account_id
+     * @param {any} query
+     * @param {any} known_envelope_ids
+     * @returns {Promise<any>}
+     */
+    beginSavedHistoryPageWorkflow(account_id, query, known_envelope_ids) {
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_beginSavedHistoryPageWorkflow(this.__wbg_ptr, ptr0, len0, addHeapObject(query), addHeapObject(known_envelope_ids));
+        return takeObject(ret);
+    }
+    /**
      * @param {any} input
      * @returns {Promise<any>}
      */
@@ -214,6 +248,34 @@ export class BrowserApi {
      */
     clearStatus() {
         const ret = wasm.browserapi_clearStatus(this.__wbg_ptr);
+        return takeObject(ret);
+    }
+    /**
+     * Atomically commits one previously staged HTTP-history page through the
+     * host. The callback must compare `baseSignalSnapshot` with its persisted
+     * crypto snapshot and, in the same IndexedDB transaction, write messages,
+     * attachment keys, progress IDs, and `signalSnapshot`. On a CAS conflict
+     * it returns `{ committed: false, conflict: true }` without partial writes.
+     * It must deduplicate messages by `(accountId, conversationId, messageId)`;
+     * if an envelope decodes to an already stored logical message, record that
+     * envelope ID in `history_progress` so its ratchet is not consumed again.
+     * The callback also receives `rollbackEnvelopeIds` so a prior separately
+     * persisted copy of this page can be removed in the same transaction.
+     * If a caller had separately written this page, or active WASM state
+     * changes while the callback awaits, Rust asks the host to atomically roll
+     * back the token's records, attachment keys, progress, and snapshot.
+     * Rollback requests are idempotent; the host must return `rolledBack`.
+     * @param {string} account_id
+     * @param {string} replay_token
+     * @param {Function} persist_history_transaction
+     * @returns {Promise<any>}
+     */
+    commitHistoryReplayWorkflow(account_id, replay_token, persist_history_transaction) {
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(replay_token, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_commitHistoryReplayWorkflow(this.__wbg_ptr, ptr0, len0, ptr1, len1, addHeapObject(persist_history_transaction));
         return takeObject(ret);
     }
     /**
@@ -398,6 +460,47 @@ export class BrowserApi {
         return takeObject(ret);
     }
     /**
+     * Discards a staged HTTP-history page that the host did not persist.
+     * @param {string} replay_token
+     * @returns {any}
+     */
+    discardHistoryReplayWorkflow(replay_token) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(replay_token, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.browserapi_discardHistoryReplayWorkflow(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+            if (r2) {
+                throw takeObject(r1);
+            }
+            return takeObject(r0);
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
+    }
+    /**
+     * Distributes a sender-key message to every current non-self member
+     * device. Calling this directly is useful when a group is created before
+     * its first message; group-message workflow also performs this step.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {string} conversation_id
+     * @param {Function} persist_signal_snapshot
+     * @returns {Promise<any>}
+     */
+    distributeGroupSenderKeyWorkflow(push, account_id, conversation_id, persist_signal_snapshot) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(conversation_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_distributeGroupSenderKeyWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, ptr1, len1, addHeapObject(persist_signal_snapshot));
+        return takeObject(ret);
+    }
+    /**
      * @param {any} input
      * @returns {Promise<any>}
      */
@@ -496,6 +599,20 @@ export class BrowserApi {
      */
     getAttachmentChunks(input) {
         const ret = wasm.browserapi_getAttachmentChunks(this.__wbg_ptr, addHeapObject(input));
+        return takeObject(ret);
+    }
+    /**
+     * Returns a browser-renderable avatar source while keeping URL policy and
+     * object-URL memory ownership inside friendshub-core.
+     *
+     * Public account avatars use the API URL directly because the API redirects
+     * them to object storage, whose response may not allow CORS reads. Other
+     * avatar routes are fetched by core and returned as a library-owned Blob URL.
+     * @param {any} input
+     * @returns {Promise<any>}
+     */
+    getAvatarImageSource(input) {
+        const ret = wasm.browserapi_getAvatarImageSource(this.__wbg_ptr, addHeapObject(input));
         return takeObject(ret);
     }
     /**
@@ -657,6 +774,13 @@ export class BrowserApi {
      */
     getMe() {
         const ret = wasm.browserapi_getMe(this.__wbg_ptr);
+        return takeObject(ret);
+    }
+    /**
+     * @returns {Promise<any>}
+     */
+    getMetrics() {
+        const ret = wasm.browserapi_getMetrics(this.__wbg_ptr);
         return takeObject(ret);
     }
     /**
@@ -1120,6 +1244,37 @@ export class BrowserApi {
         return takeObject(ret);
     }
     /**
+     * Decrypts one delivered WEB envelope, asks the host to commit the typed
+     * event and post-decrypt Signal snapshot atomically, then acknowledges the
+     * original durable envelope ID. `receive_transaction` first receives a
+     * `phase: "lookup"` request; it must return `{ committed: true }` for an
+     * already committed event (allowing ACK-only retry) or
+     * `{ committed: false }` when no committed event exists. After decryption
+     * it receives `phase: "commit"` and must resolve to `{ committed: true }`
+     * only after the IndexedDB transaction has durably written the semantic
+     * event, Signal snapshot, and (for history) the raw fragment keyed by the
+     * supplied storage key. For history, the host must persist raw chunks by
+     * that key, assemble from persisted fragments, and keep fragments until
+     * the assembled message/attachment writes are durable; the in-memory
+     * assembler alone is not sufficient to confirm this commit. A rejected
+     * or unconfirmed commit restores the pre-decrypt Signal snapshot and never
+     * ACKs. ACK failure leaves the committed state intact; the next delivery
+     * is recognized by `lookup`.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {number} local_device_number
+     * @param {any} delivered_envelope
+     * @param {Function} receive_transaction
+     * @returns {Promise<any>}
+     */
+    receiveEnvelopeWorkflow(push, account_id, local_device_number, delivered_envelope, receive_transaction) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_receiveEnvelopeWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, local_device_number, addHeapObject(delivered_envelope), addHeapObject(receive_transaction));
+        return takeObject(ret);
+    }
+    /**
      * @param {any} input
      * @returns {Promise<any>}
      */
@@ -1160,6 +1315,25 @@ export class BrowserApi {
     releaseAttachment(input) {
         const ret = wasm.browserapi_releaseAttachment(this.__wbg_ptr, addHeapObject(input));
         return takeObject(ret);
+    }
+    /**
+     * Releases an image source created by `getAvatarImageSource`.
+     * @param {string} source
+     */
+    releaseAvatarImageSource(source) {
+        try {
+            const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+            const ptr0 = passStringToWasm0(source, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+            const len0 = WASM_VECTOR_LEN;
+            wasm.browserapi_releaseAvatarImageSource(retptr, this.__wbg_ptr, ptr0, len0);
+            var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+            var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+            if (r1) {
+                throw takeObject(r0);
+            }
+        } finally {
+            wasm.__wbindgen_add_to_stack_pointer(16);
+        }
     }
     /**
      * @param {any} input
@@ -1316,11 +1490,166 @@ export class BrowserApi {
         return takeObject(ret);
     }
     /**
+     * Pairwise-sends an attachment key to all devices of one recipient.
+     * Attachment bytes remain in the browser; only the already-created key
+     * and nonce metadata enter this encrypted envelope.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {string} recipient_account_id
+     * @param {string} attachment_id
+     * @param {string} key_hex
+     * @param {string} base_nonce_hex
+     * @param {string | null | undefined} conversation_id
+     * @param {Function} persist_signal_snapshot
+     * @returns {Promise<any>}
+     */
+    sendAttachmentKeyWorkflow(push, account_id, recipient_account_id, attachment_id, key_hex, base_nonce_hex, conversation_id, persist_signal_snapshot) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(recipient_account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(attachment_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len2 = WASM_VECTOR_LEN;
+        const ptr3 = passStringToWasm0(key_hex, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len3 = WASM_VECTOR_LEN;
+        const ptr4 = passStringToWasm0(base_nonce_hex, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len4 = WASM_VECTOR_LEN;
+        var ptr5 = isLikeNone(conversation_id) ? 0 : passStringToWasm0(conversation_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        var len5 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_sendAttachmentKeyWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5, addHeapObject(persist_signal_snapshot));
+        return takeObject(ret);
+    }
+    /**
      * @param {any} input
      * @returns {Promise<any>}
      */
     sendBotMessage(input) {
         const ret = wasm.browserapi_sendBotMessage(this.__wbg_ptr, addHeapObject(input));
+        return takeObject(ret);
+    }
+    /**
+     * Sends one group message. Sender-key distributions are pairwise encrypted
+     * and precede the sender-key-encrypted group message in the upload batch;
+     * this also makes repeated calls safe when the caller's membership list
+     * changes between sends.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {string} conversation_id
+     * @param {any} draft
+     * @param {string} message_id
+     * @param {number} created_at
+     * @param {number | null | undefined} send_at
+     * @param {Function} persist_signal_snapshot
+     * @returns {Promise<any>}
+     */
+    sendGroupMessageWorkflow(push, account_id, conversation_id, draft, message_id, created_at, send_at, persist_signal_snapshot) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(conversation_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(message_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_sendGroupMessageWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, ptr1, len1, addHeapObject(draft), ptr2, len2, created_at, !isLikeNone(send_at), isLikeNone(send_at) ? 0 : send_at, addHeapObject(persist_signal_snapshot));
+        return takeObject(ret);
+    }
+    /**
+     * Answers an own-device history request using the WEB history wire format.
+     * The host supplies item records read from its IndexedDB; Rust validates
+     * them, creates one stable transfer UUID and completion marker per
+     * requested conversation, fragments/encrypts every item, persists the
+     * Signal snapshot, then queues the envelopes. `queued` is not a receipt.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {number} target_device_number
+     * @param {any} conversation_ids
+     * @param {any} item_records
+     * @param {Function} persist_signal_snapshot
+     * @returns {Promise<any>}
+     */
+    sendHistoryWorkflow(push, account_id, target_device_number, conversation_ids, item_records, persist_signal_snapshot) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_sendHistoryWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, target_device_number, addHeapObject(conversation_ids), addHeapObject(item_records), addHeapObject(persist_signal_snapshot));
+        return takeObject(ret);
+    }
+    /**
+     * Sends an edit, delete, or reaction to all other conversation members and
+     * best-effort syncs this account's other devices. `action` is one of
+     * `{kind:'edit',newText}`, `{kind:'delete'}`, or
+     * `{kind:'reaction',emoji:string|null}`.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {string} conversation_id
+     * @param {string} target_message_id
+     * @param {any} action
+     * @param {number} timestamp
+     * @param {Function} persist_signal_snapshot
+     * @returns {Promise<any>}
+     */
+    sendMessageActionWorkflow(push, account_id, conversation_id, target_message_id, action, timestamp, persist_signal_snapshot) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(conversation_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(target_message_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_sendMessageActionWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, addHeapObject(action), timestamp, addHeapObject(persist_signal_snapshot));
+        return takeObject(ret);
+    }
+    /**
+     * Builds, encrypts, fans out, snapshots, and uploads one direct message.
+     * `message_id` and `created_at` are supplied by the caller exactly once so
+     * an offline retry can retain WEB's logical message identity and time.
+     * The result contains `localMessage` for the host's IndexedDB write and
+     * `signalSnapshot` for recovery. `queued` means the WebSocket accepted the
+     * upload into its send queue; it is not a server receipt.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {string} conversation_id
+     * @param {any} draft
+     * @param {string} message_id
+     * @param {number} created_at
+     * @param {number | null | undefined} send_at
+     * @param {Function} persist_signal_snapshot
+     * @returns {Promise<any>}
+     */
+    sendMessageWorkflow(push, account_id, conversation_id, draft, message_id, created_at, send_at, persist_signal_snapshot) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(conversation_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(message_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_sendMessageWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, ptr1, len1, addHeapObject(draft), ptr2, len2, created_at, !isLikeNone(send_at), isLikeNone(send_at) ? 0 : send_at, addHeapObject(persist_signal_snapshot));
+        return takeObject(ret);
+    }
+    /**
+     * Sends a Saved Messages copy to this account's other devices. The caller
+     * may pass the saved conversation id already in its model; when omitted,
+     * Rust resolves `/saved`. A single-device account succeeds with no upload.
+     * @param {BrowserPushClient} push
+     * @param {string} account_id
+     * @param {string | null | undefined} conversation_id
+     * @param {any} draft
+     * @param {string} message_id
+     * @param {number} created_at
+     * @param {Function} persist_signal_snapshot
+     * @returns {Promise<any>}
+     */
+    sendSavedMessageWorkflow(push, account_id, conversation_id, draft, message_id, created_at, persist_signal_snapshot) {
+        _assertClass(push, BrowserPushClient);
+        const ptr0 = passStringToWasm0(account_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        var ptr1 = isLikeNone(conversation_id) ? 0 : passStringToWasm0(conversation_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        var len1 = WASM_VECTOR_LEN;
+        const ptr2 = passStringToWasm0(message_id, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.browserapi_sendSavedMessageWorkflow(this.__wbg_ptr, push.__wbg_ptr, ptr0, len0, ptr1, len1, addHeapObject(draft), ptr2, len2, created_at, addHeapObject(persist_signal_snapshot));
         return takeObject(ret);
     }
     /**
@@ -3466,6 +3795,13 @@ function __wbg_get_imports() {
             const ret = Reflect.construct(getObject(arg0), getObject(arg1));
             return addHeapObject(ret);
         }, arguments); },
+        __wbg_createObjectURL_2f3b38279fe61801: function() { return handleError(function (arg0, arg1) {
+            const ret = URL.createObjectURL(getObject(arg1));
+            const ptr1 = passStringToWasm0(ret, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+            const len1 = WASM_VECTOR_LEN;
+            getDataViewMemory0().setInt32(arg0 + 4 * 1, len1, true);
+            getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
+        }, arguments); },
         __wbg_data_522f7abc70721269: function(arg0) {
             const ret = getObject(arg0).data;
             return addHeapObject(ret);
@@ -3638,7 +3974,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_2854(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_3152(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -3672,7 +4008,7 @@ function __wbg_get_imports() {
                     const a = state0.a;
                     state0.a = 0;
                     try {
-                        return __wasm_bindgen_func_elem_2854(a, state0.b, arg0, arg1);
+                        return __wasm_bindgen_func_elem_3152(a, state0.b, arg0, arg1);
                     } finally {
                         state0.a = a;
                     }
@@ -3685,6 +4021,10 @@ function __wbg_get_imports() {
         },
         __wbg_new_with_str_and_init_4618dee4e950224f: function() { return handleError(function (arg0, arg1, arg2) {
             const ret = new Request(getStringFromWasm0(arg0, arg1), getObject(arg2));
+            return addHeapObject(ret);
+        }, arguments); },
+        __wbg_new_with_u8_array_sequence_and_options_fccc08fe93f4b8fd: function() { return handleError(function (arg0, arg1) {
+            const ret = new Blob(getObject(arg0), getObject(arg1));
             return addHeapObject(ret);
         }, arguments); },
         __wbg_now_aa4ccb83129e9e55: function() {
@@ -3738,6 +4078,9 @@ function __wbg_get_imports() {
             const ret = Promise.resolve(getObject(arg0));
             return addHeapObject(ret);
         },
+        __wbg_revokeObjectURL_479ff72c2d109d80: function() { return handleError(function (arg0, arg1) {
+            URL.revokeObjectURL(getStringFromWasm0(arg0, arg1));
+        }, arguments); },
         __wbg_send_c1dad0ec2e52defb: function() { return handleError(function (arg0, arg1, arg2) {
             getObject(arg0).send(getArrayU8FromWasm0(arg1, arg2));
         }, arguments); },
@@ -3785,6 +4128,9 @@ function __wbg_get_imports() {
         },
         __wbg_set_signal_2dbd377604627f26: function(arg0, arg1) {
             getObject(arg0).signal = getObject(arg1);
+        },
+        __wbg_set_type_dcf75b2afa60c694: function(arg0, arg1, arg2) {
+            getObject(arg0).type = getStringFromWasm0(arg1, arg2);
         },
         __wbg_signal_e5a49a2d9c65b7f6: function(arg0) {
             const ret = getObject(arg0).signal;
@@ -3844,38 +4190,38 @@ function __wbg_get_imports() {
             getDataViewMemory0().setInt32(arg0 + 4 * 0, ptr1, true);
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref, Externref], shim_idx: 32, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_524);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref, Externref], shim_idx: 38, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_638);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000002: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 1030, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_3138);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000003: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 956, ret: Result(Unit), inner_ret: Some(Result(Unit)) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_2840);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 41, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_640);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000004: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("CloseEvent")], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526_308);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("CloseEvent")], shim_idx: 41, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_640_323);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526_309);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("Event")], shim_idx: 41, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_640_324);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000006: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MessageEvent")], shim_idx: 34, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_526_310);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [NamedExternref("MessageEvent")], shim_idx: 41, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_640_325);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000007: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 30, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
-            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_530);
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 36, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, __wasm_bindgen_func_elem_644);
             return addHeapObject(ret);
         },
         __wbindgen_generic_0000000000000008: function(arg0) {
@@ -3902,38 +4248,38 @@ function __wbg_get_imports() {
     };
 }
 
-function __wasm_bindgen_func_elem_530(arg0, arg1) {
-    wasm.__wasm_bindgen_func_elem_530(arg0, arg1);
+function __wasm_bindgen_func_elem_644(arg0, arg1) {
+    wasm.__wasm_bindgen_func_elem_644(arg0, arg1);
 }
 
-function __wasm_bindgen_func_elem_526(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_526(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_640(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_640(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_526_308(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_526_308(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_640_323(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_640_323(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_526_309(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_526_309(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_640_324(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_640_324(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_526_310(arg0, arg1, arg2) {
-    wasm.__wasm_bindgen_func_elem_526_310(arg0, arg1, addHeapObject(arg2));
+function __wasm_bindgen_func_elem_640_325(arg0, arg1, arg2) {
+    wasm.__wasm_bindgen_func_elem_640_325(arg0, arg1, addHeapObject(arg2));
 }
 
-function __wasm_bindgen_func_elem_2854(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_2854(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+function __wasm_bindgen_func_elem_3152(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_3152(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
 }
 
-function __wasm_bindgen_func_elem_524(arg0, arg1, arg2, arg3) {
-    wasm.__wasm_bindgen_func_elem_524(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
+function __wasm_bindgen_func_elem_638(arg0, arg1, arg2, arg3) {
+    wasm.__wasm_bindgen_func_elem_638(arg0, arg1, addHeapObject(arg2), addHeapObject(arg3));
 }
 
-function __wasm_bindgen_func_elem_2840(arg0, arg1, arg2) {
+function __wasm_bindgen_func_elem_3138(arg0, arg1, arg2) {
     try {
         const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
-        wasm.__wasm_bindgen_func_elem_2840(retptr, arg0, arg1, addHeapObject(arg2));
+        wasm.__wasm_bindgen_func_elem_3138(retptr, arg0, arg1, addHeapObject(arg2));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         if (r1) {
@@ -3972,6 +4318,12 @@ function addHeapObject(obj) {
 
     heap[idx] = obj;
     return idx;
+}
+
+function _assertClass(instance, klass) {
+    if (!(instance instanceof klass)) {
+        throw new Error(`expected instance of ${klass.name}`);
+    }
 }
 
 const CLOSURE_DTORS = (typeof FinalizationRegistry === 'undefined')

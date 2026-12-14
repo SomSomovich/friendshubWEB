@@ -25,7 +25,7 @@
 #>
 
 param(
-    [string]$Server = "som@server.som",
+    [string]$Server = "vps",
     [string]$RemoteStaging = "/tmp/frontend-deploy",
     [string]$RemoteWebRoot = "/var/www/friendshub-frontend"
 )
